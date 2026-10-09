@@ -28,6 +28,7 @@ import {
   loadPriceIds,
 } from '../services/stripe-billing';
 import { sendWelcomeEmail } from '../services/welcome-email';
+import { resolveTrialOffer } from '../../src/lib/trial-offer';
 
 export const checkoutRoutes = new Hono<ApiEnv>();
 
@@ -39,7 +40,11 @@ const createSessionSchema = z.object({
   country: z.enum(['FR', 'CH']).nullable().optional(),
   includeAccompagnement: z.boolean().optional().default(false),
   dryRun: z.boolean().optional().default(false),
+  promotionCode: z.string().trim().max(64).optional(),
 }).superRefine((value, ctx) => {
+  if (value.promotionCode && value.purchase !== 'subscription') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Ce code est réservé aux abonnements.' });
+  }
   if (value.purchase === 'subscription' && (!value.plan || !value.interval)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -280,6 +285,12 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
 
   const resolvedBasePriceId = await resolveUsablePriceId(stripe, selectedSlot, requestedPriceId, priceIds);
   const activatesAccompagnement = Boolean(isPlanCheckout);
+  let trialOffer: ReturnType<typeof resolveTrialOffer>;
+  try {
+    trialOffer = resolveTrialOffer(parsed.data.promotionCode, Boolean(commerce.trial_ends_at));
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Code d’essai invalide.' }, 400);
+  }
 
   if (dryRun) {
     return c.json({
@@ -293,6 +304,8 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
         resolvedBasePriceId,
         resolvedAccompagnementPriceId: null,
         activatesAccompagnement,
+        promotionCode: trialOffer.promotionCode || null,
+        trial: trialOffer.subscriptionData,
       },
     });
   }
@@ -324,6 +337,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
       billing_commitment: resolveCommitmentLabelFromSlot(selectedSlot),
       billing_currency: currency,
       billing_country: country ?? '',
+      ...(trialOffer.promotionCode ? { trial_promotion_code: trialOffer.promotionCode } : {}),
     },
     ...(commerce.stripe_customer_id ? { customer: commerce.stripe_customer_id } : email ? { customer_email: email } : {}),
   };
@@ -332,9 +346,8 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     sessionParams.allow_promotion_codes = true;
     // L'essai gratuit n'est accordé qu'une seule fois. Un commerce qui a déjà eu
     // un essai (trial_ends_at renseigné) ne le reçoit pas une seconde fois.
-    const hasUsedTrial = Boolean((commerce as { trial_ends_at?: string | null }).trial_ends_at);
     sessionParams.subscription_data = {
-      ...(hasUsedTrial ? {} : { trial_period_days: 14 }),
+      ...trialOffer.subscriptionData,
       metadata: {
         commerce_id: commerce.id,
         user_id: userId,
@@ -346,8 +359,14 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
         billing_commitment: resolveCommitmentLabelFromSlot(selectedSlot),
         billing_currency: currency,
         billing_country: country ?? '',
+        ...(trialOffer.promotionCode ? { trial_promotion_code: trialOffer.promotionCode } : {}),
       },
     };
+    if (trialOffer.promotionCode) {
+      sessionParams.custom_text = {
+        submit: { message: 'Code ZERORISQUE appliqué : 3 mois d’essai gratuit, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.' },
+      };
+    }
   }
 
   try {

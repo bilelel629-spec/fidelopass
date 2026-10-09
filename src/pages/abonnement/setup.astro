@@ -46,9 +46,15 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           </span>
         </div>
 
-        <div class="mt-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-slate-600">
-          Vous avez un code promo ? Vous pourrez l'ajouter directement sur la page Stripe avant de valider l'abonnement.
-        </div>
+        <form id="trial-promo-form" class="mt-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-slate-600">
+          <label for="trial-promo-code" class="block font-semibold text-slate-900">Code promo pour l’essai gratuit</label>
+          <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input id="trial-promo-code" name="promotionCode" type="text" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Saisissez votre code" aria-describedby="trial-promo-message" class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="trial-promo-apply" type="submit" disabled class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50">Appliquer</button>
+          </div>
+          <p id="trial-promo-message" role="status" aria-live="polite" class="mt-2">Vérification de votre éligibilité…</p>
+          <p class="mt-2 text-xs text-slate-500">Les autres codes de réduction peuvent être ajoutés sur Stripe.</p>
+        </form>
 
         <div id="setup-error" class="hidden mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"></div>
 
@@ -71,6 +77,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { withTimeout } from '../../lib/utils/with-timeout';
+  import { resolveTrialOffer } from '../../lib/trial-offer';
 
   const supabase = createClient(
     import.meta.env.PUBLIC_SUPABASE_URL,
@@ -87,6 +94,59 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   const errorEl = document.getElementById('setup-error') as HTMLDivElement;
 
   const checkoutBtn = document.getElementById('btn-checkout') as HTMLButtonElement;
+  const promoForm = document.getElementById('trial-promo-form') as HTMLFormElement;
+  const promoInput = document.getElementById('trial-promo-code') as HTMLInputElement;
+  const promoApply = document.getElementById('trial-promo-apply') as HTMLButtonElement;
+  const promoMessage = document.getElementById('trial-promo-message') as HTMLParagraphElement;
+  const PROMO_STORAGE_KEY = 'fidelopass.checkout.trial-promo';
+  let hasUsedTrial: boolean | null = null;
+  let appliedPromotionCode = '';
+  promoInput.value = sessionStorage.getItem(PROMO_STORAGE_KEY) ?? '';
+
+  function applyPromotion(): boolean {
+    appliedPromotionCode = '';
+    promoInput.removeAttribute('aria-invalid');
+    promoMessage.className = 'mt-2';
+    if (hasUsedTrial === null) {
+      promoMessage.textContent = 'Éligibilité indisponible. Rechargez la page avant d’appliquer un code.';
+      return false;
+    }
+    try {
+      const offer = resolveTrialOffer(promoInput.value, hasUsedTrial);
+      errorEl.classList.add('hidden');
+      appliedPromotionCode = offer.promotionCode;
+      promoInput.value = appliedPromotionCode;
+      if (appliedPromotionCode) {
+        sessionStorage.setItem(PROMO_STORAGE_KEY, appliedPromotionCode);
+        promoMessage.className = 'mt-2 font-medium text-emerald-700';
+        promoMessage.textContent = 'Code appliqué : 3 mois d’essai gratuit au lieu de 14 jours, avec carte bancaire. Aucun prélèvement aujourd’hui. Puis le tarif du plan choisi s’applique, en mensuel ou en annuel. Résiliez avant la fin de l’essai pour ne pas être facturé.';
+      } else {
+        sessionStorage.removeItem(PROMO_STORAGE_KEY);
+        promoMessage.textContent = hasUsedTrial
+          ? 'Essai gratuit déjà utilisé : la facturation démarre à la validation de l’abonnement.'
+          : 'Sans code : 14 jours d’essai gratuit avec carte bancaire.';
+      }
+      return true;
+    } catch (error) {
+      sessionStorage.removeItem(PROMO_STORAGE_KEY);
+      promoInput.setAttribute('aria-invalid', 'true');
+      promoMessage.className = 'mt-2 text-red-700';
+      promoMessage.textContent = error instanceof Error ? error.message : 'Code d’essai invalide.';
+      return false;
+    }
+  }
+
+  promoForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    applyPromotion();
+  });
+  promoInput.addEventListener('input', () => {
+    appliedPromotionCode = '';
+    sessionStorage.removeItem(PROMO_STORAGE_KEY);
+    promoInput.removeAttribute('aria-invalid');
+    promoMessage.className = 'mt-2';
+    promoMessage.textContent = 'Cliquez sur Appliquer pour valider votre code.';
+  });
 
   type Selection = {
     plan: 'starter' | 'pro' | 'business';
@@ -145,6 +205,14 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       return null;
     }
 
+    if (typeof billing?.data?.has_used_trial === 'boolean') {
+      hasUsedTrial = billing.data.has_used_trial;
+      promoApply.disabled = false;
+      applyPromotion();
+    } else {
+      promoMessage.textContent = 'Éligibilité indisponible. Rechargez la page avant d’appliquer un code.';
+    }
+
     return session;
   }
 
@@ -155,7 +223,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     describeSelection(initialSelection);
   }
 
-  void requireSessionAndBilling();
+  const eligibilityReady = requireSessionAndBilling();
 
   async function refreshSelectionFromPricingConfig(sessionToken: string, selection: Selection): Promise<Selection | null> {
     try {
@@ -190,6 +258,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     checkoutBtn.textContent = 'Redirection…';
 
     try {
+      await eligibilityReady;
+      // Never silently ignore an invalid or unapplied code when opening Stripe.
+      if (promoInput.value.trim() && !applyPromotion()) {
+        throw new Error(promoMessage.textContent ?? 'Veuillez vérifier votre code.');
+      }
+      const promotionCode = promoInput.value.trim() ? appliedPromotionCode : '';
       const currentSelection = loadSelection();
       if (!currentSelection) {
         window.location.replace('/abonnement/choix');
@@ -222,6 +296,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           currency: syncedSelection.currency,
           country: syncedSelection.country ?? null,
           includeAccompagnement: true,
+          ...(promotionCode ? { promotionCode } : {}),
         }),
       });
 

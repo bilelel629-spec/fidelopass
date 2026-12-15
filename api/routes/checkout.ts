@@ -364,7 +364,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     };
     if (trialOffer.promotionCode) {
       sessionParams.custom_text = {
-        submit: { message: 'Code ZERORISQUE appliqué : 3 mois d’essai gratuit, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.' },
+        submit: { message: `Code ${trialOffer.promotionCode} appliqué : ${trialOffer.trialMonths} mois d’essai gratuit au total, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.` },
       };
     }
   }

@@ -77,7 +77,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { withTimeout } from '../../lib/utils/with-timeout';
-  import { resolveTrialOffer } from '../../lib/trial-offer';
+  import { resolveTrialOffer, validateTrialOfferBilling } from '../../lib/trial-offer';
 
   const supabase = createClient(
     import.meta.env.PUBLIC_SUPABASE_URL,
@@ -113,13 +113,17 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     }
     try {
       const offer = resolveTrialOffer(promoInput.value, hasUsedTrial);
+      const selection = loadSelection();
+      if (selection) validateTrialOfferBilling(offer.promotionCode, selection.mode === 'annual' ? 'yearly' : 'monthly', selection.currency);
       errorEl.classList.add('hidden');
       appliedPromotionCode = offer.promotionCode;
       promoInput.value = appliedPromotionCode;
       if (appliedPromotionCode) {
         sessionStorage.setItem(PROMO_STORAGE_KEY, appliedPromotionCode);
         promoMessage.className = 'mt-2 font-medium text-emerald-700';
-        promoMessage.textContent = `Code appliqué : ${offer.trialMonths} mois d’essai gratuit au total au lieu de 14 jours, avec carte bancaire. Aucun prélèvement aujourd’hui. Puis le tarif du plan choisi s’applique, en mensuel ou en annuel. Résiliez avant la fin de l’essai pour ne pas être facturé.`;
+        promoMessage.textContent = offer.firstPaidMonthCents !== null
+          ? 'Code DECEMBRE appliqué : 1 mois d’essai gratuit, puis le premier mois payant à 19,90 €. Aucun prélèvement aujourd’hui. Le tarif mensuel habituel s’applique ensuite. Réduction non cumulable. Résiliez avant la fin de l’essai pour ne pas être facturé.'
+          : `Code appliqué : ${offer.trialMonths} mois d’essai gratuit au total au lieu de 14 jours, avec carte bancaire. Aucun prélèvement aujourd’hui. Puis le tarif du plan choisi s’applique, en mensuel ou en annuel. Résiliez avant la fin de l’essai pour ne pas être facturé.`;
       } else {
         sessionStorage.removeItem(PROMO_STORAGE_KEY);
         promoMessage.textContent = hasUsedTrial

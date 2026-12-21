@@ -28,7 +28,8 @@ import {
   loadPriceIds,
 } from '../services/stripe-billing';
 import { sendWelcomeEmail } from '../services/welcome-email';
-import { resolveTrialOffer } from '../../src/lib/trial-offer';
+import { resolveTrialOffer, validateTrialOfferBilling } from '../../src/lib/trial-offer';
+import { resolveDecemberCoupon } from '../services/december-discount';
 
 export const checkoutRoutes = new Hono<ApiEnv>();
 
@@ -165,6 +166,11 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     dryRun,
   } = parsed.data;
   const country = normalizeBillingCountry(parsed.data.country) ?? resolveRequestCountry(c);
+  try {
+    validateTrialOfferBilling((parsed.data.promotionCode ?? '').trim().toUpperCase(), interval ?? 'monthly', currency);
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Code d’essai invalide.' }, 400);
+  }
   const selectedSlot = purchase === 'accompagnement'
     ? 'accompagnement'
     : resolvePlanSlot(plan as PlanName, interval as 'monthly' | 'yearly');
@@ -306,6 +312,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
         activatesAccompagnement,
         promotionCode: trialOffer.promotionCode || null,
         trial: trialOffer.subscriptionData,
+        firstPaidMonthCents: trialOffer.firstPaidMonthCents,
       },
     });
   }
@@ -343,7 +350,9 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
   };
 
   if (mode === 'subscription') {
-    sessionParams.allow_promotion_codes = true;
+    if (trialOffer.firstPaidMonthCents === null) {
+      sessionParams.allow_promotion_codes = true;
+    }
     // L'essai gratuit n'est accordé qu'une seule fois. Un commerce qui a déjà eu
     // un essai (trial_ends_at renseigné) ne le reçoit pas une seconde fois.
     sessionParams.subscription_data = {
@@ -364,12 +373,20 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     };
     if (trialOffer.promotionCode) {
       sessionParams.custom_text = {
-        submit: { message: `Code ${trialOffer.promotionCode} appliqué : ${trialOffer.trialMonths} mois d’essai gratuit au total, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.` },
+        submit: {
+          message: trialOffer.firstPaidMonthCents !== null
+            ? 'DECEMBRE appliqué : 1 mois d’essai gratuit, puis le premier mois payant à 19,90 €. Le tarif mensuel habituel reprend ensuite. Annulez avant la fin de l’essai pour ne pas être facturé.'
+            : `Code ${trialOffer.promotionCode} appliqué : ${trialOffer.trialMonths} mois d’essai gratuit au total, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.`,
+        },
       };
     }
   }
 
   try {
+    if (trialOffer.firstPaidMonthCents !== null) {
+      // Stripe Checkout accepts either a pre-applied coupon or promotion-code entry.
+      sessionParams.discounts = [{ coupon: await resolveDecemberCoupon(stripe, resolvedBasePriceId) }];
+    }
     const session = await stripe.checkout.sessions.create(sessionParams);
     return c.json({ url: session.url });
   } catch (error) {

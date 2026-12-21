@@ -1,5 +1,13 @@
 export const EXTENDED_TRIAL_CODE = 'ZERORISQUE';
-const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, DECEMBRE: 1 };
+export const DECEMBER_CODE = 'DECEMBRE';
+export const DECEMBER_FIRST_PAID_MONTH_CENTS = 1990;
+const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, [DECEMBER_CODE]: 1 };
+
+export function validateTrialOfferBilling(promotionCode: string, interval: 'monthly' | 'yearly', currency: 'eur' | 'chf') {
+  if (promotionCode === DECEMBER_CODE && (interval !== 'monthly' || currency !== 'eur')) {
+    throw new Error('Le code DECEMBRE est réservé aux abonnements mensuels en euros.');
+  }
+}
 
 /** Shared copy/validation; checkout always revalidates against the commerce's history. */
 export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolean, now = new Date()) {
@@ -16,6 +24,7 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
     return {
       promotionCode: '',
       trialMonths: 0,
+      firstPaidMonthCents: null,
       subscriptionData: hasUsedTrial ? {} : { trial_period_days: 14 },
     };
   }
@@ -31,6 +40,7 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
   return {
     promotionCode,
     trialMonths,
+    firstPaidMonthCents: promotionCode === DECEMBER_CODE ? DECEMBER_FIRST_PAID_MONTH_CENTS : null,
     subscriptionData: { trial_end: Math.floor(end.getTime() / 1000) },
   };
 }

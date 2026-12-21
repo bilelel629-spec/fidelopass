@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveTrialOffer } from '../src/lib/trial-offer';
+import { resolveTrialOffer, validateTrialOfferBilling } from '../src/lib/trial-offer';
 
 test('sans code, conserve les 14 jours initiaux et interdit un second essai', () => {
   assert.deepEqual(resolveTrialOffer(undefined, false).subscriptionData, { trial_period_days: 14 });
@@ -11,6 +11,7 @@ test('ZERORISQUE remplace les 14 jours par trois mois calendaires', () => {
   const offer = resolveTrialOffer('  zerorisque  ', false, new Date('2026-10-09T10:30:00Z'));
   assert.equal(offer.promotionCode, 'ZERORISQUE');
   assert.equal(offer.trialMonths, 3);
+  assert.equal(offer.firstPaidMonthCents, null);
   assert.deepEqual(offer.subscriptionData, { trial_end: Date.parse('2027-01-09T10:30:00Z') / 1000 });
 });
 
@@ -18,7 +19,15 @@ test('DECEMBRE offre un mois au total, sans ajouter les 14 jours habituels', () 
   const offer = resolveTrialOffer('  decembre  ', false, new Date('2026-12-15T10:30:00Z'));
   assert.equal(offer.promotionCode, 'DECEMBRE');
   assert.equal(offer.trialMonths, 1);
+  assert.equal(offer.firstPaidMonthCents, 1990);
   assert.deepEqual(offer.subscriptionData, { trial_end: Date.parse('2027-01-15T10:30:00Z') / 1000 });
+});
+
+test('DECEMBRE est applicable uniquement aux abonnements mensuels en euros', () => {
+  assert.doesNotThrow(() => validateTrialOfferBilling('DECEMBRE', 'monthly', 'eur'));
+  assert.throws(() => validateTrialOfferBilling('DECEMBRE', 'yearly', 'eur'), /mensuels en euros/);
+  assert.throws(() => validateTrialOfferBilling('DECEMBRE', 'monthly', 'chf'), /mensuels en euros/);
+  assert.doesNotThrow(() => validateTrialOfferBilling('ZERORISQUE', 'yearly', 'chf'));
 });
 
 test('DECEMBRE gère les fins de mois, y compris les années bissextiles', () => {

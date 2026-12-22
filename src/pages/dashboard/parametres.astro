@@ -812,15 +812,16 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       const status = String(data.billing_status ?? 'unpaid');
       const hasSubscription = Boolean(data.stripe_subscription_id);
       const isOneTimeAccess = Boolean(data.is_one_time_access);
+      const isCardlessTrial = Boolean(data.trial_active) && !hasSubscription && status === 'unpaid';
       const cancelScheduled = Boolean(data.billing_cancel_at_period_end);
       const renewalDate = formatDate(data.renewal_or_access_end_at);
 
       plansCurrentPlan.textContent = readablePlan;
-      plansCurrentStatus.textContent = cancelScheduled ? `${status} · annulation programmée` : status;
+      plansCurrentStatus.textContent = isCardlessTrial ? 'Essai gratuit' : cancelScheduled ? `${status} · annulation programmée` : status;
       accountPlanBadge.textContent = `Plan ${readablePlan} actif`;
-      plansStatusPill.textContent = cancelScheduled ? 'Annulation programmée' : (status === 'active' ? 'Actif' : status);
+      plansStatusPill.textContent = isCardlessTrial ? 'Essai gratuit' : cancelScheduled ? 'Annulation programmée' : (status === 'active' ? 'Actif' : status);
       plansPeriodInfo.textContent = renewalDate
-        ? (isOneTimeAccess ? `Accès inclus jusqu’au ${renewalDate}.` : `Prochaine échéance: ${renewalDate}.`)
+        ? (isCardlessTrial ? `Essai gratuit jusqu’au ${renewalDate}.` : isOneTimeAccess ? `Accès inclus jusqu’au ${renewalDate}.` : `Prochaine échéance: ${renewalDate}.`)
         : '';
 
       if (String(rawPlan).toLowerCase() === 'starter') {
@@ -838,7 +839,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       setButtonState(plansReactivateBtn, Boolean(data.can_reactivate));
       plansReactivateBtn.classList.toggle('hidden', !cancelScheduled);
 
-      if (!hasSubscription) {
+      if (isCardlessTrial) {
+        setPlansFeedback('À la fin de votre essai, vous pourrez choisir un abonnement et renseigner votre carte bancaire pour continuer.');
+      } else if (!hasSubscription) {
         setPlansFeedback(isOneTimeAccess
           ? 'Vous avez un accès annuel payé en une fois: il n’y a pas d’abonnement récurrent à annuler.'
           : 'Aucun abonnement Stripe actif détecté pour le moment.');

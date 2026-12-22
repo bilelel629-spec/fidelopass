@@ -20,7 +20,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <p class="text-[0.7rem] font-semibold uppercase tracking-[0.26em] text-sky-700/75">Étape 2 sur 2</p>
         <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-3">Finalisez votre commande</h1>
         <p class="text-slate-500 text-base mt-3 leading-relaxed">
-          L’accompagnement setup est inclus automatiquement avant la redirection vers Stripe.
+          L’accompagnement setup est inclus automatiquement.
         </p>
 
         <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
@@ -77,7 +77,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { withTimeout } from '../../lib/utils/with-timeout';
-  import { resolveTrialOffer, validateTrialOfferBilling } from '../../lib/trial-offer';
+  import { CARDLESS_TRIAL_CODE, resolveTrialOffer, validateTrialOfferBilling } from '../../lib/trial-offer';
 
   const supabase = createClient(
     import.meta.env.PUBLIC_SUPABASE_URL,
@@ -105,6 +105,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
   function applyPromotion(): boolean {
     appliedPromotionCode = '';
+    checkoutBtn.textContent = 'Continuer vers Stripe →';
     promoInput.removeAttribute('aria-invalid');
     promoMessage.className = 'mt-2';
     if (hasUsedTrial === null) {
@@ -121,7 +122,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       if (appliedPromotionCode) {
         sessionStorage.setItem(PROMO_STORAGE_KEY, appliedPromotionCode);
         promoMessage.className = 'mt-2 font-medium text-emerald-700';
-        promoMessage.textContent = offer.firstPaidMonthCents !== null
+        if (!offer.requiresPaymentMethod) checkoutBtn.textContent = 'Activer mon mois gratuit';
+        promoMessage.textContent = !offer.requiresPaymentMethod
+          ? 'Code DECEMBRE26 appliqué : 1 mois gratuit avec toutes les fonctionnalités du plan choisi, sans carte bancaire. À la fin du mois, choisissez un abonnement et renseignez votre carte bancaire pour continuer. Aucun prélèvement automatique.'
+          : offer.firstPaidMonthCents !== null
           ? 'Code DECEMBRE appliqué : 1 mois d’essai gratuit, puis le premier mois payant à 19,90 €. Aucun prélèvement aujourd’hui. Le tarif mensuel habituel s’applique ensuite. Réduction non cumulable. Résiliez avant la fin de l’essai pour ne pas être facturé.'
           : `Code appliqué : ${offer.trialMonths} mois d’essai gratuit au total au lieu de 14 jours, avec carte bancaire. Aucun prélèvement aujourd’hui. Puis le tarif du plan choisi s’applique, en mensuel ou en annuel. Résiliez avant la fin de l’essai pour ne pas être facturé.`;
       } else {
@@ -146,6 +150,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   });
   promoInput.addEventListener('input', () => {
     appliedPromotionCode = '';
+    checkoutBtn.textContent = 'Continuer vers Stripe →';
     sessionStorage.removeItem(PROMO_STORAGE_KEY);
     promoInput.removeAttribute('aria-invalid');
     promoMessage.className = 'mt-2';
@@ -268,6 +273,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         throw new Error(promoMessage.textContent ?? 'Veuillez vérifier votre code.');
       }
       const promotionCode = promoInput.value.trim() ? appliedPromotionCode : '';
+      const cardless = promotionCode === CARDLESS_TRIAL_CODE;
+      checkoutBtn.textContent = cardless ? 'Activation…' : 'Redirection…';
       const currentSelection = loadSelection();
       if (!currentSelection) {
         window.location.replace('/abonnement/choix');
@@ -280,7 +287,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         window.location.replace('/register');
         return;
       }
-      const syncedSelection = await refreshSelectionFromPricingConfig(session.access_token, currentSelection);
+      const syncedSelection = cardless ? currentSelection : await refreshSelectionFromPricingConfig(session.access_token, currentSelection);
       if (!syncedSelection) {
         window.location.replace('/abonnement/choix?price_unavailable=1');
         return;
@@ -305,14 +312,15 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? 'Impossible de créer la session Stripe.');
-      if (!data.url) throw new Error('Lien Stripe introuvable.');
+      if (!res.ok) throw new Error(data.error ?? 'Impossible de finaliser votre demande.');
+      if (!data.url) throw new Error('Lien de redirection introuvable.');
+      if (cardless) sessionStorage.removeItem(PROMO_STORAGE_KEY);
       window.location.href = data.url;
     } catch (error) {
       errorEl.textContent = error instanceof Error ? error.message : 'Erreur lors de la création du paiement.';
       errorEl.classList.remove('hidden');
       checkoutBtn.disabled = false;
-      checkoutBtn.textContent = 'Continuer vers Stripe';
+      checkoutBtn.textContent = appliedPromotionCode === CARDLESS_TRIAL_CODE ? 'Activer mon mois gratuit' : 'Continuer vers Stripe →';
     }
   });
 </script>

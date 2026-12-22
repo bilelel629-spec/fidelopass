@@ -59,3 +59,17 @@ test('refuse les codes inconnus et les essais déjà consommés', () => {
   assert.throws(() => resolveTrialOffer('DECEMBRE', true), /pas encore bénéficié/);
   assert.throws(() => resolveTrialOffer('DECEMBRE2', false), /invalide/);
 });
+
+
+test('DECEMBRE26 offre un mois calendaire sans carte, sur tous les plans et devises', () => {
+  const offer = resolveTrialOffer(' decembre26 ', false, new Date('2027-01-31T12:00:00Z'));
+  assert.equal(offer.promotionCode, 'DECEMBRE26');
+  assert.equal(offer.trialMonths, 1);
+  assert.equal(offer.requiresPaymentMethod, false);
+  assert.equal(offer.firstPaidMonthCents, null);
+  assert.equal(offer.subscriptionData.trial_end, Date.parse('2027-02-28T12:00:00Z') / 1000);
+  assert.throws(() => resolveTrialOffer('DECEMBRE26', true), /pas encore bénéficié/);
+  assert.doesNotThrow(() => validateTrialOfferBilling('DECEMBRE26', 'yearly', 'chf'));
+  assert.equal(resolveTrialOffer('DECEMBRE', false).requiresPaymentMethod, true);
+  assert.equal(resolveTrialOffer('ZERORISQUE', false).requiresPaymentMethod, true);
+});

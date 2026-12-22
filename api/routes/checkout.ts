@@ -28,7 +28,7 @@ import {
   loadPriceIds,
 } from '../services/stripe-billing';
 import { sendWelcomeEmail } from '../services/welcome-email';
-import { resolveTrialOffer, validateTrialOfferBilling } from '../../src/lib/trial-offer';
+import { CARDLESS_TRIAL_CODE, resolveTrialOffer, validateTrialOfferBilling } from '../../src/lib/trial-offer';
 import { resolveDecemberCoupon } from '../services/december-discount';
 
 export const checkoutRoutes = new Hono<ApiEnv>();
@@ -175,21 +175,6 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     ? 'accompagnement'
     : resolvePlanSlot(plan as PlanName, interval as 'monthly' | 'yearly');
   const mode: 'subscription' | 'payment' = purchase === 'accompagnement' ? 'payment' : 'subscription';
-  let stripe: Stripe;
-  let priceIds: Record<PriceSlot, string>;
-  try {
-    stripe = getStripe({ maxNetworkRetries: 1 });
-    priceIds = await loadRuntimePriceIds(stripe, currency);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Configuration Stripe indisponible.';
-    console.error('[checkout] stripe configuration error:', message);
-    return stripeConfigErrorResponse(c, error);
-  }
-  const requestedPriceId = priceIds[selectedSlot];
-  if (!requestedPriceId) {
-    return c.json({ error: `Le tarif ${currency.toUpperCase()} sélectionné n'est pas encore configuré.` }, 503);
-  }
-
   const expectedMode = resolveExpectedModeFromSlot(selectedSlot);
   const selectedPlan = resolvePlanFromSlot(selectedSlot);
   const isPlanCheckout = selectedPlan !== null;
@@ -207,17 +192,39 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     return c.json({ error: "L'option Accompagnement Setup ne peut être ajoutée qu'à un abonnement Starter, Pro ou Business." }, 400);
   }
 
+  const cardless = parsed.data.promotionCode?.toUpperCase() === CARDLESS_TRIAL_CODE;
+  let stripe!: Stripe;
+  let priceIds!: Record<PriceSlot, string>;
+  if (!cardless) {
+    try {
+      stripe = getStripe({ maxNetworkRetries: 1 });
+      priceIds = await loadRuntimePriceIds(stripe, currency);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Configuration Stripe indisponible.';
+      console.error('[checkout] stripe configuration error:', message);
+      return stripeConfigErrorResponse(c, error);
+    }
+  }
+  const requestedPriceId = cardless ? null : priceIds[selectedSlot];
+  if (!cardless && !requestedPriceId) {
+    return c.json({ error: `Le tarif ${currency.toUpperCase()} sélectionné n'est pas encore configuré.` }, 503);
+  }
+
   const db = createServiceClient();
   const { data: { user } } = await db.auth.admin.getUserById(userId);
   const email = user?.email ?? undefined;
 
-  const { data: existingCommerce } = await db
+  const { data: existingCommerce, error: existingError } = await db
     .from('commerces')
     .select('id, stripe_customer_id, stripe_subscription_id, billing_status, onboarding_purchased, trial_ends_at, billing_currency, billing_country, billing_currency_locked_at')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
+  if (existingError) return c.json({ error: 'Impossible de vérifier le commerce.' }, 500);
 
   let commerce = existingCommerce;
+  if (cardless && dryRun && !commerce) {
+    return c.json({ ok: true, data: { promotionCode: CARDLESS_TRIAL_CODE, requiresPaymentMethod: false } });
+  }
   if (!commerce) {
     const commerceName = 'Mon commerce';
     const { data: createdCommerce, error: createCommerceError } = await db
@@ -231,6 +238,9 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
       })
       .select('id, stripe_customer_id, stripe_subscription_id, billing_status, onboarding_purchased, trial_ends_at, billing_currency, billing_country, billing_currency_locked_at')
       .single();
+    if (createCommerceError?.code === '23505') {
+      return c.json({ error: "Votre commerce vient d’être initialisé. Réessayez." }, 409);
+    }
     if (createCommerceError || !createdCommerce) {
       return c.json({ error: "Impossible d'initialiser le commerce avant le paiement." }, 500);
     }
@@ -255,6 +265,53 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
   }
 
   const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '');
+
+  if (cardless) {
+    let offer: ReturnType<typeof resolveTrialOffer>;
+    try {
+      offer = resolveTrialOffer(CARDLESS_TRIAL_CODE, Boolean(commerce.trial_ends_at));
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : 'Code d’essai invalide.' }, 400);
+    }
+    const expiration = new Date(offer.subscriptionData.trial_end! * 1000).toISOString();
+    // Keep the unpaid status: access is granted exclusively until trial_ends_at.
+    const eligibilityFilters = { id: commerce.id, user_id: userId, actif: true, billing_status: 'unpaid' };
+    const eligible = db.from('commerces')
+      .select('id')
+      .match(eligibilityFilters)
+      .is('trial_ends_at', null)
+      .is('stripe_subscription_id', null)
+      .is('billing_current_period_end', null)
+      .is('billing_access_ends_at', null)
+      .is('partner_id', null)
+      .is('reseller_id', null)
+      .is('plan_override', null);
+    if (dryRun) {
+      const { data, error } = await eligible.maybeSingle();
+      if (error) return c.json({ error: 'Impossible de vérifier votre éligibilité.' }, 500);
+      if (!data) return c.json({ error: 'Ce commerce ne peut pas bénéficier de cette offre.' }, 409);
+      return c.json({ ok: true, data: { promotionCode: CARDLESS_TRIAL_CODE, requiresPaymentMethod: false, trialEndsAt: expiration } });
+    }
+    const { data: activated, error: activationError } = await db.from('commerces')
+      .update({ plan: selectedPlan, trial_ends_at: expiration, onboarding_purchased: true,
+        billing_currency: currency, billing_country: country ?? (currency === 'chf' ? 'CH' : 'FR') })
+      .match(eligibilityFilters)
+      .is('trial_ends_at', null)
+      .is('stripe_subscription_id', null)
+      .is('billing_current_period_end', null)
+      .is('billing_access_ends_at', null)
+      .is('partner_id', null)
+      .is('reseller_id', null)
+      .is('plan_override', null)
+      .select('id')
+      .maybeSingle();
+    if (activationError) {
+      console.error('[checkout] cardless trial activation error:', activationError.message);
+      return c.json({ error: 'Impossible d’activer votre mois gratuit.' }, 500);
+    }
+    if (!activated) return c.json({ error: 'Ce commerce ne peut pas bénéficier de cette offre.' }, 409);
+    return c.json({ url: `${PUBLIC_SITE_URL}/dashboard?tour=1`, trialEndsAt: expiration });
+  }
 
   if (isAccompagnementOnly) {
     if (commerce.onboarding_purchased) {
@@ -289,7 +346,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
     }, 409);
   }
 
-  const resolvedBasePriceId = await resolveUsablePriceId(stripe, selectedSlot, requestedPriceId, priceIds);
+  const resolvedBasePriceId = await resolveUsablePriceId(stripe, selectedSlot, requestedPriceId!, priceIds);
   const activatesAccompagnement = Boolean(isPlanCheckout);
   let trialOffer: ReturnType<typeof resolveTrialOffer>;
   try {

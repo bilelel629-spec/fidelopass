@@ -1,7 +1,8 @@
 export const EXTENDED_TRIAL_CODE = 'ZERORISQUE';
 export const DECEMBER_CODE = 'DECEMBRE';
+export const CARDLESS_TRIAL_CODE = 'DECEMBRE26';
 export const DECEMBER_FIRST_PAID_MONTH_CENTS = 1990;
-const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, [DECEMBER_CODE]: 1 };
+const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, [DECEMBER_CODE]: 1, [CARDLESS_TRIAL_CODE]: 1 };
 
 export function validateTrialOfferBilling(promotionCode: string, interval: 'monthly' | 'yearly', currency: 'eur' | 'chf') {
   if (promotionCode === DECEMBER_CODE && (interval !== 'monthly' || currency !== 'eur')) {
@@ -23,6 +24,7 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
   if (!promotionCode) {
     return {
       promotionCode: '',
+      requiresPaymentMethod: true,
       trialMonths: 0,
       firstPaidMonthCents: null,
       subscriptionData: hasUsedTrial ? {} : { trial_period_days: 14 },
@@ -39,6 +41,7 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
 
   return {
     promotionCode,
+    requiresPaymentMethod: promotionCode !== CARDLESS_TRIAL_CODE,
     trialMonths,
     firstPaidMonthCents: promotionCode === DECEMBER_CODE ? DECEMBER_FIRST_PAID_MONTH_CENTS : null,
     subscriptionData: { trial_end: Math.floor(end.getTime() / 1000) },

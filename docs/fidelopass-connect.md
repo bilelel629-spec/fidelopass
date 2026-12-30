@@ -12,7 +12,7 @@ Connect tourne à côté du logiciel de caisse. Il lit une scannette réservée 
 
 ## Association
 
-1. Tableau de bord, **Scan caisse**, **Configurer Connect**, **Créer un code** (propriétaire ou administrateur).
+1. Ouvrir `/dashboard/connect`, puis **Créer un code** (propriétaire ou administrateur). Pendant le pilote, aucun menu ne mène à cette page : l'application n'est pas encore distribuée aux autres commerçants.
 2. Recopier le code dans l'application. Il sert une fois et expire après 10 minutes.
 3. L'ordinateur reçoit son propre jeton, gardé dans le trousseau du Mac ou chiffré par Windows. La base ne garde que son empreinte.
 4. **Retirer** dans le tableau de bord coupe l'accès au scan suivant.
@@ -29,7 +29,7 @@ Connect tourne à côté du logiciel de caisse. Il lit une scannette réservée 
 
 L'application s'identifie avec l'en-tête `x-connect-token`. Chaque scan porte un `request_id`, conservé lors des renvois. La fonction Postgres `connect_apply` verrouille la carte, puis enregistre ensemble le solde, l'historique et l'opération : un renvoi, un double scan ou deux caisses simultanées ne comptent qu'une fois. Les cartes Wallet sont mises à jour ensuite.
 
-La migration `20261230150000_fidelopass_connect.sql` doit être appliquée avant de publier l'API.
+La migration `20261230150000_fidelopass_connect.sql` doit être appliquée avant de publier l'API. Voir [la mise en ligne](connect-mise-en-ligne.md).
 
 ## Code
 

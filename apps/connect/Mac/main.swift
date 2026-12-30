@@ -266,7 +266,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .link:
             items = [
                 section("ASSOCIATION", "Saisissez votre code",
-                        "Dans votre espace Fidelopass : Scan caisse, puis Configurer Connect, puis Créer un code."),
+                        "Connectez-vous sur www.fidelopass.com/dashboard/connect, puis cliquez sur Créer un code."),
                 row(pairing, claimButton), feedback, button("Accueil", #selector(goHome)),
             ]
         case .connect:

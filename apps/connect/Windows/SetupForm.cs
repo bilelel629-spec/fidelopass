@@ -179,7 +179,7 @@ internal sealed class SetupForm : Form
 
         AddPage(Page.Link,
             Section("ASSOCIATION", "Saisissez votre code",
-                "Dans votre espace Fidelopass : Scan caisse, puis Configurer Connect, puis Créer un code."),
+                "Connectez-vous sur www.fidelopass.com/dashboard/connect, puis cliquez sur Créer un code."),
             Row(pairingCode, AsyncButton("Associer", ClaimAsync)), linkFeedback,
             Row(ActionButton("Accueil", () => ShowPage(Page.Home))));
 

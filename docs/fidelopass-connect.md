@@ -73,7 +73,7 @@ npm run test:connect:db
 
 ## Reste à vérifier
 
-- Un vrai lecteur en mode série, en USB et en Bluetooth, sur Mac et sur Windows.
+- La L8BL Pro par câble et en Bluetooth, d'autres modèles, et tout lecteur sur Windows.
 - L'application Windows sur un poste Windows : elle est seulement compilée. Fenêtre, message, son, démarrage automatique, veille.
 - Un logiciel de caisse réel au premier plan.
 - La signature des deux applications.
@@ -98,7 +98,16 @@ Les migrations [024](../supabase/migrations/024_cash_register_scanner_wallet_cod
 - **CMOS 2D** · tester sur papier et sur écran les symbologies activées dans le micrologiciel, dont Code 128, QR, PDF417 et Aztec.
 - **Bluetooth SPP / USB CDC ou Virtual COM** · sélectionner le port COM dans l’assistant. Le transport accepte les trames UTF-8 terminées par CR, LF ou CRLF, sans préfixe constructeur ni identifiant AIM ajouté. Les réglages du prototype sont 8 bits, sans parité, un bit d’arrêt, sans contrôle de flux et débit réglable. Les lecteurs en mode clavier alimentent le champ actif et relèvent du scanner web en premier plan.
 
-La [procédure SPP de NETUM](https://support.netum.net/hc/en-us/articles/48553238295067-How-to-Set-Up-Bluetooth-SPP-Mode) et la [procédure USB série](https://support.netum.net/hc/en-us/articles/44588924854043-Barcode-Scanner-USB-Communication-Mode-M-212-Type) documentent la famille L8BL. Il reste à qualifier la variante jaune L8BL Pro en Bluetooth SPP et en USB série sur la caisse cible.
+### NETUM L8BL Pro
+
+Essayée le 30 décembre 2026 sur Mac avec sa clé USB sans fil (récepteur 2,4 GHz). Les codes viennent du [manuel NETUM L8BL](https://cf1.scandocs.net/l8bl/fr/).
+
+1. Brancher la clé USB, sans le câble de la scannette.
+2. Page **mode sans fil**, scanner « Mode de transmission 2.4G ».
+3. Même page, scanner « Récepteur comme port série virtuel ». Trois tons différents confirment le réglage.
+4. Le Mac affiche alors un port `cu.usbmodem…`, que Connect nomme « Scannette USB ». Débit 9600, sans pilote à installer.
+
+Pour revenir en arrière, scanner « récepteur comme clavier » sur la même page. Avec le câble à la place de la clé, le réglage se trouve page **mode filaire**, « Mode USB port série virtuel » : il n'a pas été vérifié. Le Bluetooth SPP non plus.
 
 ## Essayer Connect avec un iPhone et un Mac
 

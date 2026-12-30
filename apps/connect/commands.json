@@ -1,0 +1,7 @@
+[
+  { "label": "Ajouter un tampon", "payload": "FPC1-C-ADD", "mode": "Stamp" },
+  { "label": "Utiliser une récompense", "payload": "FPC1-C-USE", "mode": "Redeem" },
+  { "label": "Consulter une carte", "payload": "FPC1-C-GET", "mode": "Inspect" },
+  { "label": "Annuler l’opération", "payload": "FPC1-C-ESC", "mode": "Stamp" },
+  { "label": "Revenir au mode standard", "payload": "FPC1-C-STD", "mode": "Stamp" }
+]

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { Context } from 'hono';
 import type { ApiEnv } from '../types';
 import { z } from 'zod';
@@ -305,7 +306,7 @@ function normalizeScanCode(value: string | null | undefined): string {
   return String(value ?? '').replace(/\s+/g, '').trim().toUpperCase();
 }
 
-function extractScanCode(value: string | null | undefined): string {
+function extractScanCode(value: string | null | undefined, includeLegacyClientId = false): string {
   const raw = String(value ?? '').trim();
   const uuidMatch = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   if (uuidMatch?.[0]) return uuidMatch[0];
@@ -315,7 +316,8 @@ function extractScanCode(value: string | null | undefined): string {
 
   try {
     const url = new URL(raw);
-    const explicitCode = url.searchParams.get('code') ?? url.searchParams.get('wallet_code') ?? url.searchParams.get('client');
+    const explicitCode = url.searchParams.get('code') ?? url.searchParams.get('wallet_code') ?? url.searchParams.get('client')
+      ?? (includeLegacyClientId ? url.searchParams.get('client_id') : null);
     if (explicitCode) return normalizeScanCode(explicitCode);
   } catch {
     // Ce n'est pas une URL, on garde le texte brut.
@@ -702,6 +704,33 @@ scannersRoutes.get('/scan', async (c) => {
   if (scopeError) return scopeError;
 
   return c.json({ success: true, data: await formatScanResponse(scannerContext.db, client as ScanClient) });
+});
+
+/** POST /api/scanners/connect/lookup — consultation sans données personnelles pour Connect */
+scannersRoutes.post('/connect/lookup', bodyLimit({
+  maxSize: 16_384,
+  onError: (c) => c.json({ success: false, code: 'SCAN_TOO_LARGE' }, 413),
+}), async (c) => {
+  if (!c.req.header(SCANNER_TOKEN_HEADER)?.trim()) {
+    return c.json({ success: false, code: 'SCANNER_NOT_LINKED' }, 401);
+  }
+
+  const scannerContext = await loadScannerContext(c);
+  if (scannerContext instanceof Response) return scannerContext;
+
+  const body: unknown = await c.req.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
+  const input = z.object({ code: z.string().min(1).max(2048) }).safeParse(body);
+  const code = input.success ? extractScanCode(input.data.code, true) : '';
+  if (!code) return c.json({ success: false, code: 'INVALID_SCAN' }, 400);
+
+  const client = await findClientByCode(scannerContext.db, code);
+  const scopeError = scannerScopeError(c, client, scannerContext.scanner);
+  if (scopeError) return scopeError;
+
+  return c.json({ success: true });
 });
 
 /** POST /api/scanners/transactions — ajout points/tampons/récompense via token scanner */

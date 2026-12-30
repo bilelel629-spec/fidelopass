@@ -155,12 +155,22 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </div>
     </div>
 
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+      <div>
+        <p class="text-sm font-bold text-slate-900">Fidelopass Connect</p>
+        <p class="text-sm text-slate-600">Commandes imprimables pour les scannettes série 1D et 2D.</p>
+      </div>
+      <a href="/code/connect-commands.pdf" class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-100">
+        Télécharger la planche PDF
+      </a>
+    </div>
+
     <details class="rounded-[1.5rem] border border-slate-200 bg-white/80 p-4 shadow-[0_18px_50px_-42px_rgba(15,23,42,0.3)]">
       <summary class="cursor-pointer text-sm font-bold text-slate-800">Aide scanner</summary>
       <div class="mt-4 grid gap-3 text-sm leading-6 text-slate-600 md:grid-cols-[1.2fr_1fr]">
         <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-          Pour utiliser une scannette, les cartes doivent être en <strong>code-barres linéaire Code 128</strong>.
-          Modification dans
+          Avec une scannette 1D, utilisez une carte en <strong>Code 128</strong>. Une scannette 2D peut lire le QR Code, le PDF417 et l’Aztec si ces formats sont activés sur l’appareil.
+          Modifiez le format dans
           <a href="/dashboard/carte?step=4&panel=barcode" class="font-bold underline underline-offset-4 hover:text-amber-900">Ma carte → Code-barres</a>.
         </div>
         <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">

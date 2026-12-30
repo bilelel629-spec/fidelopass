@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #0f172a;
+  background: #f0f7ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(94%, 38rem); margin: 2rem auto; }
+header { padding: .5rem .5rem 1rem; }
+header span { color: #0369a1; font-weight: 700; }
+h1 { margin: .35rem 0; line-height: 1.15; font-size: clamp(2rem, 7vw, 2.8rem); }
+h2 { margin: 0; font-size: 1.15rem; }
+section { margin-bottom: .85rem; border: 1px solid #d5e7f7; border-radius: 1rem; background: white; padding: 1.1rem; }
+p { margin: .6rem 0; }
+a { color: #075985; }
+img { display: block; max-width: 100%; }
+button, .camera {
+  display: inline-block;
+  border: 1px solid #b5d4eb;
+  border-radius: .6rem;
+  padding: .65rem .85rem;
+  margin: .25rem .25rem .25rem 0;
+  background: #f0f7ff;
+  color: #0c4a6e;
+  font: inherit;
+  font-weight: 650;
+}
+.camera { background: #075985; border-color: #075985; color: white; }
+#photo { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.camera:has(+ input:focus-visible) { outline: 3px solid #0ea5e9; outline-offset: 3px; }
+.camera:has(+ input:disabled), button:disabled { opacity: .5; }

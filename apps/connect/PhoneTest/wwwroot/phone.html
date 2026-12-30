@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fidelopass Connect · Scannette de test</title>
+  <link rel="stylesheet" href="/test.css">
+  <script src="/zxing.js" defer></script>
+  <script src="/phone.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span>Fidelopass Connect</span>
+      <h1>Scannette de test</h1>
+      <p>Photographie le code fictif affiché sur ton ordinateur.</p>
+    </header>
+    <section>
+      <label class="camera" for="photo">Photographier un code</label>
+      <input id="photo" type="file" accept="image/*" capture="environment">
+      <button id="send" type="button">Envoyer la carte fictive</button>
+      <p id="result" role="status">Prêt à scanner.</p>
+    </section>
+  </main>
+</body>
+</html>

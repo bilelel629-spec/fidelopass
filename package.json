@@ -21,6 +21,7 @@
     "typecheck": "astro check && tsc --noEmit",
     "test:points": "tsx --test tests/point-rewards.test.ts",
     "test:widget": "tsx --test tests/widget-auth.test.ts",
+    "test:scanner": "tsx --test tests/scanner-keyboard.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

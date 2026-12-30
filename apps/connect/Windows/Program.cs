@@ -2,15 +2,15 @@ namespace Fidelopass.Connect;
 
 internal static class Program
 {
+    public const string BackgroundArgument = "--arriere-plan";
+
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        using var singleInstance = new Mutex(true, @"Local\Fidelopass.Connect.Prototype", out var ownsInstance);
+        using var singleInstance = new Mutex(true, @"Local\Fidelopass.Connect", out var ownsInstance);
         if (!ownsInstance) return;
 
-        Application.Run(new SetupForm(
-            Environment.GetEnvironmentVariable("FIDELOPASS_CONNECT_API"),
-            Environment.GetEnvironmentVariable("FIDELOPASS_CONNECT_SCANNER_TOKEN")));
+        Application.Run(new SetupForm(args.Contains(BackgroundArgument)));
     }
 }

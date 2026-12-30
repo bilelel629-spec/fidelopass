@@ -7,7 +7,7 @@ namespace Fidelopass.Connect;
 
 internal sealed class SetupForm : Form
 {
-    private enum Page { Home, Connection, Test, Settings }
+    private enum Page { Home, Link, Connection, Test, Settings }
 
     private static readonly Color Ink = Color.FromArgb(25, 30, 52);
     private static readonly Color Muted = Color.FromArgb(75, 85, 109);
@@ -20,9 +20,14 @@ internal sealed class SetupForm : Form
     private readonly NumericUpDown baud = new() { Minimum = 300, Maximum = 4_000_000, Value = 9600, Width = 95, AccessibleName = "Débit série" };
     private readonly ComboBox formats = new() { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Format du code" };
     private readonly PictureBox example = new() { Dock = DockStyle.Fill, BackColor = Color.White, SizeMode = PictureBoxSizeMode.CenterImage, AccessibleName = "Code de test à scanner" };
-    private readonly TextBox simulation = new() { Width = 215, Text = "FID-DEADBEEF", MaxLength = ScanFramer.MaxCharacters, AccessibleName = "Identifiant à simuler" };
-    private readonly TextBox apiAddress = new() { Width = 255, PlaceholderText = "https://api-test.exemple.fr", AccessibleName = "Adresse HTTPS de test" };
-    private readonly TextBox apiToken = new() { Width = 165, PlaceholderText = "Jeton de scanner", UseSystemPasswordChar = true, AccessibleName = "Jeton de scanner", MaxLength = 160 };
+    private readonly TextBox simulation = new() { Width = 215, PlaceholderText = "FID-…", MaxLength = ScanFramer.MaxCharacters, AccessibleName = "Code de la carte" };
+    private readonly TextBox serverAddress = new() { Width = 320, PlaceholderText = ConnectApi.ProductionServer, AccessibleName = "Adresse du serveur" };
+    private readonly TextBox pairingCode = new() { Width = 200, PlaceholderText = "ABCD-2345", MaxLength = 12, CharacterCasing = CharacterCasing.Upper, Font = new Font("Consolas", 18, FontStyle.Bold), AccessibleName = "Code d’association" };
+    private readonly CheckBox startup = new() { Text = "Ouvrir Connect au démarrage de Windows", AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
+    private readonly CheckBox sound = new() { Text = "Sons", AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
+    private readonly Label shopTitle = Label("", 14, bold: true);
+    private readonly Label shopDetail = Label("", muted: true);
+    private readonly Label linkFeedback = Label("", bold: true);
     private readonly Label summary = Label("", muted: true);
     private readonly Label homeFeedback = Label("", bold: true);
     private readonly Label connection = Label("", muted: true);
@@ -33,6 +38,12 @@ internal sealed class SetupForm : Form
     private readonly Button disconnectButton;
     private readonly Button finishButton;
     private readonly Button demoButton;
+    private readonly Button linkButton;
+    private readonly Button unlinkButton;
+    private readonly ToolStripMenuItem pauseItem;
+    private readonly ScanNotice notice = new();
+    private readonly AppSettings settings = AppSettings.Load();
+    private readonly System.Windows.Forms.Timer heartbeat = new() { Interval = 60_000 };
     private readonly Panel content = new() { Dock = DockStyle.Fill };
     private readonly Dictionary<Page, Panel> pages = new();
     private readonly NotifyIcon tray;
@@ -40,8 +51,10 @@ internal sealed class SetupForm : Form
     private readonly SemaphoreSlim scanLock = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
     private ScanSession session;
-    private HttpClient? http;
-    private ScannerApi? api;
+    private ConnectApi api = new(new Uri(ConnectApi.ProductionServer));
+    private ConnectAccount? account;
+    private bool reachable;
+    private bool startHidden;
     private CancellationTokenSource? serialCancellation;
     private Task? listener;
     private ScanSample? test;
@@ -50,8 +63,9 @@ internal sealed class SetupForm : Form
     private bool testPassed;
     private bool stopping;
     private bool exiting;
+    private bool quitting;
 
-    public SetupForm(string? initialAddress, string? initialToken)
+    public SetupForm(bool background)
     {
         session = NewSession();
         Text = "Fidelopass Connect";
@@ -67,7 +81,9 @@ internal sealed class SetupForm : Form
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ouvrir Fidelopass Connect", null, (_, _) => RestoreSetup());
-        menu.Items.Add("Quitter", null, (_, _) => Close());
+        pauseItem = new ToolStripMenuItem("Mettre les scans en pause", null, async (_, _) => await TogglePauseAsync());
+        menu.Items.Add(pauseItem);
+        menu.Items.Add("Quitter", null, (_, _) => { quitting = true; Close(); });
         tray = new NotifyIcon { Icon = Icon, Text = Text, Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (_, _) => RestoreSetup();
 
@@ -75,16 +91,64 @@ internal sealed class SetupForm : Form
         verifyButton = ActionButton("Vérifier la scannette", OpenTest, primary: true);
         disconnectButton = AsyncButton("Déconnecter", DisconnectAsync);
         finishButton = ActionButton("Terminer", FinishTest, primary: true);
-        demoButton = AsyncButton("Essayer un scan", () => SimulateAsync("FID-DEADBEEF"));
+        demoButton = AsyncButton("Essayer un scan fictif", () => SimulateAsync("FID-DEADBEEF"));
+        linkButton = ActionButton("Saisir le code", OpenLink, primary: true);
+        unlinkButton = AsyncButton("Dissocier cet ordinateur", ConfirmUnlinkAsync);
+
+        baud.Value = Math.Clamp(settings.Baud, (int)baud.Minimum, (int)baud.Maximum);
+        serverAddress.Text = settings.Server ?? "";
+        startup.Checked = AppSettings.StartsWithWindows;
+        startup.CheckedChanged += (_, _) => AppSettings.StartsWithWindows = startup.Checked;
+        sound.Checked = settings.Sound;
+        sound.CheckedChanged += (_, _) => { settings.Sound = sound.Checked; settings.Save(); };
+        heartbeat.Tick += async (_, _) => { if (api.IsLinked) await GuardAsync(async () => Receive(await api.CheckAsync(lifetime.Token))); };
+
+        if (ConnectApi.TryParseServer(settings.Server, out var server)) UseServer(server);
+        // Sans association, la fenêtre doit se voir: sinon les scans resteraient en démonstration.
+        startHidden = background && settings.Port is not null && settings.ReadToken() is not null;
 
         BuildLayout();
-        SetApi(initialAddress, initialToken);
-        ShowPage(api is null && settingsFeedback.Text.Length > 0 ? Page.Settings : Page.Home);
+        ShowPage(Page.Home);
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideSetup(); };
     }
 
-    private ScanSession NewSession() => new((payload, operation, ct) =>
-        api is null ? demo.HandleAsync(payload, operation, ct) : api.LookupAsync(payload, operation, ct));
+    private ScanSession NewSession() => new((payload, mode, ct) =>
+        api.IsLinked ? api.ScanAsync(payload, mode, ct) : demo.HandleAsync(payload, mode, ct));
+
+    protected override void SetVisibleCore(bool value)
+    {
+        if (startHidden && value)
+        {
+            // La boucle de messages a besoin de la fenêtre, même cachée.
+            startHidden = false;
+            CreateHandle();
+            base.SetVisibleCore(false);
+            _ = GuardAsync(ResumeAsync);
+            return;
+        }
+        base.SetVisibleCore(value);
+    }
+
+    protected override async void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!heartbeat.Enabled) await GuardAsync(ResumeAsync);
+    }
+
+    private async Task ResumeAsync()
+    {
+        heartbeat.Start();
+        if (settings.Port is { } port) StartListening(port);
+        if (settings.ReadToken() is { } token) Receive(await api.LinkAsync(token, lifetime.Token));
+        UpdateStatus();
+    }
+
+    private static async Task GuardAsync(Func<Task> work)
+    {
+        try { await work(); }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
 
     private void BuildLayout()
     {
@@ -105,13 +169,19 @@ internal sealed class SetupForm : Form
         shell.Controls.Add(content, 0, 1);
 
         AddPage(Page.Home,
+            ShopCard(),
             Card("Connecter une scannette", "Branchez votre lecteur et vérifiez qu’il lit les cartes de vos clients.",
                 ActionButton("Commencer", OpenConnection, primary: true)),
-            Card("Essayer sans scannette", "Ajoutez un tampon à une carte fictive pour voir ce qui se passe en caisse.", demoButton),
-            summary, homeFeedback,
-            Row(ActionButton("Commandes à imprimer", PrintCommands),
-                ActionButton("Réglages techniques", () => ShowPage(Page.Settings)),
-                ActionButton("Masquer la fenêtre", HideSetup)));
+            summary, homeFeedback, Row(startup, sound),
+            Row(ActionButton("Masquer la fenêtre", HideSetup, primary: true),
+                ActionButton("Commandes à imprimer", PrintCommands),
+                ActionButton("Réglages techniques", () => ShowPage(Page.Settings)), demoButton));
+
+        AddPage(Page.Link,
+            Section("ASSOCIATION", "Saisissez votre code",
+                "Dans votre espace Fidelopass : Scan caisse, puis Configurer Connect, puis Créer un code."),
+            Row(pairingCode, AsyncButton("Associer", ClaimAsync)), linkFeedback,
+            Row(ActionButton("Accueil", () => ShowPage(Page.Home))));
 
         ports.SelectedIndexChanged += (_, _) => UpdateStatus();
         AddPage(Page.Connection,
@@ -137,10 +207,10 @@ internal sealed class SetupForm : Form
         AddPage(Page.Settings,
             Section("Réglages techniques", "Connexion et tests", "Ces options servent à la configuration et au dépannage."),
             Row(Label("Débit série"), baud, Label("8N1 · fin de scan CR ou LF", muted: true)),
-            Section("ENVIRONNEMENT DE TEST", "API Fidelopass", "Reconnaissance des cartes en consultation seule."),
-            Row(apiAddress, apiToken, AsyncButton("Appliquer", ConfigureApiAsync)),
-            Row(AsyncButton("Revenir en simulation", ResetApiAsync), ActionButton("Accueil", () => ShowPage(Page.Home))),
-            Row(simulation, AsyncButton("Simuler cet identifiant", () => SimulateAsync(simulation.Text))),
+            Section("SERVEUR", "Adresse Fidelopass", "Laissez vide, sauf pour un essai sur un autre serveur."),
+            Row(serverAddress, AsyncButton("Appliquer", ApplyServerAsync)),
+            Section("SANS SCANNETTE", "Saisir le code d’une carte", "Même effet qu’un vrai scan : le passage est ajouté."),
+            Row(simulation, AsyncButton("Envoyer", () => SimulateAsync(simulation.Text.Trim())), ActionButton("Accueil", () => ShowPage(Page.Home))),
             settingsFeedback);
     }
 
@@ -178,6 +248,17 @@ internal sealed class SetupForm : Form
         Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
         ForeColor = muted ? Muted : Ink, Margin = new Padding(0, 0, 0, 8),
     };
+
+    private Control ShopCard()
+    {
+        var card = Stack(new Padding(18, 12, 18, 10));
+        card.BackColor = Color.White;
+        card.Margin = new Padding(0, 0, 0, 14);
+        Add(card, shopTitle);
+        Add(card, shopDetail);
+        Add(card, Row(linkButton, unlinkButton));
+        return card;
+    }
 
     private static Control Card(string title, string detail, Button action)
     {
@@ -251,14 +332,25 @@ internal sealed class SetupForm : Form
 
     private void UpdateStatus()
     {
-        summary.Text = api is null ? "Mode démonstration" : "API de test · consultation seule";
-        if (portOpen) summary.Text += testPassed ? "  ·  Scannette vérifiée" : "  ·  Port de la scannette ouvert";
+        bool linked = api.IsLinked;
+        string state = !linked ? "Mode démonstration : aucun passage réel n’est ajouté"
+            : !reachable ? "Connexion à Fidelopass indisponible"
+            : portOpen ? "Prêt : vous pouvez utiliser votre caisse"
+            : settings.Port is not null && serialCancellation is null ? "Scans en pause" : "Scannette non connectée";
+        summary.Text = state;
+        tray.Text = state;
+        shopTitle.Text = linked ? ShopName() : "Associer cet ordinateur";
+        shopDetail.Text = linked ? "Cet ordinateur ajoute les passages dans ce commerce." : "Recopiez le code créé dans votre espace Fidelopass.";
+        linkButton.Visible = !linked;
+        unlinkButton.Visible = linked;
+        pauseItem.Enabled = settings.Port is not null;
+        pauseItem.Text = serialCancellation is null ? "Reprendre les scans" : "Mettre les scans en pause";
         connectButton.Visible = !portOpen && serialCancellation is null && !stopping;
         connectButton.Enabled = ports.SelectedItem is string;
         verifyButton.Visible = portOpen;
         disconnectButton.Visible = serialCancellation is not null || stopping;
         finishButton.Enabled = portOpen && testPassed;
-        demoButton.Enabled = api is null;
+        demoButton.Visible = !linked;
     }
 
     private void OpenConnection()
@@ -284,6 +376,15 @@ internal sealed class SetupForm : Form
     private void StartListening()
     {
         if (ports.SelectedItem is not string port || serialCancellation is not null || stopping || exiting) return;
+        settings.Port = port;
+        settings.Baud = (int)baud.Value;
+        settings.Save();
+        StartListening(port);
+    }
+
+    private void StartListening(string port)
+    {
+        if (serialCancellation is not null || stopping || exiting) return;
 
         serialCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         var token = serialCancellation.Token;
@@ -292,15 +393,15 @@ internal sealed class SetupForm : Form
         UpdateStatus();
         listener = SerialScanner.ListenAsync(port, (int)baud.Value,
             payload => InvokeAsync(async ct => await AcceptAsync(payload, simulated: false, ct), token),
-            (connected, status) =>
+            (connected, detail) =>
             {
                 if (!token.IsCancellationRequested)
-                    _ = InvokeAsync(() => OnPortStatus(connected, status), token);
+                    _ = InvokeAsync(() => OnPortStatus(connected), token);
             },
             token);
     }
 
-    private void OnPortStatus(bool connected, string detail)
+    private void OnPortStatus(bool connected)
     {
         portOpen = connected;
         if (!connected) testPassed = false;
@@ -310,13 +411,13 @@ internal sealed class SetupForm : Form
         if (!connected && page == Page.Home) homeFeedback.Text = connection.Text;
         if (connected && page == Page.Test && test is { } sample) testFeedback.Text = $"Scannez le code {sample.Format}.";
         if (connected && page == Page.Home) homeFeedback.Text = connection.Text;
-        var hint = detail.Length <= 63 ? detail : detail[..63];
-        tray.Text = hint;
         UpdateStatus();
     }
 
     private async Task DisconnectAsync()
     {
+        settings.Port = null;
+        settings.Save();
         await StopListeningAsync();
         if (!exiting)
         {
@@ -365,18 +466,13 @@ internal sealed class SetupForm : Form
     {
         if (!portOpen || !testPassed) return;
         homeFeedback.ForeColor = Success;
-        homeFeedback.Text = api is null ? "Scannette prête en mode démonstration." : "Scannette prête pour la consultation des cartes.";
+        homeFeedback.Text = api.IsLinked ? "Scannette prête. Vous pouvez masquer cette fenêtre." : "Scannette prête. Associez maintenant cet ordinateur.";
         ShowPage(Page.Home);
     }
 
     private async Task SimulateAsync(string payload)
     {
-        if (api is not null)
-        {
-            settingsFeedback.Text = "Revenez en simulation pour essayer une carte fictive.";
-            return;
-        }
-        if (payload.Any(char.IsControl)) return;
+        if (payload.Length == 0 || payload.Any(char.IsControl)) return;
         var scans = new List<string>();
         new ScanFramer().Read(Encoding.UTF8.GetBytes(payload + "\r\n"), scans.Add);
         foreach (var scan in scans) await AcceptAsync(scan, simulated: true, lifetime.Token);
@@ -387,75 +483,135 @@ internal sealed class SetupForm : Form
         await scanLock.WaitAsync(cancellation);
         try
         {
-            if (simulated && api is not null) return;
             var expected = test;
             var result = await session.ProcessAsync(payload, expected, cancellation);
             if (exiting) return;
-            bool error = result.Status is ScanStatus.Rejected or ScanStatus.Failed;
+            bool error = result.Status is ScanStatus.Rejected or ScanStatus.Failed or ScanStatus.Unlinked;
             var feedback = page switch { Page.Test => testFeedback, Page.Settings => settingsFeedback, _ => homeFeedback };
             feedback.ForeColor = error ? Ink : Success;
-            feedback.Text = result.Message;
+            feedback.Text = $"{result.Title} · {result.Message}";
             if (result.Status == ScanStatus.TestPassed && !simulated && portOpen && expected == test && page == Page.Test)
             {
                 testPassed = true;
                 testFeedback.Text = "Lecture réussie. Vous pouvez terminer ou essayer un autre format.";
                 UpdateStatus();
             }
-            if (error) SystemSounds.Exclamation.Play();
-            else SystemSounds.Asterisk.Play();
-            if (!Visible)
-                tray.ShowBalloonTip(2200, Text, result.Message, error ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            if (settings.Sound)
+            {
+                if (error) SystemSounds.Exclamation.Play();
+                else if (result.Status == ScanStatus.Duplicate) SystemSounds.Beep.Play();
+                else SystemSounds.Asterisk.Play();
+            }
+            if (result.Status != ScanStatus.TestPassed) notice.Display(result.Title, result.Message, NoticeColor(result.Status));
+            if (result.Status is ScanStatus.Failed or ScanStatus.Unlinked)
+                Receive(new(null, null, result.Message, result.Status == ScanStatus.Unlinked));
+            else if (!reachable && api.IsLinked && (result.Status is ScanStatus.Card or ScanStatus.Duplicate))
+            {
+                reachable = true;
+                UpdateStatus();
+            }
         }
         finally { scanLock.Release(); }
     }
 
-    private Task ConfigureApiAsync() => ChangeApiAsync(apiAddress.Text, apiToken.Text);
-    private Task ResetApiAsync() => ChangeApiAsync(null, null);
-
-    private async Task ChangeApiAsync(string? address, string? token)
+    private static Color NoticeColor(ScanStatus status) => status switch
     {
+        ScanStatus.Card => Color.FromArgb(52, 199, 89),
+        ScanStatus.Command => Color.FromArgb(64, 200, 224),
+        ScanStatus.Duplicate => Color.FromArgb(255, 204, 0),
+        _ => Color.FromArgb(255, 149, 0),
+    };
+
+    private string ShopName() => account is null ? "Votre commerce"
+        : account.Shop == account.Commerce ? account.Commerce : $"{account.Commerce} · {account.Shop}";
+
+    private void OpenLink()
+    {
+        linkFeedback.Text = "";
+        ShowPage(Page.Link);
+        pairingCode.Focus();
+    }
+
+    private async Task ClaimAsync()
+    {
+        if (string.IsNullOrWhiteSpace(pairingCode.Text)) return;
+        linkFeedback.Text = "Association en cours…";
+        var result = await api.ClaimAsync(pairingCode.Text, Environment.MachineName, "Windows", lifetime.Token);
+        linkFeedback.Text = result.Message;
+        bool kept = result.Token is null || settings.SaveToken(result.Token);
+        Receive(result);
+        if (!api.IsLinked) return;
+        pairingCode.Clear();
+        homeFeedback.ForeColor = Success;
+        homeFeedback.Text = kept ? "Caisse associée." : "Associé, mais Windows refuse de garder l’accès.";
+        ShowPage(Page.Home);
+    }
+
+    private void Receive(LinkResult result)
+    {
+        if (exiting) return;
+        reachable = result.Account is not null;
+        account = result.Account ?? account;
+        if (result.Unlinked && api.IsLinked)
+        {
+            Forget();
+            homeFeedback.ForeColor = Ink;
+            homeFeedback.Text = result.Message;
+            notice.Display("Caisse non associée", "Ouvrez Fidelopass Connect pour l’associer.", NoticeColor(ScanStatus.Failed));
+        }
+        UpdateStatus();
+    }
+
+    private void Forget()
+    {
+        api.Unlink();
+        account = null;
+        settings.SaveToken(null);
+    }
+
+    private async Task ConfirmUnlinkAsync()
+    {
+        if (MessageBox.Show(this, "Il n’ajoutera plus de passage. Retirez-le aussi dans votre espace Fidelopass.",
+                "Dissocier cet ordinateur ?", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+        await scanLock.WaitAsync(lifetime.Token);
+        try { Forget(); }
+        finally { scanLock.Release(); }
+        UpdateStatus();
+    }
+
+    private async Task ApplyServerAsync()
+    {
+        if (!ConnectApi.TryParseServer(serverAddress.Text, out var server))
+        {
+            settingsFeedback.Text = "Indiquez une adresse HTTPS valide.";
+            return;
+        }
         await scanLock.WaitAsync(lifetime.Token);
         try
         {
-            SetApi(address, token);
-            apiToken.Clear();
-            if (address is null) apiAddress.Clear();
-            UpdateStatus();
+            UseServer(server);
+            // Le jeton appartient à l'ancien serveur: il ne doit pas partir vers le nouveau.
+            Forget();
+            settings.Server = string.IsNullOrWhiteSpace(serverAddress.Text) ? null : serverAddress.Text.Trim();
+            settings.Save();
         }
         finally { scanLock.Release(); }
+        settingsFeedback.Text = $"Serveur : {server.GetLeftPart(UriPartial.Authority)}. Associez à nouveau cet ordinateur.";
+        UpdateStatus();
     }
 
-    private void SetApi(string? address, string? token)
+    private void UseServer(Uri server)
     {
-        if (string.IsNullOrWhiteSpace(address) && string.IsNullOrWhiteSpace(token))
-        {
-            bool configured = api is not null;
-            api = null;
-            http?.Dispose();
-            http = null;
-            session = NewSession();
-            settingsFeedback.Text = configured ? "Mode démonstration." : "";
-            return;
-        }
-
-        string? key = token?.Trim();
-        if (!Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            key is not { Length: >= 16 and <= 160 } || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
-        {
-            settingsFeedback.Text = "Indiquez une origine HTTPS et un jeton de scanner de test valides.";
-            return;
-        }
-
-        http?.Dispose();
-        http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-        {
-            BaseAddress = uri, Timeout = TimeSpan.FromSeconds(5),
-        };
-        api = new ScannerApi(http, key);
-        apiAddress.Text = uri.GetLeftPart(UriPartial.Authority);
+        api.Dispose();
+        api = new ConnectApi(server);
         session = NewSession();
-        settingsFeedback.Text = "API de test configurée · consultation seule.";
+    }
+
+    private async Task TogglePauseAsync()
+    {
+        if (serialCancellation is not null) await StopListeningAsync();
+        else if (settings.Port is { } port) StartListening(port);
+        if (!exiting) UpdateStatus();
     }
 
     private void PrintSample()
@@ -543,6 +699,20 @@ internal sealed class SetupForm : Form
 
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
+        if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+        {
+            // Ne jamais retarder l'arrêt de l'ordinateur de caisse.
+            lifetime.Cancel();
+            tray.Dispose();
+            return;
+        }
+        if (!quitting && e.CloseReason == CloseReason.UserClosing)
+        {
+            // La croix masque la fenêtre: les scans continuent. Quitter se trouve près de l'horloge.
+            e.Cancel = true;
+            HideSetup();
+            return;
+        }
         if (!exiting)
         {
             e.Cancel = true;
@@ -550,7 +720,9 @@ internal sealed class SetupForm : Form
             lifetime.Cancel();
             await StopListeningAsync();
             tray.Dispose();
-            http?.Dispose();
+            heartbeat.Dispose();
+            notice.Dispose();
+            api.Dispose();
             example.Image?.Dispose();
             // Post the close after the current FormClosing has returned.
             BeginInvoke(Close);

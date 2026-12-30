@@ -7,12 +7,14 @@ output="${1:?Indiquez le dossier de sortie du paquet macOS.}"
 dotnet_bin="${FIDELOPASS_DOTNET:-dotnet}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
+# FIDELOPASS_ARCHS="arm64" accélère une construction d'essai.
+read -ra archs <<< "${FIDELOPASS_ARCHS:-arm64 x64}"
 
 app="$scratch/Fidelopass Connect.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$output"
 cp "$mac/Info.plist" "$app/Contents/Info.plist"
 
-for arch in arm64 x64; do
+for arch in "${archs[@]}"; do
     swift_arch="$arch"
     [[ "$arch" != x64 ]] || swift_arch=x86_64
     swiftc -swift-version 5 -O -target "$swift_arch-apple-macosx14.0" "$mac/main.swift" -o "$scratch/ui-$arch"
@@ -22,7 +24,7 @@ for arch in arm64 x64; do
     cp "$scratch/worker-$arch/ConnectScanner" "$app/Contents/MacOS/ConnectScanner-$arch"
     codesign --force --sign - "$app/Contents/MacOS/ConnectScanner-$arch"
 done
-lipo -create "$scratch/ui-arm64" "$scratch/ui-x64" -output "$app/Contents/MacOS/FidelopassConnect"
+lipo -create "${archs[@]/#/$scratch/ui-}" -output "$app/Contents/MacOS/FidelopassConnect"
 
 cd "$root"
 ./node_modules/.bin/tsx -e '

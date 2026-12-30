@@ -4,11 +4,11 @@ using System.Text.Json.Serialization;
 namespace Fidelopass.Connect;
 
 public enum ScanMode { Stamp, Redeem, Inspect }
-public enum ScanStatus { Command, TestPassed, Card, Rejected, Failed }
+public enum ScanStatus { Command, TestPassed, Card, Duplicate, Rejected, Failed, Unlinked }
 
 public record ScanSample(string Format, string Payload);
 public record ScanCommand(string Label, string Payload, ScanMode Mode);
-public record ScanResult(ScanStatus Status, string Message);
+public record ScanResult(ScanStatus Status, string Message, string Title = "Fidelopass Connect");
 public delegate Task<ScanResult> CardHandler(string payload, ScanMode mode, CancellationToken cancellation);
 
 public sealed class ScanSession(CardHandler handleCard, TimeProvider? clock = null)
@@ -59,7 +59,7 @@ public sealed class ScanSession(CardHandler handleCard, TimeProvider? clock = nu
 
             mode = command.Mode;
             modeStarted = time.GetTimestamp();
-            return new(ScanStatus.Command, command.Label);
+            return new(ScanStatus.Command, command.Mode == ScanMode.Stamp ? "Mode standard : le prochain scan ajoute un tampon." : "Scannez la carte du client dans les 30 secondes.", command.Label);
         }
 
         var operation = mode != ScanMode.Stamp && time.GetElapsedTime(modeStarted) >= TimeSpan.FromSeconds(30)

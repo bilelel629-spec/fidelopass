@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 struct EngineEvent: Decodable {
     let kind: String
@@ -7,15 +8,113 @@ struct EngineEvent: Decodable {
     let message: String?
     let status: String?
     let artwork: String?
-    let payload: String?
     let format: String?
-    let online: Bool?
     let connected: Bool?
     let simulated: Bool?
+    let title: String?
+    let linked: Bool?
+    let unlinked: Bool?
+    let token: String?
+    let commerce: String?
+    let shop: String?
+    let ok: Bool?
+    let server: String?
+}
+
+/// Jeton de la caisse, gardé dans le trousseau du Mac.
+enum TokenStore {
+    private static func query(_ server: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.fidelopass.connect",
+         kSecAttrAccount as String: server]
+    }
+
+    static func read(_ server: String) -> String? {
+        var search = query(server)
+        search[kSecReturnData as String] = true
+        // Au démarrage de la caisse, mieux vaut redemander l'association qu'ouvrir une fenêtre du système.
+        SecKeychainSetUserInteractionAllowed(false)
+        defer { SecKeychainSetUserInteractionAllowed(true) }
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(search as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ token: String?, for server: String) -> Bool {
+        SecItemDelete(query(server) as CFDictionary)
+        guard let token else { return true }
+        var item = query(server)
+        item[kSecValueData as String] = Data(token.utf8)
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+}
+
+/// Message posé au-dessus de la caisse, même en plein écran, sans jamais prendre le clavier ni la souris.
+final class ScanNotice {
+    private let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 92),
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    private let icon = NSImageView()
+    private let title = NSTextField(labelWithString: "")
+    private let detail = NSTextField(wrappingLabelWithString: "")
+    private var hideTimer: Timer?
+
+    init() {
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.canHide = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+
+        let surface = NSView()
+        surface.wantsLayer = true
+        surface.layer?.backgroundColor = NSColor(srgbRed: 0.15, green: 0.14, blue: 0.37, alpha: 1).cgColor
+        surface.layer?.cornerRadius = 18
+        title.font = .systemFont(ofSize: 19, weight: .bold)
+        title.textColor = .white
+        detail.font = .systemFont(ofSize: 14, weight: .medium)
+        detail.textColor = NSColor(white: 0.9, alpha: 1)
+        detail.maximumNumberOfLines = 2
+        let text = NSStackView(views: [title, detail])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 3
+        let content = NSStackView(views: [icon, text])
+        content.spacing = 14
+        content.edgeInsets = NSEdgeInsets(top: 14, left: 18, bottom: 14, right: 18)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(content)
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            content.topAnchor.constraint(equalTo: surface.topAnchor),
+            content.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 34),
+        ])
+        panel.contentView = surface
+    }
+
+    func show(_ heading: String, _ message: String, symbol: String, color: NSColor) {
+        title.stringValue = heading
+        detail.stringValue = message
+        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 30, weight: .bold))
+        icon.contentTintColor = color
+        // L'écran de la fenêtre active, donc celui de la caisse.
+        if let area = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: area.maxX - panel.frame.width - 18, y: area.maxY - panel.frame.height - 18))
+        }
+        panel.orderFrontRegardless()
+        hideTimer?.invalidate()
+        hideTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in self?.panel.orderOut(nil) }
+    }
 }
 
 final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 620),
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 650),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     private let process = Process()
     private let input = Pipe()
@@ -23,11 +122,13 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let ports = NSPopUpButton()
     private let formats = NSPopUpButton()
     private let baud = NSTextField(string: "9600")
-    private let simulation = NSTextField(string: "FID-DEADBEEF")
+    private let simulation = NSTextField(string: "")
     private let url = NSTextField()
-    private let token = NSSecureTextField()
+    private let pairing = NSTextField()
+    private let settings = UserDefaults.standard
+    private let notice = ScanNotice()
     private let code = NSImageView()
-    private enum Page { case home, connect, test, settings }
+    private enum Page { case home, link, connect, test, settings }
     private var page: Page = .home
     private let stage = NSStackView()
     private let feedback = NSTextField(wrappingLabelWithString: "")
@@ -36,20 +137,38 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let accent = NSColor(srgbRed: 0.26, green: 0.27, blue: 0.84, alpha: 1)
     private let tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var testing = false
-    private var online = false
+    private var server = "https://api.fidelopass.com"
+    private var linked = false
+    private var reachable = false
+    private var shop = ""
+    private var paused = false
     private var connected = false
     private var verified = false
     private var requestedConnection = false
     private var latestScan = ""
-    private lazy var connectButton = primary("Connecter", #selector(listen))
+    private lazy var connectButton = primary("Connecter", #selector(connectScanner))
     private lazy var disconnectButton = button("Déconnecter", #selector(stop))
     private lazy var testButton = primary("Vérifier la scannette", #selector(openTest))
     private lazy var finishButton = primary("Terminer", #selector(finishTest))
+    private lazy var claimButton = primary("Associer", #selector(claim))
+    private lazy var loginToggle = NSButton(checkboxWithTitle: "Ouvrir Connect au démarrage du Mac", target: self, action: #selector(toggleLogin))
+    private lazy var pauseItem = NSMenuItem(title: "Mettre les scans en pause", action: #selector(togglePause), keyEquivalent: "")
+    private lazy var soundItem = NSMenuItem(title: "Sons", action: #selector(toggleSound), keyEquivalent: "")
+    private let statusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        settings.register(defaults: ["sound": true, "baud": 9600])
+        baud.stringValue = String(settings.integer(forKey: "baud"))
+        url.stringValue = settings.string(forKey: "server") ?? ""
+        // Ouvert avec la session: Connect reste discret près de l'horloge.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let atLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         buildWindow()
         buildMenus()
-        showWindow()
+        // Sans association, la fenêtre doit se voir: sinon les scans resteraient en démonstration.
+        let ready = settings.string(forKey: "port") != nil && TokenStore.read(url.stringValue.isEmpty ? server : url.stringValue) != nil
+        if atLogin && ready { hideWindow() } else { showWindow() }
         startEngine()
     }
 
@@ -93,16 +212,21 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ports.widthAnchor.constraint(equalToConstant: 275).isActive = true
         baud.widthAnchor.constraint(equalToConstant: 85).isActive = true
         simulation.widthAnchor.constraint(equalToConstant: 215).isActive = true
-        url.widthAnchor.constraint(equalToConstant: 265).isActive = true
-        token.widthAnchor.constraint(equalToConstant: 175).isActive = true
-        url.placeholderString = "https://api-test.exemple.fr"
-        token.placeholderString = "Jeton de scanner"
+        url.widthAnchor.constraint(equalToConstant: 330).isActive = true
+        pairing.widthAnchor.constraint(equalToConstant: 230).isActive = true
+        pairing.font = .monospacedSystemFont(ofSize: 24, weight: .bold)
+        pairing.alignment = .center
+        pairing.placeholderString = "ABCD-2345"
+        pairing.target = self
+        pairing.action = #selector(claim)
+        url.placeholderString = server
+        simulation.placeholderString = "FID-…"
         baud.setAccessibilityLabel("Débit série")
         ports.setAccessibilityLabel("Scannette détectée")
         formats.setAccessibilityLabel("Format du code")
-        simulation.setAccessibilityLabel("Identifiant de démonstration")
-        url.setAccessibilityLabel("Adresse de l’API de test")
-        token.setAccessibilityLabel("Jeton de scanner")
+        simulation.setAccessibilityLabel("Code de la carte")
+        url.setAccessibilityLabel("Adresse du serveur")
+        pairing.setAccessibilityLabel("Code d’association")
         code.setAccessibilityLabel("Code de test à scanner")
         code.imageScaling = .scaleNone
         formats.target = self
@@ -122,17 +246,28 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let items: [NSView]
         switch destination {
         case .home:
+            let shopCard = linked
+                ? card(icon: "checkmark.seal.fill", title: shop,
+                       detail: "Cet ordinateur ajoute les passages dans ce commerce.",
+                       action: button("Dissocier cet ordinateur", #selector(unlink)))
+                : card(icon: "link", title: "Associer cet ordinateur",
+                       detail: "Recopiez le code créé dans votre espace Fidelopass.",
+                       action: primary("Saisir le code", #selector(openLink)))
+            let scannerCard = card(icon: "barcode.viewfinder", title: connected ? "Scannette connectée" : "Connecter une scannette",
+                                   detail: connected ? "Vous pouvez masquer cette fenêtre et utiliser votre caisse."
+                                       : "Branchez votre lecteur et vérifiez qu’il lit les cartes de vos clients.",
+                                   action: connected ? button("Gérer ma scannette", #selector(openConnection))
+                                       : primary("Commencer", #selector(openConnection)))
+            items = [shopCard, scannerCard, summary, feedback, loginToggle,
+                     row(primary("Masquer la fenêtre", #selector(hideWindow)),
+                         button("Commandes à imprimer", #selector(openPDF)),
+                         button("Réglages techniques", #selector(openSettings)))]
+                + (linked ? [] : [button("Essayer un scan fictif", #selector(tryDemo))])
+        case .link:
             items = [
-                card(icon: "barcode.viewfinder", title: "Connecter une scannette",
-                     detail: "Branchez votre lecteur et vérifiez qu’il lit les cartes de vos clients.",
-                     action: primary(connected ? "Gérer ma scannette" : "Commencer", #selector(openConnection))),
-                card(icon: "play.circle", title: "Essayer sans scannette",
-                     detail: "Ajoutez un tampon à une carte fictive pour voir ce qui se passe en caisse.",
-                     action: button("Essayer un scan", #selector(tryDemo))),
-                summary, feedback,
-                row(button("Commandes à imprimer", #selector(openPDF)),
-                    button("Réglages techniques", #selector(openSettings)),
-                    button("Masquer la fenêtre", #selector(hideWindow))),
+                section("ASSOCIATION", "Saisissez votre code",
+                        "Dans votre espace Fidelopass : Scan caisse, puis Configurer Connect, puis Créer un code."),
+                row(pairing, claimButton), feedback, button("Accueil", #selector(goHome)),
             ]
         case .connect:
             items = [
@@ -162,10 +297,10 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             items = [
                 section("Réglages techniques", "Connexion et tests", "Ces options servent à la configuration et au dépannage."),
                 row(label("Débit série"), baud, label("8N1 · fin de scan CR ou LF", color: .secondaryLabelColor)),
-                section("ENVIRONNEMENT DE TEST", "API Fidelopass", "Reconnaissance des cartes en consultation seule."),
-                row(url, token, button("Appliquer", #selector(configure))),
-                row(button("Revenir en simulation", #selector(resetAPI)), button("Accueil", #selector(goHome))),
-                row(simulation, button("Simuler cet identifiant", #selector(simulate))),
+                section("SERVEUR", "Adresse Fidelopass", "Laissez vide, sauf pour un essai sur un autre serveur."),
+                row(url, button("Appliquer", #selector(applyServer))),
+                section("SANS SCANNETTE", "Saisir le code d’une carte", "Même effet qu’un vrai scan : le passage est ajouté."),
+                row(simulation, button("Envoyer", #selector(simulate)), button("Accueil", #selector(goHome))),
                 feedback,
             ]
         }
@@ -179,8 +314,21 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updateStatus() {
-        summary.stringValue = online ? "API de test · consultation seule" : "Mode démonstration"
-        if connected { summary.stringValue += "  ·  Scannette connectée" }
+        let state: String
+        let color: NSColor
+        if !linked { (state, color) = ("Mode démonstration : aucun passage réel n’est ajouté", .systemOrange) }
+        else if !reachable { (state, color) = ("Connexion à Fidelopass indisponible", .systemRed) }
+        else if paused { (state, color) = ("Scans en pause", .systemOrange) }
+        else if !connected { (state, color) = ("Scannette non connectée", .systemOrange) }
+        else { (state, color) = ("Prêt : vous pouvez utiliser votre caisse", .systemGreen) }
+        summary.stringValue = state
+        statusItem.title = state
+        tray.button?.toolTip = state
+        tray.button?.contentTintColor = color
+        pauseItem.title = paused ? "Reprendre les scans" : "Mettre les scans en pause"
+        pauseItem.isEnabled = settings.string(forKey: "port") != nil
+        soundItem.state = settings.bool(forKey: "sound") ? .on : .off
+        loginToggle.state = SMAppService.mainApp.status == .enabled ? .on : .off
         summary.textColor = .secondaryLabelColor
         connectButton.isHidden = connected
         connectButton.isEnabled = ports.selectedItem?.representedObject is String
@@ -267,11 +415,22 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func buildMenus() {
+        tray.button?.image = NSImage(systemSymbolName: "barcode.viewfinder", accessibilityDescription: "Fidelopass Connect")
+        tray.button?.imagePosition = .imageLeading
         tray.button?.title = "Fidelopass"
         let statusMenu = NSMenu()
+        statusMenu.autoenablesItems = false
+        statusItem.isEnabled = false
+        statusMenu.addItem(statusItem)
+        statusMenu.addItem(.separator())
         let setup = NSMenuItem(title: "Ouvrir Fidelopass Connect", action: #selector(showWindow), keyEquivalent: "")
         setup.target = self
         statusMenu.addItem(setup)
+        for item in [pauseItem, soundItem] {
+            item.target = self
+            statusMenu.addItem(item)
+        }
+        statusMenu.addItem(.separator())
         statusMenu.addItem(withTitle: "Quitter Fidelopass Connect", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         tray.menu = statusMenu
 
@@ -327,7 +486,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
-            DispatchQueue.main.async { self?.feedback.stringValue = "Le moteur de scan s’est arrêté." }
+            DispatchQueue.main.async { self?.engineStopped() }
         }
     }
 
@@ -346,7 +505,22 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switch event.kind {
         case "ready":
             formats.addItems(withTitles: event.formats ?? [])
+            send("server", ["url": url.stringValue])
             refreshPorts()
+            if let port = settings.string(forKey: "port") { listen(to: port) }
+        case "server":
+            guard event.ok == true, let address = event.server else {
+                show(event.message ?? "Adresse refusée.", success: false)
+                break
+            }
+            server = address
+            settings.set(url.stringValue, forKey: "server")
+            linked = false
+            if let saved = TokenStore.read(server) { send("link", ["token": saved]) }
+            else if page == .settings { show("Serveur : \(address)", success: true) }
+            updateStatus()
+        case "account":
+            receiveAccount(event)
         case "ports":
             let previous = ports.selectedItem?.representedObject as? String
             ports.removeAllItems()
@@ -380,25 +554,20 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             connection.stringValue = connected ? "Scannette connectée. Vous pouvez vérifier la lecture."
                 : requestedConnection ? "Scannette indisponible. Vérifiez le câble ou le jumelage Bluetooth."
                 : "Scannette déconnectée."
-            tray.button?.toolTip = event.message
-            updateStatus()
-        case "mode":
-            online = event.online == true
-            if online { simulation.stringValue = "FID-DEADBEEF" }
-            feedback.stringValue = event.message ?? ""
-            updateStatus()
+            if page == .home { show(.home) } else { updateStatus() }
         case "scan":
-            latestScan = event.message ?? ""
-            feedback.stringValue = latestScan
-            tray.button?.toolTip = event.message
+            latestScan = [event.title, event.message].compactMap { $0 }.joined(separator: " · ")
             if page == .test && event.status == "TestPassed" && event.simulated == false && connected {
                 verified = true
                 feedback.stringValue = "Lecture réussie. Vous pouvez terminer ou essayer un autre format."
                 updateStatus()
             }
-            let success = event.status != "Rejected" && event.status != "Failed"
-            feedback.textColor = success ? .systemGreen : .labelColor
-            if let sound = NSSound(named: success ? "Glass" : "Basso") { sound.play() }
+            else if page != .test || event.status != "TestPassed" { show(latestScan, success: ["Card", "Command"].contains(event.status)) }
+            announce(event)
+            if linked && !reachable && ["Card", "Duplicate"].contains(event.status) {
+                reachable = true
+                updateStatus()
+            }
         case "message":
             feedback.stringValue = event.message ?? ""
             feedback.textColor = .labelColor
@@ -406,12 +575,132 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func show(_ message: String, success: Bool) {
+        feedback.stringValue = message
+        feedback.textColor = success ? .systemGreen : .labelColor
+    }
+
+    private func announce(_ event: EngineEvent) {
+        let (symbol, color, sound): (String, NSColor, String) = switch event.status {
+        case "Card", "TestPassed": ("checkmark.circle.fill", .systemGreen, "Glass")
+        case "Command": ("arrow.triangle.2.circlepath.circle.fill", .systemTeal, "Pop")
+        case "Duplicate": ("clock.badge.checkmark.fill", .systemYellow, "Tink")
+        default: ("exclamationmark.triangle.fill", .systemOrange, "Basso")
+        }
+        if settings.bool(forKey: "sound") { NSSound(named: sound)?.play() }
+        if event.status != "TestPassed" { notice.show(event.title ?? "", event.message ?? "", symbol: symbol, color: color) }
+    }
+
+    private func receiveAccount(_ event: EngineEvent) {
+        claimButton.isEnabled = true
+        reachable = event.linked == true
+        if let token = event.token, !TokenStore.save(token, for: server) {
+            show("Associé, mais le trousseau du Mac refuse de garder l’accès.", success: false)
+        }
+        if event.linked == true {
+            let isNew = !linked
+            linked = true
+            shop = [event.commerce, event.shop].compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                .joined(separator: " · ")
+            if isNew && page == .link {
+                pairing.stringValue = ""
+                show(event.message ?? "", success: true)
+            }
+            if isNew && [.home, .link].contains(page) { show(.home) }
+        } else if event.unlinked == true && linked || event.unlinked == true && page != .link {
+            forget()
+            show(event.message ?? "", success: false)
+            notice.show("Caisse non associée", "Ouvrez Fidelopass Connect pour l’associer.", symbol: "exclamationmark.triangle.fill", color: .systemOrange)
+        } else if page == .link {
+            show(event.message ?? "", success: false)
+        } else if TokenStore.read(server) != nil {
+            // Internet est coupé au démarrage: l'ordinateur reste associé.
+            linked = true
+            if shop.isEmpty { shop = "Votre commerce" }
+        }
+        updateStatus()
+    }
+
+    private func forget() {
+        _ = TokenStore.save(nil, for: server)
+        send("unlink")
+        linked = false
+        shop = ""
+        if page == .home { show(.home) }
+    }
+
+    private func engineStopped() {
+        connected = false
+        reachable = false
+        updateStatus()
+        show("Le moteur de scan s’est arrêté. Quittez puis rouvrez Connect.", success: false)
+        notice.show("Connect est arrêté", "Quittez puis rouvrez Fidelopass Connect.", symbol: "exclamationmark.triangle.fill", color: .systemRed)
+    }
+
     @objc private func showWindow() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.unhide(nil)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc private func hideWindow() { window.orderOut(nil) }
+    @objc private func hideWindow() {
+        // Rend aussitôt le clavier à la caisse: fermer la fenêtre ne suffit pas, et macOS
+        // ignore la demande si l'icône du Dock est retirée au même moment.
+        NSApp.hide(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
+            guard NSApp.isHidden || !NSApp.isActive else { return }
+            window.orderOut(nil)
+            NSApp.setActivationPolicy(.accessory)
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        hideWindow()
+        return false
+    }
+
+    @objc private func openLink() {
+        feedback.stringValue = ""
+        show(.link)
+        window.makeFirstResponder(pairing)
+    }
+
+    @objc private func claim() {
+        guard !pairing.stringValue.trimmingCharacters(in: .whitespaces).isEmpty, claimButton.isEnabled else { return }
+        claimButton.isEnabled = false
+        show("Association en cours…", success: true)
+        send("claim", ["code": pairing.stringValue, "name": Host.current().localizedName ?? "Mac"])
+    }
+
+    @objc private func unlink() {
+        let alert = NSAlert()
+        alert.messageText = "Dissocier cet ordinateur ?"
+        alert.informativeText = "Il n’ajoutera plus de passage. Retirez-le aussi dans votre espace Fidelopass."
+        alert.addButton(withTitle: "Dissocier")
+        alert.addButton(withTitle: "Annuler")
+        if alert.runModal() == .alertFirstButtonReturn { forget() }
+    }
+
+    @objc private func togglePause() {
+        paused.toggle()
+        if paused { send("stop") } else if let port = settings.string(forKey: "port") { listen(to: port) }
+        updateStatus()
+    }
+
+    @objc private func toggleSound() {
+        settings.set(!settings.bool(forKey: "sound"), forKey: "sound")
+        updateStatus()
+    }
+
+    @objc private func toggleLogin() {
+        do {
+            if loginToggle.state == .on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            show("Placez Connect dans le dossier Applications, puis réessayez.", success: false)
+        }
+        updateStatus()
+    }
     @objc private func refreshPorts() { send("portList") }
 
     @objc private func goHome() {
@@ -434,8 +723,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func finishTest() {
-        latestScan = online ? "Scannette prête. Les cartes seront reconnues en consultation." :
-            "Scannette prête en mode démonstration."
+        latestScan = linked ? "Scannette prête. Vous pouvez masquer cette fenêtre." : "Scannette prête. Associez maintenant cet ordinateur."
         goHome()
     }
 
@@ -445,7 +733,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         show(.settings)
     }
 
-    @objc private func listen() {
+    @objc private func connectScanner() {
         guard let port = ports.selectedItem?.representedObject as? String else {
             connection.stringValue = "Branchez ou jumelez votre scannette, puis cliquez sur Rechercher."
             return
@@ -454,16 +742,24 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             connection.stringValue = "Vérifiez le débit dans les réglages techniques."
             return
         }
+        settings.set(port, forKey: "port")
+        settings.set(speed, forKey: "baud")
+        listen(to: port)
+    }
+
+    private func listen(to port: String) {
         requestedConnection = true
         verified = false
         connected = false
+        paused = false
         updateStatus()
         connection.stringValue = "Connexion en cours…"
-        send("listen", ["port": port, "baud": speed])
+        send("listen", ["port": port, "baud": settings.integer(forKey: "baud")])
     }
 
     @objc private func stop() {
         requestedConnection = false
+        settings.removeObject(forKey: "port")
         send("stop")
     }
 
@@ -481,15 +777,10 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         send("endTest")
     }
 
-    @objc private func tryDemo() { simulatePayload("FID-DEADBEEF") }
-    @objc private func simulate() { simulatePayload(simulation.stringValue) }
-
-    private func simulatePayload(_ payload: String) {
-        guard !online else {
-            feedback.stringValue = "Activez la simulation dans les réglages techniques pour essayer une carte fictive."
-            return
-        }
-        send("simulate", ["payload": payload])
+    @objc private func tryDemo() { send("simulate", ["payload": "FID-DEADBEEF"]) }
+    @objc private func simulate() {
+        let code = simulation.stringValue.trimmingCharacters(in: .whitespaces)
+        if !code.isEmpty { send("simulate", ["payload": code]) }
     }
 
     @objc private func printSample() {
@@ -510,8 +801,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSWorkspace.shared.open(file)
         }
     }
-    @objc private func configure() { send("configure", ["url": url.stringValue, "token": token.stringValue]); token.stringValue = "" }
-    @objc private func resetAPI() { url.stringValue = ""; token.stringValue = ""; send("configure") }
+    @objc private func applyServer() { send("server", ["url": url.stringValue]) }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()

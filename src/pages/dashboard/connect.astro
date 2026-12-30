@@ -1,0 +1,139 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+---
+
+<DashboardLayout title="Fidelopass Connect — Fidelopass" activeNav="scan">
+  <div class="mb-6">
+    <p class="dashboard-kicker">Mode caisse</p>
+    <h1 class="dashboard-title">Fidelopass Connect</h1>
+    <p class="dashboard-subtitle">Gardez votre logiciel de caisse à l’écran : Connect lit la scannette et ajoute le passage en arrière-plan.</p>
+  </div>
+
+  <p id="connect-error" role="alert" class="mb-6 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"></p>
+
+  <div class="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
+    <section class="card dashboard-panel p-6">
+      <h2 class="font-display text-xl font-bold text-slate-900">Associer un ordinateur</h2>
+      <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
+        <li>Ouvrez Fidelopass Connect sur l’ordinateur de caisse.</li>
+        <li>Créez un code ici, puis recopiez-le dans l’application.</li>
+        <li>Branchez la scannette réservée à Fidelopass.</li>
+      </ol>
+      <button id="connect-create" type="button" class="btn-primary mt-5 hidden w-full py-3">Créer un code</button>
+      <p id="connect-staff" class="mt-5 hidden text-sm leading-6 text-slate-600">Demandez au propriétaire ou à un administrateur de créer le code.</p>
+      <div id="connect-code-panel" class="mt-5 hidden rounded-2xl border border-sky-200 bg-sky-50 p-5 text-center" aria-live="polite">
+        <p id="connect-code" class="font-mono text-4xl font-bold tracking-[0.12em] text-slate-950"></p>
+        <p id="connect-code-help" class="mt-2 text-sm text-slate-600"></p>
+      </div>
+      <a href="/code/connect-commands.pdf" class="mt-4 inline-flex text-sm font-semibold text-sky-800 underline underline-offset-4">Télécharger les commandes à imprimer (PDF)</a>
+    </section>
+
+    <section class="card dashboard-panel p-6">
+      <h2 class="font-display text-xl font-bold text-slate-900">Vos caisses</h2>
+      <div id="connect-list" class="mt-4 space-y-3 text-sm text-slate-600" aria-live="polite">Chargement…</div>
+    </section>
+  </div>
+</DashboardLayout>
+
+<script>
+  import { authFetch } from '../../lib/api';
+
+  type Terminal = {
+    id: string; nom: string; platform: string; app_version: string; point_vente_nom: string | null; last_seen_at: string;
+  };
+
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const create = byId<HTMLButtonElement>('connect-create');
+  let known = new Set<string>();
+  let waiting: number | undefined;
+
+  function showError(message = '') {
+    byId('connect-error').textContent = message;
+    byId('connect-error').classList.toggle('hidden', !message);
+  }
+
+  async function request(path: string, method = 'GET') {
+    const response = await authFetch(`/api/connect${path}`, { method });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(payload?.error ?? 'Une erreur est survenue. Réessayez.');
+    return payload.data;
+  }
+
+  function stopWaiting(message: string) {
+    window.clearInterval(waiting);
+    waiting = undefined;
+    byId('connect-code').textContent = '';
+    byId('connect-code-help').textContent = message;
+    create.disabled = false;
+  }
+
+  function row(terminal: Terminal, canManage: boolean) {
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3';
+    const text = document.createElement('div');
+    const name = document.createElement('p');
+    name.className = 'font-semibold text-slate-900';
+    name.textContent = terminal.nom;
+    const detail = document.createElement('p');
+    detail.className = 'mt-0.5 text-xs text-slate-500';
+    const seen = new Date(terminal.last_seen_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    detail.textContent = [terminal.point_vente_nom, terminal.platform, `Dernière activité : ${seen}`].filter(Boolean).join(' · ');
+    text.append(name, detail);
+    item.append(text);
+    if (canManage) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn-secondary shrink-0';
+      remove.textContent = 'Retirer';
+      remove.setAttribute('aria-label', `Retirer ${terminal.nom}`);
+      remove.addEventListener('click', async () => {
+        if (!window.confirm(`Retirer « ${terminal.nom} » ? Cet ordinateur ne pourra plus ajouter de passage.`)) return;
+        remove.disabled = true;
+        try {
+          await request(`/terminals/${terminal.id}`, 'DELETE');
+          await load();
+        } catch (error) {
+          remove.disabled = false;
+          showError(error instanceof Error ? error.message : 'Impossible de retirer cette caisse.');
+        }
+      });
+      item.append(remove);
+    }
+    return item;
+  }
+
+  async function load() {
+    const data = await request('/terminals') as { can_manage: boolean; terminals: Terminal[] };
+    create.classList.toggle('hidden', !data.can_manage);
+    byId('connect-staff').classList.toggle('hidden', data.can_manage);
+    if (waiting && data.terminals.some((terminal) => !known.has(terminal.id))) stopWaiting('Ordinateur associé.');
+    known = new Set(data.terminals.map((terminal) => terminal.id));
+    byId('connect-list').replaceChildren(...(data.terminals.length
+      ? data.terminals.map((terminal) => row(terminal, data.can_manage))
+      : ['Aucun ordinateur associé pour le moment.']));
+  }
+
+  create.addEventListener('click', async () => {
+    showError();
+    create.disabled = true;
+    try {
+      const { code, expires_in: expiresIn } = await request('/pairing-codes', 'POST') as { code: string; expires_in: number };
+      const expiresAt = Date.now() + expiresIn * 1000;
+      byId('connect-code').textContent = code;
+      byId('connect-code-help').textContent = `Valable ${Math.round(expiresIn / 60)} minutes, pour un seul ordinateur.`;
+      byId('connect-code-panel').classList.remove('hidden');
+      waiting = window.setInterval(() => {
+        if (Date.now() > expiresAt) stopWaiting('Code expiré. Créez-en un nouveau.');
+        else void load().catch(() => {});
+      }, 4000);
+    } catch (error) {
+      create.disabled = false;
+      showError(error instanceof Error ? error.message : 'Impossible de créer le code.');
+    }
+  });
+
+  load().catch((error) => {
+    byId('connect-list').textContent = '';
+    showError(error instanceof Error ? error.message : 'Impossible de charger vos caisses.');
+  });
+</script>

@@ -2,23 +2,22 @@ using System.Text;
 using System.Text.Json;
 using Fidelopass.Connect;
 
+// Moteur de l'application Mac: une ligne JSON par demande (entrée) et par événement (sortie).
 if (!OperatingSystem.IsMacOS()) return;
 
-HttpClient? http = null;
-using var serialLock = new SemaphoreSlim(1);
+using var gate = new SemaphoreSlim(1);
 using var shutdown = new CancellationTokenSource();
 var demo = new DemoCards();
-ScannerApi? api = null;
-CardHandler handler = (payload, mode, ct) => api is null
-    ? demo.HandleAsync(payload, mode, ct)
-    : api.LookupAsync(payload, mode, ct);
-var session = new ScanSession(handler);
+var api = new ConnectApi(new Uri(ConnectApi.ProductionServer));
+var session = NewSession();
 var outputLock = new object();
+var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 ScanSample? test = null;
 Task? listener = null;
 CancellationTokenSource? listening = null;
-var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
 Send(new { kind = "ready", formats = ScanSession.Samples.Select(item => item.Format) });
+var heartbeat = HeartbeatAsync(shutdown.Token);
 try
 {
     while (await Console.In.ReadLineAsync() is { } line)
@@ -32,7 +31,8 @@ try
             case "portList":
                 Send(new { kind = "ports", ports = SerialScanner.GetPorts().Order() });
                 break;
-            case "listen" when request.Port is { } port && SerialScanner.GetPorts().Contains(port):
+            // Une scannette mémorisée peut être branchée après l'ouverture: l'écoute réessaie toute seule.
+            case "listen" when request.Port is { } port && (port.StartsWith("/dev/cu.") || SerialScanner.GetPorts().Contains(port)):
                 await StopListeningAsync();
                 listening = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
                 var token = listening.Token;
@@ -46,64 +46,42 @@ try
                 await StopListeningAsync();
                 Send(new { kind = "port", connected = false, message = "Écoute arrêtée." });
                 break;
-            case "sample":
-            case "test":
-                var sample = ScanSession.Samples.FirstOrDefault(item => item.Format == request.Format);
-                if (sample is null) break;
-                if (request.Action == "test")
-                {
-                    await serialLock.WaitAsync();
-                    try { test = sample; }
-                    finally { serialLock.Release(); }
-                    Send(new { kind = "message", message = $"Scannez l’exemple {sample.Format}." });
-                }
-                Send(new { kind = "artwork", artwork = RenderBitmap(sample), payload = sample.Payload, format = sample.Format });
+            case "test" when ScanSession.Samples.FirstOrDefault(item => item.Format == request.Format) is { } sample:
+                await ExclusiveAsync(() => test = sample);
+                Send(new { kind = "message", message = $"Scannez l’exemple {sample.Format}." });
+                Send(new { kind = "artwork", artwork = RenderBitmap(sample), format = sample.Format });
                 break;
             case "endTest":
-                await serialLock.WaitAsync();
-                try { test = null; }
-                finally { serialLock.Release(); }
-                Send(new { kind = "message", message = "Test terminé." });
+                await ExclusiveAsync(() => test = null);
                 break;
-            case "simulate" when request.Payload is { Length: > 0 and <= ScanFramer.MaxCharacters } payload:
+            case "simulate" when request.Payload is { Length: > 0 and <= ScanFramer.MaxCharacters } payload && !payload.Any(char.IsControl):
+                // Même découpage et même traitement que les octets reçus d'une scannette.
                 var simulated = new List<string>();
-                if (!payload.Any(char.IsControl))
-                    new ScanFramer().Read(Encoding.UTF8.GetBytes(payload + "\r"), simulated.Add);
+                new ScanFramer().Read(Encoding.UTF8.GetBytes(payload + "\r"), simulated.Add);
                 foreach (var scan in simulated) await AcceptAsync(scan, true, shutdown.Token);
                 break;
-            case "configure":
-                await serialLock.WaitAsync();
-                try
+            case "server":
+                if (!ConnectApi.TryParseServer(request.Url, out var server))
                 {
-                    var url = request.Url?.Trim();
-                    var key = request.Token?.Trim();
-                    if (string.IsNullOrEmpty(url) && string.IsNullOrEmpty(key))
-                    {
-                        http?.Dispose();
-                        http = null;
-                        api = null;
-                        session = new ScanSession(handler);
-                        Send(new { kind = "mode", online = false, message = "Mode simulation." });
-                    }
-                    else if (Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Scheme == "https"
-                        && address.AbsolutePath == "/" && address.UserInfo.Length == 0
-                        && address.Query.Length == 0 && address.Fragment.Length == 0 &&
-                        key is { Length: >= 16 and <= 160 } && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
-                    {
-                        // Each origin owns its HttpClient. Redirects cannot forward the scanner token.
-                        http?.Dispose();
-                        http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-                        {
-                            BaseAddress = address,
-                            Timeout = TimeSpan.FromSeconds(5),
-                        };
-                        api = new ScannerApi(http, key);
-                        session = new ScanSession(handler);
-                        Send(new { kind = "mode", online = true, message = "API de test configurée · consultation seule." });
-                    }
-                    else Send(new { kind = "message", message = "Indiquez une origine HTTPS et un jeton de scanner de test valides." });
+                    Send(new { kind = "server", ok = false, message = "Indiquez une adresse HTTPS valide." });
+                    break;
                 }
-                finally { serialLock.Release(); }
+                await ExclusiveAsync(() =>
+                {
+                    api.Dispose();
+                    api = new ConnectApi(server);
+                    session = NewSession();
+                });
+                Send(new { kind = "server", ok = true, server = server.GetLeftPart(UriPartial.Authority) });
+                break;
+            case "claim":
+                SendAccount(await api.ClaimAsync(request.Code ?? "", request.Name ?? "Mac", "macOS", shutdown.Token));
+                break;
+            case "link" when request.Token is { Length: > 0 } saved:
+                SendAccount(await api.LinkAsync(saved, shutdown.Token));
+                break;
+            case "unlink":
+                await ExclusiveAsync(() => { api.Unlink(); session = NewSession(); });
                 break;
         }
     }
@@ -112,7 +90,26 @@ finally
 {
     shutdown.Cancel();
     await StopListeningAsync();
-    http?.Dispose();
+    try { await heartbeat; }
+    catch (OperationCanceledException) { }
+    api.Dispose();
+}
+
+ScanSession NewSession() => new((payload, mode, ct) =>
+    api.IsLinked ? api.ScanAsync(payload, mode, ct) : demo.HandleAsync(payload, mode, ct));
+
+async Task ExclusiveAsync(Action change)
+{
+    await gate.WaitAsync();
+    try { change(); }
+    finally { gate.Release(); }
+}
+
+async Task HeartbeatAsync(CancellationToken cancellation)
+{
+    using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
+    while (await timer.WaitForNextTickAsync(cancellation))
+        if (api.IsLinked) SendAccount(await api.CheckAsync(cancellation));
 }
 
 async Task StopListeningAsync()
@@ -126,15 +123,29 @@ async Task StopListeningAsync()
 
 async Task AcceptAsync(string payload, bool simulated, CancellationToken cancellation)
 {
-    await serialLock.WaitAsync(cancellation);
+    await gate.WaitAsync(cancellation);
     try
     {
-        if (simulated && api is not null) return;
         var result = await session.ProcessAsync(payload, test, cancellation);
-        Send(new { kind = "scan", status = result.Status.ToString(), simulated, message = result.Message });
+        Send(new { kind = "scan", status = result.Status.ToString(), simulated, title = result.Title, message = result.Message });
+        // L'état affiché suit aussitôt, sans attendre la vérification de chaque minute.
+        if (result.Status is ScanStatus.Failed or ScanStatus.Unlinked)
+            SendAccount(new(null, null, result.Message, result.Status == ScanStatus.Unlinked));
     }
-    finally { serialLock.Release(); }
+    finally { gate.Release(); }
 }
+
+void SendAccount(LinkResult result) => Send(new
+{
+    kind = "account",
+    linked = result.Account is not null,
+    unlinked = result.Unlinked,
+    token = result.Token,
+    commerce = result.Account?.Commerce,
+    shop = result.Account?.Shop,
+    terminal = result.Account?.Terminal,
+    message = result.Message,
+});
 
 void Send(object message)
 {
@@ -161,4 +172,4 @@ static string RenderBitmap(ScanSample sample)
     return Convert.ToBase64String(stream.ToArray());
 }
 
-record Request(string Action, string? Port, int Baud, string? Payload, string? Format, string? Url, string? Token);
+record Request(string Action, string? Port, int Baud, string? Payload, string? Format, string? Url, string? Token, string? Code, string? Name);

@@ -4,9 +4,14 @@ namespace Fidelopass.Connect;
 
 internal static class SerialScanner
 {
-    public static string[] GetPorts() => OperatingSystem.IsMacOS()
-        ? Directory.GetFiles("/dev", "cu.*")
-        : SerialPort.GetPortNames();
+    public static string[] GetPorts()
+    {
+        var ports = OperatingSystem.IsMacOS() ? Directory.GetFiles("/dev", "cu.*") : SerialPort.GetPortNames();
+        // Port virtuel des essais sans scannette (apps/connect/Mac/essai.py).
+        return Environment.GetEnvironmentVariable("FIDELOPASS_CONNECT_TEST_PORT") is { Length: > 0 } test && File.Exists(test)
+            ? [.. ports, test]
+            : ports;
+    }
 
     public static Task ListenAsync(string name, int baud, Func<string, Task> onScan,
         Action<bool, string> onStatus, CancellationToken cancellation) => Task.Run(async () =>

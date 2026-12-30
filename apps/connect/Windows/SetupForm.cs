@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.Media;
@@ -38,6 +39,7 @@ internal sealed class SetupForm : Form
     private readonly Button disconnectButton;
     private readonly Button finishButton;
     private readonly Button demoButton;
+    private readonly Button signInButton;
     private readonly Button linkButton;
     private readonly Button unlinkButton;
     private readonly ToolStripMenuItem pauseItem;
@@ -50,6 +52,7 @@ internal sealed class SetupForm : Form
     private readonly DemoCards demo = new();
     private readonly SemaphoreSlim scanLock = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? signIn;
     private ScanSession session;
     private ConnectApi api = new(new Uri(ConnectApi.ProductionServer));
     private ConnectAccount? account;
@@ -92,7 +95,8 @@ internal sealed class SetupForm : Form
         disconnectButton = AsyncButton("Déconnecter", DisconnectAsync);
         finishButton = ActionButton("Terminer", FinishTest, primary: true);
         demoButton = AsyncButton("Essayer un scan fictif", () => SimulateAsync("FID-DEADBEEF"));
-        linkButton = ActionButton("Saisir le code", OpenLink, primary: true);
+        linkButton = ActionButton("Utiliser un code", OpenLink);
+        signInButton = ActionButton("Se connecter", () => _ = GuardAsync(SignInAsync), primary: true);
         unlinkButton = AsyncButton("Dissocier cet ordinateur", ConfirmUnlinkAsync);
 
         baud.Value = Math.Clamp(settings.Baud, (int)baud.Minimum, (int)baud.Maximum);
@@ -256,7 +260,7 @@ internal sealed class SetupForm : Form
         card.Margin = new Padding(0, 0, 0, 14);
         Add(card, shopTitle);
         Add(card, shopDetail);
-        Add(card, Row(linkButton, unlinkButton));
+        Add(card, Row(signInButton, linkButton, unlinkButton));
         return card;
     }
 
@@ -340,8 +344,8 @@ internal sealed class SetupForm : Form
         summary.Text = state;
         tray.Text = state;
         shopTitle.Text = linked ? ShopName() : "Associer cet ordinateur";
-        shopDetail.Text = linked ? "Cet ordinateur ajoute les passages dans ce commerce." : "Recopiez le code créé dans votre espace Fidelopass.";
-        linkButton.Visible = !linked;
+        shopDetail.Text = linked ? "Cet ordinateur ajoute les passages dans ce commerce." : "Connectez-vous à Fidelopass dans votre navigateur, puis autorisez cet ordinateur.";
+        signInButton.Visible = linkButton.Visible = !linked;
         unlinkButton.Visible = linked;
         pauseItem.Enabled = settings.Port is not null;
         pauseItem.Text = serialCancellation is null ? "Reprendre les scans" : "Mettre les scans en pause";
@@ -532,12 +536,43 @@ internal sealed class SetupForm : Form
         pairingCode.Focus();
     }
 
+    private async Task SignInAsync()
+    {
+        signIn?.Cancel();
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        signIn = attempt;
+        try
+        {
+            using var browser = new BrowserLogin(api.Server);
+            var target = api;
+            homeFeedback.ForeColor = Ink;
+            homeFeedback.Text = "Terminez dans votre navigateur : connectez-vous, puis autorisez cet ordinateur.";
+            Process.Start(new ProcessStartInfo(browser.Address.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            var result = await browser.RunAsync((code, ct) => target.ClaimAsync(code, Environment.MachineName, "Windows", ct), attempt.Token);
+            homeFeedback.Text = result.Message;
+            Complete(result);
+            // Le navigateur est devant: Connect revient montrer le commerce associé.
+            if (api.IsLinked) Activate();
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.Net.Sockets.SocketException)
+        {
+            homeFeedback.Text = "Aucun navigateur ne s’est ouvert. Utilisez un code.";
+        }
+        finally { if (signIn == attempt) signIn = null; }
+    }
+
     private async Task ClaimAsync()
     {
         if (string.IsNullOrWhiteSpace(pairingCode.Text)) return;
+        signIn?.Cancel();
         linkFeedback.Text = "Association en cours…";
         var result = await api.ClaimAsync(pairingCode.Text, Environment.MachineName, "Windows", lifetime.Token);
         linkFeedback.Text = result.Message;
+        Complete(result);
+    }
+
+    private void Complete(LinkResult result)
+    {
         bool kept = result.Token is null || settings.SaveToken(result.Token);
         Receive(result);
         if (!api.IsLinked) return;
@@ -576,6 +611,8 @@ internal sealed class SetupForm : Form
         await scanLock.WaitAsync(lifetime.Token);
         try { Forget(); }
         finally { scanLock.Release(); }
+        homeFeedback.ForeColor = Success;
+        homeFeedback.Text = "Ordinateur dissocié.";
         UpdateStatus();
     }
 
@@ -589,6 +626,7 @@ internal sealed class SetupForm : Form
         await scanLock.WaitAsync(lifetime.Token);
         try
         {
+            signIn?.Cancel();
             UseServer(server);
             // Le jeton appartient à l'ancien serveur: il ne doit pas partir vers le nouveau.
             Forget();

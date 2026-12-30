@@ -9,6 +9,7 @@ import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
 import { applyProgressIncrement, applyRewardRedemption, getProgramType } from '../services/loyalty-progress';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
+import { getPublicSiteUrl } from '../utils/public-site-url';
 import {
   extractScanCode,
   findClientByCode,
@@ -43,6 +44,11 @@ const claimSchema = z.object({
   nom: z.string().trim().min(1).max(80),
   platform: z.string().max(40).default(''),
   version: z.string().max(40).default(''),
+});
+const pairingSchema = z.object({ point_vente_id: z.string().uuid().optional() });
+const openSchema = z.object({
+  port: z.coerce.number().int().min(1024).max(65535),
+  state: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/),
 });
 const scanSchema = z.object({
   request_id: z.string().uuid(),
@@ -93,6 +99,7 @@ connectRoutes.get('/terminals', authMiddleware, paidMiddleware, async (c) => {
     data: {
       can_manage: merchant.access.role !== 'staff',
       point_vente_nom: merchant.pointVente.nom,
+      points_vente: merchant.pointsVente.map(({ id, nom }) => ({ id, nom })),
       terminals: (data ?? []).map((terminal) => ({ ...terminal, point_vente_nom: names.get(terminal.point_vente_id) ?? null })),
     },
   });
@@ -103,10 +110,16 @@ connectRoutes.post('/pairing-codes', authMiddleware, paidMiddleware, async (c) =
   if (!merchant) return c.json({ error: NOT_FOUND }, 404);
   if (merchant.access.role === 'staff') return c.json({ error: MANAGERS_ONLY }, 403);
 
+  // Un point de vente demandé explicitement n'est jamais remplacé par un autre.
+  const parsed = pairingSchema.safeParse((await readJson(c)) ?? {});
+  const requested = parsed.success ? parsed.data.point_vente_id : undefined;
+  const pointVente = requested ? merchant.pointsVente.find((point) => point.id === requested) : merchant.pointVente;
+  if (!parsed.success || !pointVente) return c.json({ error: 'Point de vente introuvable' }, 404);
+
   const code = Array.from({ length: PAIRING_LENGTH }, () => PAIRING_ALPHABET[randomInt(PAIRING_ALPHABET.length)]).join('');
   const { error } = await merchant.db.from('connect_pairing_codes').insert({
     commerce_id: merchant.commerce.id,
-    point_vente_id: merchant.pointVente.id,
+    point_vente_id: pointVente.id,
     code_hash: sha256(code),
     created_by: c.get('userId'),
     expires_at: new Date(Date.now() + PAIRING_TTL_SECONDS * 1000).toISOString(),
@@ -134,6 +147,23 @@ connectRoutes.delete('/terminals/:id', authMiddleware, paidMiddleware, async (c)
 });
 
 // ── Application Connect ──────────────────────────────────────────────────────
+
+/**
+ * GET /api/connect/open — « Se connecter » : l'application ouvre cette adresse dans le navigateur.
+ * Le commerçant autorise l'ordinateur sur le site, qui renvoie un code à usage unique vers
+ * l'application, uniquement sur ce même ordinateur (127.0.0.1).
+ */
+connectRoutes.get('/open', (c) => {
+  const target = new URL('/dashboard/connect', getPublicSiteUrl());
+  const outcome = c.req.query('associe');
+  const request = openSchema.safeParse(c.req.query());
+  if (outcome === '1' || outcome === '0') target.searchParams.set('associe', outcome);
+  else if (request.success) {
+    target.searchParams.set('port', String(request.data.port));
+    target.searchParams.set('state', request.data.state);
+  }
+  return c.redirect(target.toString(), 302);
+});
 
 // Frein aux essais de codes. La vraie protection reste le code : 31^8 combinaisons, 10 minutes, un seul usage.
 const claimAttempts = new Map<string, { count: number; resetAt: number }>();

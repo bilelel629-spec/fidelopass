@@ -145,6 +145,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var connected = false
     private var verified = false
     private var requestedConnection = false
+    private var signingIn = false
     private var latestScan = ""
     private lazy var connectButton = primary("Connecter", #selector(connectScanner))
     private lazy var disconnectButton = button("Déconnecter", #selector(stop))
@@ -251,8 +252,8 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                        detail: "Cet ordinateur ajoute les passages dans ce commerce.",
                        action: button("Dissocier cet ordinateur", #selector(unlink)))
                 : card(icon: "link", title: "Associer cet ordinateur",
-                       detail: "Recopiez le code créé dans votre espace Fidelopass.",
-                       action: primary("Saisir le code", #selector(openLink)))
+                       detail: "Connectez-vous à Fidelopass dans votre navigateur, puis autorisez cet ordinateur.",
+                       action: row(primary("Se connecter", #selector(signIn)), button("Utiliser un code", #selector(openLink))))
             let scannerCard = card(icon: "barcode.viewfinder", title: connected ? "Scannette connectée" : "Connecter une scannette",
                                    detail: connected ? "Vous pouvez masquer cette fenêtre et utiliser votre caisse."
                                        : "Branchez votre lecteur et vérifiez qu’il lit les cartes de vos clients.",
@@ -337,7 +338,7 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         finishButton.isEnabled = verified
     }
 
-    private func card(icon: String, title: String, detail: String, action: NSButton) -> NSView {
+    private func card(icon: String, title: String, detail: String, action: NSView) -> NSView {
         let surface = NSBox()
         surface.boxType = .custom
         surface.borderColor = .separatorColor
@@ -519,6 +520,9 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let saved = TokenStore.read(server) { send("link", ["token": saved]) }
             else if page == .settings { show("Serveur : \(address)", success: true) }
             updateStatus()
+        case "browser":
+            guard let address = event.server.flatMap(URL.init(string:)), ["https", "http"].contains(address.scheme) else { break }
+            if !NSWorkspace.shared.open(address) { show("Aucun navigateur ne s’est ouvert. Utilisez un code.", success: false) }
         case "account":
             receiveAccount(event)
         case "ports":
@@ -593,6 +597,8 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func receiveAccount(_ event: EngineEvent) {
         claimButton.isEnabled = true
+        let fromBrowser = signingIn
+        signingIn = false
         reachable = event.linked == true
         if let token = event.token, !TokenStore.save(token, for: server) {
             show("Associé, mais le trousseau du Mac refuse de garder l’accès.", success: false)
@@ -602,16 +608,18 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             linked = true
             shop = [event.commerce, event.shop].compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
                 .joined(separator: " · ")
-            if isNew && page == .link {
+            if isNew && (page == .link || fromBrowser) {
                 pairing.stringValue = ""
                 show(event.message ?? "", success: true)
             }
             if isNew && [.home, .link].contains(page) { show(.home) }
+            // Le navigateur est devant: Connect revient montrer le commerce associé.
+            if isNew && fromBrowser { showWindow() }
         } else if event.unlinked == true && linked || event.unlinked == true && page != .link {
             forget()
             show(event.message ?? "", success: false)
             notice.show("Caisse non associée", "Ouvrez Fidelopass Connect pour l’associer.", symbol: "exclamationmark.triangle.fill", color: .systemOrange)
-        } else if page == .link {
+        } else if page == .link || fromBrowser {
             show(event.message ?? "", success: false)
         } else if TokenStore.read(server) != nil {
             // Internet est coupé au démarrage: l'ordinateur reste associé.
@@ -666,9 +674,16 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeFirstResponder(pairing)
     }
 
+    @objc private func signIn() {
+        signingIn = true
+        show("Terminez dans votre navigateur : connectez-vous, puis autorisez cet ordinateur.", success: true)
+        send("login", ["name": Host.current().localizedName ?? "Mac"])
+    }
+
     @objc private func claim() {
         guard !pairing.stringValue.trimmingCharacters(in: .whitespaces).isEmpty, claimButton.isEnabled else { return }
         claimButton.isEnabled = false
+        signingIn = false
         show("Association en cours…", success: true)
         send("claim", ["code": pairing.stringValue, "name": Host.current().localizedName ?? "Mac"])
     }
@@ -679,7 +694,9 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.informativeText = "Il n’ajoutera plus de passage. Retirez-le aussi dans votre espace Fidelopass."
         alert.addButton(withTitle: "Dissocier")
         alert.addButton(withTitle: "Annuler")
-        if alert.runModal() == .alertFirstButtonReturn { forget() }
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        forget()
+        show("Ordinateur dissocié.", success: true)
     }
 
     @objc private func togglePause() {

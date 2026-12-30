@@ -8,12 +8,13 @@ Connect tourne à côté du logiciel de caisse. Il lit une scannette réservée 
 - **Un scan ajoute un tampon.** La même carte est ignorée pendant 5 minutes dans le commerce (`connect_terminals.cooldown_minutes`). Les cartes à points sont refusées avec un message.
 - **Commandes.** Les codes imprimés « Utiliser une récompense » et « Consulter une carte » valent 30 secondes, pour la carte suivante.
 - **Message et son** après la réponse du serveur seulement. En cas de coupure, Connect dit que rien n'est confirmé.
+- **Connexion par le navigateur.** Connect ne voit jamais le mot de passe. Le site renvoie un code à usage unique vers `127.0.0.1`, donc uniquement vers ce même ordinateur, et Connect n'accepte que la réponse à sa propre demande, pendant 10 minutes (`Core/BrowserLogin.cs`).
 - **Démonstration** tant que l'ordinateur n'est pas associé : `FID-DEADBEEF` est une carte fictive, aucun passage réel n'est ajouté.
 
 ## Association
 
-1. Ouvrir `/dashboard/connect`, puis **Créer un code** (propriétaire ou administrateur). Pendant le pilote, aucun menu ne mène à cette page : l'application n'est pas encore distribuée aux autres commerçants.
-2. Recopier le code dans l'application. Il sert une fois et expire après 10 minutes.
+1. Dans Connect, **Se connecter**. Le navigateur s'ouvre sur `/dashboard/connect` : se connecter à Fidelopass, choisir le point de vente, puis **Autoriser cet ordinateur** (propriétaire ou administrateur). Sans navigateur sur la caisse, **Utiliser un code** et le créer sur cette page depuis un autre appareil. Pendant le pilote, aucun menu ne mène à cette page : l'application n'est pas encore distribuée aux autres commerçants.
+2. Le code, transmis par le navigateur ou recopié, sert une fois et expire après 10 minutes.
 3. L'ordinateur reçoit son propre jeton, gardé dans le trousseau du Mac ou chiffré par Windows. La base ne garde que son empreinte.
 4. **Retirer** dans le tableau de bord coupe l'accès au scan suivant.
 
@@ -21,6 +22,7 @@ Connect tourne à côté du logiciel de caisse. Il lit une scannette réservée 
 
 | Route | Usage |
 | --- | --- |
+| `GET /api/connect/open` | Renvoie le navigateur vers la page d'autorisation du site. |
 | `GET /api/connect/terminals` · `DELETE /api/connect/terminals/:id` | Caisses associées (commerçant) |
 | `POST /api/connect/pairing-codes` | Nouveau code (commerçant) |
 | `POST /api/connect/claim` | Échange du code contre un jeton (application) |

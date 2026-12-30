@@ -31,7 +31,7 @@ git archive --format=tar --prefix=fidelopass-connect-publication/ HEAD | tar -x 
 - `https://api.fidelopass.com/api/health` répond 200.
 - `https://api.fidelopass.com/api/connect/me` répond 401 `TERMINAL_NOT_LINKED`, et non 404 ni 500.
 - La page d'accueil, la connexion et le scanner habituel fonctionnent.
-- Associer l'ordinateur du commerce pilote, scanner une carte d'essai, contrôler l'historique, puis scanner de nouveau : aucun deuxième tampon.
+- Dans Connect, **Se connecter**, choisir le point de vente pilote, vérifier son nom dans l'application, scanner une carte d'essai, contrôler l'historique, puis scanner de nouveau : aucun deuxième tampon.
 
 ## Revenir en arrière
 

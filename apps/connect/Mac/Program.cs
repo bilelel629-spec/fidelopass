@@ -15,6 +15,7 @@ var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 ScanSample? test = null;
 Task? listener = null;
 CancellationTokenSource? listening = null;
+CancellationTokenSource? login = null;
 
 Send(new { kind = "ready", formats = ScanSession.Samples.Select(item => item.Format) });
 var heartbeat = HeartbeatAsync(shutdown.Token);
@@ -66,6 +67,7 @@ try
                     Send(new { kind = "server", ok = false, message = "Indiquez une adresse HTTPS valide." });
                     break;
                 }
+                login?.Cancel();
                 await ExclusiveAsync(() =>
                 {
                     api.Dispose();
@@ -74,7 +76,14 @@ try
                 });
                 Send(new { kind = "server", ok = true, server = server.GetLeftPart(UriPartial.Authority) });
                 break;
+            // Le commerçant peut prendre son temps dans le navigateur: les autres demandes continuent.
+            case "login":
+                login?.Cancel();
+                login = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+                _ = LoginAsync(api, request.Name ?? "Mac", login.Token);
+                break;
             case "claim":
+                login?.Cancel();
                 SendAccount(await api.ClaimAsync(request.Code ?? "", request.Name ?? "Mac", "macOS", shutdown.Token));
                 break;
             case "link" when request.Token is { Length: > 0 } saved:
@@ -103,6 +112,21 @@ async Task ExclusiveAsync(Action change)
     await gate.WaitAsync();
     try { change(); }
     finally { gate.Release(); }
+}
+
+async Task LoginAsync(ConnectApi target, string name, CancellationToken cancellation)
+{
+    try
+    {
+        using var browser = new BrowserLogin(target.Server);
+        Send(new { kind = "browser", server = browser.Address.AbsoluteUri });
+        SendAccount(await browser.RunAsync((code, ct) => target.ClaimAsync(code, name, "macOS", ct), cancellation));
+    }
+    catch (OperationCanceledException) { }
+    catch (System.Net.Sockets.SocketException)
+    {
+        SendAccount(new(null, null, "Connexion impossible sur cet ordinateur. Utilisez un code."));
+    }
 }
 
 async Task HeartbeatAsync(CancellationToken cancellation)

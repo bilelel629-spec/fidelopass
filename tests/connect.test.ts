@@ -79,6 +79,16 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
       body: JSON.stringify({ code, mode: options.mode ?? 'inspect', request_id: options.requestId ?? randomUUID() }),
     });
 
+  // « Se connecter » : renvoi vers le site seulement, avec des valeurs vérifiées
+  const open = async (query: string) => (await app.request(`/api/connect/open?${query}`)).headers.get('location');
+  const page = 'https://www.fidelopass.com/dashboard/connect';
+  const state = 'A'.repeat(32);
+  assert.equal(await open(`port=50123&state=${state}`), `${page}?port=50123&state=${state}`);
+  assert.equal(await open('associe=1'), `${page}?associe=1`);
+  for (const refused of ['', 'port=80&state=' + state, 'port=50123', 'port=50123&state=%3Cscript%3E', 'associe=https://example.test']) {
+    assert.equal(await open(refused), page);
+  }
+
   // Tous les formats de cartes déjà distribués
   for (const code of ['FID-DEADBEEF', id, 'https://example.test/legacy?wallet_code=FID-DEADBEEF',
     'https://example.test/legacy?client_id=00001234', '00001234']) {

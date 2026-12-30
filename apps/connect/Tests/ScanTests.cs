@@ -167,6 +167,52 @@ public sealed class ScanTests
     public void TheTokenIsOnlySentToASecureServer(string address, bool accepted) =>
         Assert.Equal(accepted, ConnectApi.TryParseServer(address, out _));
 
+    [Fact]
+    public async Task BrowserSignInOnlyAcceptsTheAnswerToItsOwnRequest()
+    {
+        using var login = new BrowserLogin(new Uri("https://api.example.test"));
+        Assert.StartsWith("https://api.example.test/api/connect/open?port=", login.Address.AbsoluteUri);
+        var asked = login.Address.Query[1..].Split('&').Select(pair => pair.Split('=')).ToDictionary(pair => pair[0], pair => pair[1]);
+        var claimed = new List<string>();
+        var running = login.RunAsync((code, _) =>
+        {
+            claimed.Add(code);
+            return Task.FromResult(new LinkResult(new("Boucherie", "Centre", "Caisse"), "issued", "Caisse associée."));
+        }, default);
+
+        // Un navigateur ouvre parfois une connexion sans rien demander.
+        using var idle = new System.Net.Sockets.TcpClient();
+        await idle.ConnectAsync(IPAddress.Loopback, int.Parse(asked["port"]));
+        using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            BaseAddress = new Uri($"http://127.0.0.1:{asked["port"]}"), Timeout = TimeSpan.FromSeconds(5),
+        };
+        foreach (var path in new[] { "/favicon.ico", "/?code=ABCD-2345", "/?code=ABCD-2345&state=autre", $"/?state={asked["state"]}" })
+            Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(path)).StatusCode);
+        Assert.Empty(claimed);
+
+        var answer = await browser.GetAsync($"/?code=ABCD-2345&state={asked["state"]}");
+        Assert.Equal("https://api.example.test/api/connect/open?associe=1", answer.Headers.Location!.AbsoluteUri);
+        Assert.Equal("issued", (await running.WaitAsync(TimeSpan.FromSeconds(5))).Token);
+        Assert.Equal(["ABCD-2345"], claimed);
+        await Assert.ThrowsAsync<HttpRequestException>(() => browser.GetAsync("/"));
+    }
+
+    [Fact]
+    public async Task AnUnfinishedBrowserSignInEndsWithAMessage()
+    {
+        using var login = new BrowserLogin(new Uri("https://api.example.test"));
+        var result = await login.RunAsync((_, _) => throw new InvalidOperationException(), default, TimeSpan.FromMilliseconds(50));
+        Assert.Null(result.Token);
+        Assert.StartsWith("Connexion non terminée", result.Message);
+
+        using var cancelled = new CancellationTokenSource();
+        using var second = new BrowserLogin(new Uri("https://api.example.test"));
+        var running = second.RunAsync((_, _) => throw new InvalidOperationException(), cancelled.Token);
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+    }
+
     private static async Task<ConnectApi> LinkedAsync(Func<HttpRequestMessage, Task<HttpResponseMessage>> onScan)
     {
         var api = new ConnectApi(new Uri("https://api.example.test"), new StubHandler(request =>

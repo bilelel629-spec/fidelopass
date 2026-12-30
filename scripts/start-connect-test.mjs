@@ -20,6 +20,7 @@ const env = {
   PUBLIC_SUPABASE_URL: process.env.SUPABASE_URL,
   PUBLIC_SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
   PUBLIC_SITE_URL: site,
+  ALLOW_LOOPBACK_PUBLIC_SITE_URL: 'true',
   APP_URL: site,
   PUBLIC_API_URL: api,
   API_URL: api,

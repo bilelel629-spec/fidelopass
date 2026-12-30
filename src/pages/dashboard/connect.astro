@@ -11,15 +11,29 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   <p id="connect-error" role="alert" class="mb-6 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"></p>
 
+  <p id="connect-done" role="status" class="mb-6 hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-800"></p>
+
+  <section id="connect-request" class="card dashboard-panel mb-6 hidden p-6">
+    <h2 class="font-display text-xl font-bold text-slate-900">Autoriser cet ordinateur ?</h2>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Fidelopass Connect pourra ajouter des passages depuis cet ordinateur. L’application n’a pas accès à votre compte, et vous pourrez la retirer à tout moment.</p>
+    <p id="connect-request-staff" class="mt-4 hidden text-sm font-semibold leading-6 text-slate-900">Demandez au propriétaire ou à un administrateur de se connecter pour autoriser cet ordinateur.</p>
+    <form id="connect-request-form" class="mt-5 hidden max-w-md">
+      <label for="connect-point" class="text-sm font-semibold text-slate-900">Point de vente de cette caisse</label>
+      <select id="connect-point" required class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900"></select>
+      <button id="connect-authorize" type="submit" class="btn-primary mt-4 w-full py-3">Autoriser cet ordinateur</button>
+    </form>
+  </section>
+
   <div class="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-    <section class="card dashboard-panel p-6">
+    <section id="connect-manual" class="card dashboard-panel p-6">
       <h2 class="font-display text-xl font-bold text-slate-900">Associer un ordinateur</h2>
       <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
         <li>Ouvrez Fidelopass Connect sur l’ordinateur de caisse.</li>
-        <li>Créez un code ici, puis recopiez-le dans l’application.</li>
+        <li>Cliquez sur « Se connecter », puis autorisez l’ordinateur.</li>
         <li>Branchez la scannette réservée à Fidelopass.</li>
       </ol>
-      <button id="connect-create" type="button" class="btn-primary mt-5 hidden w-full py-3">Créer un code</button>
+      <p class="mt-5 text-sm leading-6 text-slate-600">Vous préférez ne pas vous connecter sur l’ordinateur de caisse ? Créez un code ici et recopiez-le dans l’application.</p>
+      <button id="connect-create" type="button" class="btn-secondary mt-3 hidden w-full py-3">Créer un code</button>
       <p id="connect-staff" class="mt-5 hidden text-sm leading-6 text-slate-600">Demandez au propriétaire ou à un administrateur de créer le code.</p>
       <div id="connect-code-panel" class="mt-5 hidden rounded-2xl border border-sky-200 bg-sky-50 p-5 text-center" aria-live="polite">
         <p id="connect-code" class="font-mono text-4xl font-bold tracking-[0.12em] text-slate-950"></p>
@@ -44,6 +58,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const create = byId<HTMLButtonElement>('connect-create');
+  // Demande ouverte par l'application : elle attend le code sur ce même ordinateur.
+  const query = new URLSearchParams(window.location.search);
+  const port = Number(query.get('port'));
+  const state = query.get('state') ?? '';
+  const requested = Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[A-Za-z0-9_-]{20,64}$/.test(state);
   let known = new Set<string>();
   let waiting: number | undefined;
 
@@ -52,8 +71,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     byId('connect-error').classList.toggle('hidden', !message);
   }
 
-  async function request(path: string, method = 'GET') {
-    const response = await authFetch(`/api/connect${path}`, { method });
+  async function request(path: string, method = 'GET', body?: unknown) {
+    const response = await authFetch(`/api/connect${path}`, { method, body: body ? JSON.stringify(body) : undefined });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error ?? 'Une erreur est survenue. Réessayez.');
     return payload.data;
@@ -103,15 +122,54 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   }
 
   async function load() {
-    const data = await request('/terminals') as { can_manage: boolean; terminals: Terminal[] };
+    const data = await request('/terminals') as {
+      can_manage: boolean; points_vente: Array<{ id: string; nom: string }>; terminals: Terminal[];
+    };
     create.classList.toggle('hidden', !data.can_manage);
     byId('connect-staff').classList.toggle('hidden', data.can_manage);
+    if (requested && byId('connect-request').classList.contains('hidden')) showRequest(data.can_manage, data.points_vente);
     if (waiting && data.terminals.some((terminal) => !known.has(terminal.id))) stopWaiting('Ordinateur associé.');
     known = new Set(data.terminals.map((terminal) => terminal.id));
     byId('connect-list').replaceChildren(...(data.terminals.length
       ? data.terminals.map((terminal) => row(terminal, data.can_manage))
       : ['Aucun ordinateur associé pour le moment.']));
   }
+
+  function showRequest(canManage: boolean, points: Array<{ id: string; nom: string }>) {
+    const select = byId<HTMLSelectElement>('connect-point');
+    // Avec plusieurs points de vente, le commerçant choisit : rien n'est supposé à sa place.
+    const choices = points.map((point) => new Option(point.nom, point.id));
+    if (points.length > 1) choices.unshift(new Option('Choisissez…', ''));
+    select.replaceChildren(...choices);
+    byId('connect-request-form').classList.toggle('hidden', !canManage);
+    byId('connect-request-staff').classList.toggle('hidden', canManage);
+    byId('connect-manual').classList.add('hidden');
+    byId('connect-request').classList.remove('hidden');
+  }
+
+  byId('connect-request-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showError();
+    const button = byId<HTMLButtonElement>('connect-authorize');
+    button.disabled = true;
+    try {
+      const { code } = await request('/pairing-codes', 'POST', {
+        point_vente_id: byId<HTMLSelectElement>('connect-point').value,
+      }) as { code: string };
+      window.location.replace(`http://127.0.0.1:${port}/?${new URLSearchParams({ code, state })}`);
+    } catch (error) {
+      button.disabled = false;
+      showError(error instanceof Error ? error.message : 'Impossible d’autoriser cet ordinateur.');
+    }
+  });
+
+  if (query.get('associe') === '1') {
+    byId('connect-done').textContent = 'Ordinateur autorisé. Vous pouvez fermer cette page et revenir dans Fidelopass Connect.';
+    byId('connect-done').classList.remove('hidden');
+  } else if (query.get('associe') === '0') {
+    showError('L’ordinateur n’a pas pu être associé. Cliquez à nouveau sur « Se connecter » dans Fidelopass Connect.');
+  }
+  if (query.has('associe')) window.history.replaceState(null, '', window.location.pathname);
 
   create.addEventListener('click', async () => {
     showError();

@@ -16,7 +16,7 @@ public record LinkResult(ConnectAccount? Account, string? Token, string Message,
 public sealed class ConnectApi : IDisposable
 {
     public const string ProductionServer = "https://api.fidelopass.com";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     private readonly HttpClient http;
     private readonly TimeSpan retryDelay;
@@ -25,6 +25,7 @@ public sealed class ConnectApi : IDisposable
     public ConnectApi(Uri server, HttpMessageHandler? handler = null, TimeSpan? retryDelay = null)
     {
         // Le jeton de la caisse ne doit pas suivre une redirection vers un autre site.
+        Server = server;
         http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false })
         {
             BaseAddress = server,
@@ -32,6 +33,8 @@ public sealed class ConnectApi : IDisposable
         };
         this.retryDelay = retryDelay ?? TimeSpan.FromMilliseconds(700);
     }
+
+    public Uri Server { get; }
 
     public bool IsLinked => token is not null;
 

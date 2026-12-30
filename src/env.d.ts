@@ -1,6 +1,11 @@
 /// <reference types="astro/client" />
 
 declare module 'qrcode' {
+  export function create(
+    text: string,
+    options?: { errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H' },
+  ): { modules: { size: number; get(row: number, column: number): number } };
+
   export function toDataURL(
     text: string,
     options?: {
@@ -29,6 +34,7 @@ declare module 'qrcode' {
   ): Promise<string>;
 
   const QRCode: {
+    create: typeof create;
     toDataURL: typeof toDataURL;
     toString: typeof toString;
   };

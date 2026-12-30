@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import type { Context } from 'hono';
 import type { ApiEnv } from '../types';
 import { z } from 'zod';
@@ -79,7 +78,7 @@ type ScannerContext = {
   pointVente: { id: string; nom: string | null; actif: boolean | null };
 };
 
-type ScanClient = {
+export type ScanClient = {
   id: string;
   nom: string | null;
   telephone: string | null;
@@ -241,6 +240,23 @@ async function loadScannerContext(c: Context): Promise<ScannerContext | Response
     return c.json({ success: false, code: 'SCANNER_NOT_LINKED', error: 'Ce téléphone n’est pas encore associé au commerce.' }, 401);
   }
 
+  const active = await loadActiveCommerce(c, db, scanner);
+  if (active instanceof Response) return active;
+
+  await db
+    .from('scanner_devices')
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq('id', scanner.id);
+
+  return { db, scanner: scanner as ScannerDevice, ...active };
+}
+
+/** Vérifie que le commerce, son abonnement et le point de vente de l'appareil sont actifs. */
+export async function loadActiveCommerce(
+  c: Context,
+  db: ReturnType<typeof createServiceClient>,
+  scanner: Pick<ScannerDevice, 'commerce_id' | 'point_vente_id'>,
+): Promise<Pick<ScannerContext, 'commerce' | 'pointVente'> | Response> {
   const [commerceResult, pointResult] = await Promise.all([
     db
       .from('commerces')
@@ -289,24 +305,14 @@ async function loadScannerContext(c: Context): Promise<ScannerContext | Response
     return c.json({ success: false, code: 'SUBSCRIPTION_REQUIRED', error: 'Abonnement requis pour utiliser le scanner.' }, 402);
   }
 
-  await db
-    .from('scanner_devices')
-    .update({ last_seen_at: new Date().toISOString() })
-    .eq('id', scanner.id);
-
-  return {
-    db,
-    scanner: scanner as ScannerDevice,
-    commerce,
-    pointVente: pointResult.data as ScannerContext['pointVente'],
-  };
+  return { commerce, pointVente: pointResult.data as ScannerContext['pointVente'] };
 }
 
 function normalizeScanCode(value: string | null | undefined): string {
   return String(value ?? '').replace(/\s+/g, '').trim().toUpperCase();
 }
 
-function extractScanCode(value: string | null | undefined, includeLegacyClientId = false): string {
+export function extractScanCode(value: string | null | undefined, includeLegacyClientId = false): string {
   const raw = String(value ?? '').trim();
   const uuidMatch = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   if (uuidMatch?.[0]) return uuidMatch[0];
@@ -330,7 +336,7 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-async function findClientByCode(db: ReturnType<typeof createServiceClient>, code: string) {
+export async function findClientByCode(db: ReturnType<typeof createServiceClient>, code: string) {
   const column = isUuid(code) ? 'id' : 'wallet_code';
   const { data, error } = await db
     .from('clients')
@@ -363,7 +369,7 @@ async function loadRecentHistory(db: ReturnType<typeof createServiceClient>, cli
   return data ?? [];
 }
 
-function getProgress(client: ScanClient) {
+export function getProgress(client: ScanClient) {
   const carte = client.cartes;
   if (carte.type === 'points') {
     const rewardState = getPointRewardState(client.points_actuels, carte);
@@ -421,7 +427,7 @@ async function formatScanResponse(db: ReturnType<typeof createServiceClient>, cl
   };
 }
 
-function scannerScopeError(c: Context, client: ScanClient | null, scanner: ScannerDevice) {
+export function scannerScopeError(c: Context, client: ScanClient | null, scanner: Pick<ScannerDevice, 'commerce_id' | 'point_vente_id'>) {
   if (!client) return c.json({ success: false, code: 'CLIENT_NOT_FOUND', error: 'Carte client introuvable.' }, 404);
   if (client.commerce_id !== scanner.commerce_id) {
     return c.json({ success: false, code: 'WRONG_COMMERCE', error: 'Cette carte appartient à un autre commerce.' }, 403);
@@ -442,7 +448,7 @@ function applyClientStateGuard<T extends { eq: (column: string, value: unknown) 
     .eq('recompenses_obtenues', client.recompenses_obtenues ?? 0);
 }
 
-async function updateWalletsAfterScannerTransaction(
+export async function updateWalletsAfterScannerTransaction(
   db: ReturnType<typeof createServiceClient>,
   client: ScanClient,
   updatedClient: ScanClient,
@@ -704,33 +710,6 @@ scannersRoutes.get('/scan', async (c) => {
   if (scopeError) return scopeError;
 
   return c.json({ success: true, data: await formatScanResponse(scannerContext.db, client as ScanClient) });
-});
-
-/** POST /api/scanners/connect/lookup — consultation sans données personnelles pour Connect */
-scannersRoutes.post('/connect/lookup', bodyLimit({
-  maxSize: 16_384,
-  onError: (c) => c.json({ success: false, code: 'SCAN_TOO_LARGE' }, 413),
-}), async (c) => {
-  if (!c.req.header(SCANNER_TOKEN_HEADER)?.trim()) {
-    return c.json({ success: false, code: 'SCANNER_NOT_LINKED' }, 401);
-  }
-
-  const scannerContext = await loadScannerContext(c);
-  if (scannerContext instanceof Response) return scannerContext;
-
-  const body: unknown = await c.req.json().catch((error: unknown) => {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  });
-  const input = z.object({ code: z.string().min(1).max(2048) }).safeParse(body);
-  const code = input.success ? extractScanCode(input.data.code, true) : '';
-  if (!code) return c.json({ success: false, code: 'INVALID_SCAN' }, 400);
-
-  const client = await findClientByCode(scannerContext.db, code);
-  const scopeError = scannerScopeError(c, client, scannerContext.scanner);
-  if (scopeError) return scopeError;
-
-  return c.json({ success: true });
 });
 
 /** POST /api/scanners/transactions — ajout points/tampons/récompense via token scanner */

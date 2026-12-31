@@ -3,177 +3,89 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
 <DashboardLayout title="Scan caisse — Fidelopass" activeNav="scan">
-  <section class="mx-auto max-w-5xl space-y-5">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="text-[0.72rem] font-semibold uppercase tracking-[0.26em] text-sky-700/75">Mode caisse</p>
-        <h1 class="font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Scanner client</h1>
-        <p class="mt-2 max-w-xl text-sm leading-6 text-slate-500">
-          Page dédiée à la scannette USB/Bluetooth branchée à la caisse. Scannez le code-barres Wallet, ajoutez le passage, puis passez au client suivant.
-        </p>
-      </div>
+  <section class="mx-auto max-w-4xl space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="font-display text-3xl font-bold tracking-tight text-slate-950">Scan caisse</h1>
       <div class="flex flex-wrap gap-2">
-        <a href="/app/install" class="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 shadow-[0_12px_28px_-24px_rgba(37,99,235,0.5)] transition hover:border-sky-300 hover:bg-sky-100">
-          Scanner mobile
-        </a>
-        <button id="fullscreen-btn" type="button" class="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-[0_12px_28px_-24px_rgba(15,23,42,0.35)] transition hover:border-slate-300 hover:bg-slate-50">
-          Plein écran
-        </button>
-        <button id="new-scan-top" type="button" class="hidden rounded-2xl border border-sky-200 bg-white px-4 py-2.5 text-sm font-semibold text-sky-800 shadow-[0_12px_28px_-24px_rgba(37,99,235,0.5)] transition hover:border-sky-300 hover:bg-sky-50">
-          Nouveau scan
-        </button>
+        <a href="/app/install" class="btn-secondary px-4 py-2 text-sm">Scanner avec un téléphone</a>
+        <button id="fullscreen-btn" type="button" class="btn-secondary hidden px-4 py-2 text-sm sm:inline-flex">Plein écran</button>
       </div>
     </div>
 
-    <div class="rounded-[2rem] border border-slate-200/70 bg-white/95 p-5 shadow-[0_30px_80px_-58px_rgba(15,23,42,0.35)] sm:p-7">
-      <div class="mb-5 grid gap-3 rounded-[1.4rem] border border-sky-100 bg-sky-50/70 p-4 text-sm leading-6 text-slate-600 sm:grid-cols-[1fr_auto] sm:items-center">
-        <div>
-          <p class="font-bold text-slate-900">Mode scannette</p>
-          <p>
-            Utilisez cette page quand une scannette physique saisit automatiquement le code dans le champ ci-dessous.
-            Pour scanner avec l’appareil photo d’un téléphone, ouvrez plutôt le mode scanner mobile.
-          </p>
-        </div>
-        <a href="/app/install" class="inline-flex justify-center rounded-2xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-slate-800">
-          Ouvrir le scanner mobile
-        </a>
+    <div class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-[0_30px_80px_-58px_rgba(15,23,42,0.35)] sm:p-6">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <label for="scan-input" class="text-sm font-semibold text-slate-700">Scannez la carte du client avec votre scannette</label>
+        <span id="scan-status-pill" class="inline-flex w-fit items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">Prêt à scanner</span>
       </div>
+      <input
+        id="scan-input"
+        type="text"
+        inputmode="text"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        autofocus
+        placeholder="En attente d’une carte…"
+        class="w-full rounded-2xl border-2 border-sky-200 bg-sky-50/50 px-5 py-4 font-mono text-xl font-bold uppercase text-slate-950 outline-none transition placeholder:font-sans placeholder:text-lg placeholder:font-medium placeholder:normal-case focus:border-sky-500 focus:bg-white focus:shadow-[0_0_0_5px_rgba(14,165,233,0.12)]"
+      />
+      <p id="scan-feedback" class="mt-4 hidden rounded-2xl border px-4 py-3 text-sm font-semibold" role="status"></p>
 
-      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label for="scan-input" class="block text-sm font-semibold text-slate-700">Champ de scan</label>
-        <div class="flex flex-wrap items-center gap-2">
-          <span id="scan-status-pill" class="inline-flex w-fit items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-700">
-            Prêt à scanner
-          </span>
-        </div>
-      </div>
+      <p id="scan-placeholder" class="py-10 text-center text-sm leading-6 text-slate-500">
+        La fiche du client s’ouvre ici, avec le bouton pour ajouter son passage.<br />
+        Il n’a pas sa carte ? <a href="/dashboard/clients" class="font-semibold text-blue-700 underline underline-offset-4">Cherchez-le par son nom</a>.
+      </p>
 
-      <div class="relative">
-        <span class="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-sky-600">
-          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 7V5a1 1 0 0 1 1-1h2"></path>
-            <path d="M17 4h2a1 1 0 0 1 1 1v2"></path>
-            <path d="M20 17v2a1 1 0 0 1-1 1h-2"></path>
-            <path d="M7 20H5a1 1 0 0 1-1-1v-2"></path>
-            <path d="M7 12h10"></path>
-          </svg>
-        </span>
-        <input
-          id="scan-input"
-          type="text"
-          inputmode="text"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-          autofocus
-          placeholder="Scannez le pass client"
-          class="w-full rounded-[1.6rem] border-2 border-sky-100 bg-sky-50/55 py-7 pl-14 pr-5 font-mono text-3xl font-bold uppercase tracking-[0.08em] text-slate-950 outline-none transition focus:border-sky-400 focus:bg-white focus:shadow-[0_0_0_6px_rgba(14,165,233,0.12)] sm:text-4xl"
-        />
-      </div>
-      <p id="scan-feedback" class="mt-5 hidden rounded-2xl border px-4 py-3 text-sm font-semibold"></p>
-
-      <div id="scan-placeholder" class="mt-10 flex flex-col items-center gap-3 text-slate-400">
-        <div class="flex h-24 w-24 items-center justify-center rounded-2xl bg-slate-100 p-4">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-full w-full text-slate-500">
-            <!-- Corps du scanner -->
-            <rect x="4" y="14" width="56" height="36" rx="5" fill="currentColor" opacity="0.12"/>
-            <rect x="4" y="14" width="56" height="36" rx="5" stroke="currentColor" stroke-width="2.5"/>
-            <!-- Écran/fenêtre de scan -->
-            <rect x="11" y="20" width="32" height="24" rx="3" fill="white" opacity="0.9"/>
-            <rect x="11" y="20" width="32" height="24" rx="3" stroke="currentColor" stroke-width="1.5" opacity="0.4"/>
-            <!-- Lignes code-barres dans l'écran -->
-            <line x1="15" y1="25" x2="15" y2="39" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="18" y1="25" x2="18" y2="39" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="22" y1="25" x2="22" y2="39" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="25" y1="25" x2="25" y2="39" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
-            <line x1="27" y1="25" x2="27" y2="39" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <line x1="30" y1="25" x2="30" y2="39" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <line x1="33" y1="25" x2="33" y2="39" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
-            <line x1="36" y1="25" x2="36" y2="39" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <line x1="39" y1="25" x2="39" y2="39" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <!-- Ligne de scan rouge animée -->
-            <line id="scan-beam" x1="11" y1="32" x2="43" y2="32" stroke="#ef4444" stroke-width="1.5" opacity="0.8"/>
-            <!-- Boutons latéraux du scanner -->
-            <rect x="49" y="22" width="8" height="5" rx="2" fill="currentColor" opacity="0.3"/>
-            <rect x="49" y="30" width="8" height="5" rx="2" fill="currentColor" opacity="0.15"/>
-            <!-- Câble en bas -->
-            <path d="M28 50 Q28 57 22 57 L18 57" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.4"/>
-          </svg>
-        </div>
-        <p class="text-sm font-medium">Scannez le QR client ou entrez un code FID-XXXXX</p>
-      </div>
-
-      <div id="client-card" class="mt-6 hidden rounded-[1.7rem] border border-slate-200 bg-gradient-to-br from-white to-sky-50/50 p-5 shadow-[0_20px_55px_-42px_rgba(37,99,235,0.45)]">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-sky-700/75">Client trouvé</p>
-            <h2 id="client-name" class="mt-1 font-display text-3xl font-bold text-slate-950">—</h2>
-            <p id="client-contact" class="mt-1 text-sm text-slate-500">—</p>
+      <div id="client-card" class="mt-4 hidden">
+        <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div class="min-w-0">
+            <h2 id="client-name" class="truncate font-display text-2xl font-bold text-slate-950">—</h2>
+            <p id="client-contact" class="text-sm text-slate-500">—</p>
           </div>
-          <span id="wallet-code-badge" class="inline-flex w-fit rounded-full border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-600">—</span>
-        </div>
-
-        <div class="mt-5 grid gap-3 sm:grid-cols-3">
-          <div class="rounded-2xl border border-white bg-white/86 p-4">
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Progression</p>
-            <p id="client-progress" class="mt-2 text-2xl font-bold text-slate-950">—</p>
-          </div>
-          <div class="rounded-2xl border border-white bg-white/86 p-4">
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Récompense</p>
-            <p id="client-reward" class="mt-2 text-base font-bold text-slate-950">—</p>
-          </div>
-          <div class="rounded-2xl border border-white bg-white/86 p-4">
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Disponible</p>
-            <p id="client-reward-count" class="mt-2 text-2xl font-bold text-emerald-600">0</p>
+          <div class="sm:text-right">
+            <p id="client-progress" class="text-3xl font-extrabold tracking-tight text-slate-950">—</p>
+            <p id="client-next" class="text-sm font-medium text-slate-600">—</p>
           </div>
         </div>
 
-          <div class="mt-6 grid gap-3 sm:grid-cols-2">
-          <button id="add-point-btn" type="button" class="rounded-[1.2rem] bg-gradient-to-r from-blue-600 to-indigo-500 px-5 py-5 text-lg font-bold text-white shadow-[0_18px_34px_-22px_rgba(37,99,235,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_42px_-24px_rgba(37,99,235,0.95)]">
-            +1 point
-          </button>
-          <button id="use-reward-btn" type="button" class="rounded-[1.2rem] border border-emerald-200 bg-white px-5 py-5 text-lg font-bold text-emerald-700 shadow-[0_16px_30px_-26px_rgba(16,185,129,0.65)] transition hover:-translate-y-0.5 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400 disabled:hover:translate-y-0 disabled:hover:bg-white">
-            Utiliser récompense
-            </button>
-          </div>
-          <div id="point-reward-actions" class="mt-3 hidden space-y-2"></div>
+        <p id="client-earned" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-lg font-bold text-emerald-900"></p>
 
-        <div class="mt-4 flex justify-end">
-          <button id="new-scan-card" type="button" class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-            Scanner un autre client
-          </button>
+        <button id="add-point-btn" type="button" class="btn-primary mt-4 w-full py-5 text-lg">Ajouter 1 tampon</button>
+        <form id="points-form" class="mt-4 hidden" novalidate>
+          <label for="points-input" class="text-sm font-semibold text-slate-700">Combien de points ?</label>
+          <div class="mt-2 flex flex-wrap gap-2">
+            {[1, 5, 10, 20, 50].map((value) => (
+              <button type="button" class="btn-secondary min-h-14 min-w-16 flex-1 text-lg" data-points={value}>+{value}</button>
+            ))}
+          </div>
+          <div class="mt-2 flex gap-2">
+            <input id="points-input" type="text" inputmode="numeric" autocomplete="off" class="input min-w-0 flex-1 text-lg" placeholder="Autre nombre" />
+            <button type="submit" class="btn-primary px-6 py-3">Ajouter</button>
+          </div>
+        </form>
+
+        <div id="reward-box" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <p class="text-sm font-bold text-emerald-900">🎁 À offrir quand il le souhaite</p>
+          <div id="reward-actions" class="mt-2 space-y-2"></div>
         </div>
 
-        <details class="mt-5 rounded-2xl border border-slate-200 bg-white/75">
-          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Derniers passages</summary>
-          <div id="history-list" class="space-y-2 px-4 pb-4 text-sm text-slate-500">
-            <p class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">
-              Scannez un client pour afficher son historique.
-            </p>
-          </div>
-        </details>
+        <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
+          <details class="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white">
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Derniers passages</summary>
+            <div id="history-list" class="space-y-2 px-4 pb-4 text-sm text-slate-500"></div>
+          </details>
+          <button id="new-scan-card" type="button" class="btn-secondary px-4 py-3 text-sm">Client suivant</button>
+        </div>
       </div>
     </div>
 
-    <details class="rounded-[1.5rem] border border-slate-200 bg-white/80 p-4 shadow-[0_18px_50px_-42px_rgba(15,23,42,0.3)]">
-      <summary class="cursor-pointer text-sm font-bold text-slate-800">Aide scanner</summary>
-      <div class="mt-4 grid gap-3 text-sm leading-6 text-slate-600 md:grid-cols-[1.2fr_1fr]">
-        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-          Pour utiliser une scannette, les cartes doivent être en <strong>code-barres linéaire Code 128</strong>.
-          Modification dans
-          <a href="/dashboard/carte?step=4&panel=barcode" class="font-bold underline underline-offset-4 hover:text-amber-900">Ma carte → Code-barres</a>.
-        </div>
-        <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <p class="font-semibold text-slate-900">Mémo rapide</p>
-          <ol class="mt-2 space-y-1 text-xs text-slate-500">
-            <li>1. Branchez la scannette USB/Bluetooth.</li>
-            <li>2. Scannez le code Wallet du client.</li>
-            <li>3. Ajoutez le passage ou utilisez la récompense.</li>
-          </ol>
-          <button id="demo-scan" type="button" class="mt-3 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-            Tester FID-DEMO123
-          </button>
-        </div>
+    <details class="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
+      <summary class="cursor-pointer text-sm font-bold text-slate-800">La scannette ne lit pas la carte ?</summary>
+      <div class="mt-3 space-y-3 text-sm leading-6 text-slate-600">
+        <p>
+          La plupart des scannettes lisent seulement les codes-barres à lignes, pas les QR codes. Vous pouvez choisir le bon code dans
+          <a href="/dashboard/carte?step=4&panel=barcode" class="font-bold text-blue-700 underline underline-offset-4">Ma carte → Code-barres</a>.
+        </p>
+        <button id="demo-scan" type="button" class="btn-secondary px-4 py-2 text-sm">Voir un exemple de client</button>
       </div>
     </details>
   </section>
@@ -181,40 +93,13 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
 <script>
   import { authFetch } from '../../lib/api';
+  import {
+    availableRewards, countUnit, newlyEarnedRewards, nextRewardText, progressText, type ScannedCustomer,
+  } from '../../lib/scan-progress';
   import { resolveScannedText, type ScannedKey } from '../../lib/scanner-keyboard';
 
-  type ScanPayload = {
-    demo?: boolean;
-    client: {
-      id: string;
-      wallet_code: string;
-      nom: string;
-      telephone: string | null;
-      email: string | null;
-      points_actuels: number;
-      tampons_actuels: number;
-      recompenses_obtenues: number;
-    };
-    carte: {
-      id: string;
-      nom: string;
-      type: 'points' | 'tampons';
-      reward_description: string;
-      rewards_multi_enabled?: boolean;
-    };
-    progress: {
-      current: number;
-      goal: number;
-      label: string;
-      addType: 'ajout_points' | 'ajout_tampon';
-    };
-    can_use_reward: boolean;
-    reward_state?: {
-      reward_catalog: Array<{ seuil: number; recompense: string; disponible: boolean; points_manquants: number }>;
-      available_rewards: Array<{ seuil: number; recompense: string; disponible: boolean; points_manquants: number }>;
-      next_reward: { seuil: number; recompense: string; disponible: boolean; points_manquants: number } | null;
-      can_use_reward: boolean;
-    } | null;
+  type ScanPayload = ScannedCustomer & {
+    client: ScannedCustomer['client'] & { telephone: string | null; email: string | null };
     history: Array<{ id: string; type: string; valeur: number; created_at: string; note?: string | null }>;
   };
 
@@ -225,15 +110,16 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   const scanPlaceholder = document.getElementById('scan-placeholder');
   const historyList = document.getElementById('history-list')!;
   const addPointBtn = document.getElementById('add-point-btn') as HTMLButtonElement;
-  const useRewardBtn = document.getElementById('use-reward-btn') as HTMLButtonElement;
-  const pointRewardActions = document.getElementById('point-reward-actions')!;
+  const pointsForm = document.getElementById('points-form') as HTMLFormElement;
+  const pointsInput = document.getElementById('points-input') as HTMLInputElement;
+  const earnedMessage = document.getElementById('client-earned')!;
   const fullscreenBtn = document.getElementById('fullscreen-btn') as HTMLButtonElement | null;
-  const newScanTop = document.getElementById('new-scan-top') as HTMLButtonElement | null;
   const newScanCard = document.getElementById('new-scan-card') as HTMLButtonElement | null;
 
   let currentPayload: ScanPayload | null = null;
   let busy = false;
   let scannedKeys: ScannedKey[] = [];
+  let lastSavedAt = 0;
   let audioContext: AudioContext | null = null;
 
   function normalizeScanCode(value: string): string {
@@ -246,7 +132,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   function setScanState(message: string, tone: 'success' | 'error' | 'info' = 'info') {
     statusPill.textContent = message;
-    statusPill.className = 'inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-[0.14em]';
+    statusPill.className = 'inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-bold';
     if (tone === 'success') statusPill.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
     else if (tone === 'error') statusPill.classList.add('border-red-200', 'bg-red-50', 'text-red-700');
     else statusPill.classList.add('border-sky-200', 'bg-sky-50', 'text-sky-700');
@@ -280,12 +166,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   function showFeedback(message: string, tone: 'success' | 'error' | 'info' = 'info') {
     feedback.textContent = message;
-    feedback.className = 'mt-5 rounded-2xl border px-4 py-3 text-sm font-semibold';
+    feedback.className = 'mt-4 rounded-2xl border px-4 py-3 text-sm font-semibold';
     if (tone === 'success') feedback.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
     else if (tone === 'error') feedback.classList.add('border-red-200', 'bg-red-50', 'text-red-700');
     else feedback.classList.add('border-sky-200', 'bg-sky-50', 'text-sky-700');
     feedback.classList.remove('hidden');
-    setScanState(tone === 'success' ? 'Client prêt' : tone === 'error' ? 'À vérifier' : 'Recherche...', tone);
+    setScanState(tone === 'success' ? 'Prêt pour la suite' : tone === 'error' ? 'À vérifier' : 'Un instant…', tone);
   }
 
   function clearFeedback() {
@@ -319,12 +205,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
     historyList.innerHTML = items.slice(0, 3).map((item) => {
       const label = item.type === 'ajout_tampon'
-        ? '+ tampon'
+        ? `+ ${countUnit(item.valeur, 'tampons')}`
         : item.type === 'ajout_points'
-          ? '+ points'
+          ? `+ ${countUnit(item.valeur, 'points')}`
           : item.type === 'recompense'
-            ? 'Récompense utilisée'
-            : item.type;
+            ? 'Récompense donnée'
+            : 'Correction du solde';
       const date = formatDateTime(item.created_at);
       return `
         <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
@@ -332,58 +218,46 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
             <span class="font-semibold text-slate-800">${escapeHtml(label)}</span>
             <span class="text-xs text-slate-400">${escapeHtml(date)}</span>
           </div>
-          <p class="mt-1 text-xs text-slate-500">${escapeHtml(item.note ?? `Valeur: ${item.valeur}`)}</p>
         </div>
       `;
     }).join('');
   }
 
-  function renderClient(payload: ScanPayload) {
+  function renderClient(payload: ScanPayload, before?: ScanPayload) {
     currentPayload = payload;
-    const contact = payload.client.telephone || payload.client.email || 'Contact non renseigné';
-    const isMultiplePoints = payload.carte.type === 'points' && payload.carte.rewards_multi_enabled === true;
-    const availablePointRewards = payload.reward_state?.available_rewards ?? [];
-    const rewardCount = isMultiplePoints ? availablePointRewards.length : payload.client.recompenses_obtenues ?? 0;
-    const actionLabel = payload.carte.type === 'points' ? '+1 point' : '+1 tampon';
+    const isPoints = payload.carte.type === 'points';
+    const rewards = availableRewards(payload);
+    const earned = before ? newlyEarnedRewards(before, payload) : [];
 
-    document.getElementById('client-name')!.textContent = payload.client.nom || 'Client anonyme';
-    document.getElementById('client-contact')!.textContent = contact;
-    document.getElementById('wallet-code-badge')!.textContent = payload.client.wallet_code;
-    document.getElementById('client-progress')!.textContent = `${payload.progress.current}/${payload.progress.goal} ${payload.progress.label}`;
-    document.getElementById('client-reward')!.textContent = isMultiplePoints
-      ? availablePointRewards.map((reward) => reward.recompense).join(', ')
-        || (payload.reward_state?.next_reward
-          ? `${payload.reward_state.next_reward.recompense} dans ${payload.reward_state.next_reward.points_manquants} pts`
-          : 'Tous les paliers sont atteints')
-      : payload.carte.reward_description || 'Récompense';
-    document.getElementById('client-reward-count')!.textContent = String(rewardCount);
-    addPointBtn.textContent = actionLabel;
+    document.getElementById('client-name')!.textContent = payload.client.nom || 'Client';
+    document.getElementById('client-contact')!.textContent = payload.client.telephone || payload.client.email || '';
+    document.getElementById('client-progress')!.textContent = progressText(payload);
+    document.getElementById('client-next')!.textContent = nextRewardText(payload);
+    earnedMessage.textContent = `🎉 Gagné : ${earned.map((reward) => reward.label).join(', ')}`;
+    earnedMessage.classList.toggle('hidden', !earned.length);
+
+    // Le passage vient d'être compté : on ne pousse plus à en ajouter un autre.
+    addPointBtn.textContent = before ? 'Ajouter encore 1 tampon' : 'Ajouter 1 tampon';
+    addPointBtn.classList.toggle('btn-primary', !before);
+    addPointBtn.classList.toggle('btn-secondary', Boolean(before));
+    addPointBtn.classList.toggle('hidden', isPoints);
     addPointBtn.disabled = Boolean(payload.demo);
-    useRewardBtn.disabled = Boolean(payload.demo) || !payload.can_use_reward;
-    useRewardBtn.classList.toggle('hidden', isMultiplePoints);
-    pointRewardActions.innerHTML = '';
-    pointRewardActions.classList.toggle('hidden', !isMultiplePoints);
-    if (isMultiplePoints) {
-      if (availablePointRewards.length) {
-        availablePointRewards.forEach((reward) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'w-full rounded-[1.2rem] border border-emerald-200 bg-white px-5 py-4 text-base font-bold text-emerald-700 transition hover:bg-emerald-50 disabled:text-slate-400';
-          button.textContent = `Utiliser « ${reward.recompense} » · ${reward.seuil} pts`;
-          button.disabled = Boolean(payload.demo);
-          button.addEventListener('click', () => runAction('use-reward', reward.seuil));
-          pointRewardActions.appendChild(button);
-        });
-      } else if (payload.reward_state?.next_reward) {
-        const message = document.createElement('p');
-        message.className = 'rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-500';
-        message.textContent = `Prochaine récompense : ${payload.reward_state.next_reward.recompense}, encore ${payload.reward_state.next_reward.points_manquants} point(s).`;
-        pointRewardActions.appendChild(message);
-      }
-    }
+    pointsForm.classList.toggle('hidden', !isPoints);
+    pointsInput.value = '';
+
+    document.getElementById('reward-actions')!.replaceChildren(...rewards.map((reward) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-secondary w-full border-emerald-300 bg-white py-3 text-emerald-800';
+      button.textContent = `Donner : ${reward.label}${reward.count > 1 ? ` (${reward.count} disponibles)` : ''}${reward.threshold ? ` · ${countUnit(reward.threshold, 'points')}` : ''}`;
+      button.disabled = Boolean(payload.demo);
+      button.addEventListener('click', () => runAction('use-reward', reward.threshold ? { reward_threshold: reward.threshold } : {}));
+      return button;
+    }));
+    document.getElementById('reward-box')!.classList.toggle('hidden', !rewards.length);
+
     clientCard.classList.remove('hidden');
     scanPlaceholder?.classList.add('hidden');
-    newScanTop?.classList.remove('hidden');
     renderHistory(payload.history);
   }
 
@@ -409,14 +283,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       const payload = await readJson(res);
       if (!res.ok || !payload?.success) throw new Error(payload?.error ?? 'Erreur serveur, veuillez réessayer.');
       renderClient(payload.data);
-      showFeedback('Client trouvé. Choisissez l’action à appliquer.', 'success');
+      if (payload.data.demo) showFeedback('Exemple : rien n’est enregistré.', 'info');
+      else clearFeedback();
       signal('success');
     } catch (error) {
       currentPayload = null;
       clientCard.classList.add('hidden');
-      newScanTop?.classList.add('hidden');
-      historyList.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">Scannez un client pour afficher son historique.</p>';
-      showFeedback(error instanceof Error ? error.message : 'Erreur serveur, veuillez réessayer.', 'error');
+      scanPlaceholder?.classList.remove('hidden');
+      showFeedback(errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte.'), 'error');
       signal('error');
     } finally {
       busy = false;
@@ -424,46 +298,67 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   }
 
-  async function runAction(action: 'add-point' | 'use-reward', rewardThreshold?: number) {
-    if (!currentPayload || busy || currentPayload.demo) return;
+  function errorText(error: unknown, offline: string) {
+    if (error instanceof TypeError) return `Pas de réponse. ${offline}`;
+    return error instanceof Error ? error.message : 'Erreur serveur, veuillez réessayer.';
+  }
+
+  async function runAction(action: 'add-point' | 'use-reward', body: Record<string, number> = {}) {
+    // Un double clic ne doit jamais compter deux passages.
+    if (!currentPayload || busy || currentPayload.demo || Date.now() - lastSavedAt < 1200) return;
     busy = true;
-    showFeedback(action === 'add-point' ? 'Ajout du passage...' : 'Utilisation de la récompense...', 'info');
+    const before = currentPayload;
+    const buttons = Array.from(clientCard.querySelectorAll<HTMLButtonElement>('button'));
+    buttons.forEach((button) => { button.disabled = true; });
+    showFeedback('Enregistrement…', 'info');
 
     try {
-      const path = action === 'add-point'
-        ? `/api/merchant/customers/${currentPayload.client.id}/add-point`
-        : `/api/merchant/customers/${currentPayload.client.id}/use-reward`;
-      const res = await authFetch(path, {
+      const res = await authFetch(`/api/merchant/customers/${before.client.id}/${action}`, {
         method: 'POST',
-        body: JSON.stringify(rewardThreshold ? { reward_threshold: rewardThreshold } : {}),
+        body: JSON.stringify(body),
       });
       const payload = await readJson(res);
       if (!res.ok || !payload?.success) throw new Error(payload?.error ?? 'Erreur serveur, veuillez réessayer.');
-      renderClient(payload.data);
-      showFeedback(payload.message ?? 'Action enregistrée.', 'success');
+      renderClient(payload.data, before);
+      showFeedback(`✓ ${payload.message ?? 'C’est enregistré.'} Vous pouvez scanner le client suivant.`, 'success');
       signal('success');
     } catch (error) {
-      showFeedback(error instanceof Error ? error.message : 'Erreur serveur, veuillez réessayer.', 'error');
+      showFeedback(errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte pour voir si le passage est compté.'), 'error');
       signal('error');
+      if (error instanceof TypeError) {
+        currentPayload = null;
+        clientCard.classList.add('hidden');
+        scanPlaceholder?.classList.remove('hidden');
+      }
     } finally {
       busy = false;
+      lastSavedAt = Date.now();
+      buttons.forEach((button) => { button.disabled = false; });
       focusInput();
     }
+  }
+
+  function addPoints(value: number) {
+    if (!Number.isInteger(value) || value < 1 || value > 10000) {
+      showFeedback('Indiquez un nombre de points entre 1 et 10 000.', 'error');
+      pointsInput.focus();
+      return;
+    }
+    void runAction('add-point', { valeur: value });
   }
 
   function resetScan() {
     currentPayload = null;
     input.value = '';
     clientCard.classList.add('hidden');
-    newScanTop?.classList.add('hidden');
+    scanPlaceholder?.classList.remove('hidden');
     clearFeedback();
-    historyList.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">Scannez un client pour afficher son historique.</p>';
     focusInput();
   }
 
   function updateFullscreenButton() {
     if (!fullscreenBtn) return;
-    fullscreenBtn.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran caisse';
+    fullscreenBtn.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
   }
 
   input.addEventListener('keydown', (event) => {
@@ -480,7 +375,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     runScan(scanned);
   });
   document.getElementById('demo-scan')?.addEventListener('click', () => runScan('FID-DEMO123'));
-  newScanTop?.addEventListener('click', resetScan);
   newScanCard?.addEventListener('click', resetScan);
   fullscreenBtn?.addEventListener('click', async () => {
     try {
@@ -495,10 +389,29 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   });
   document.addEventListener('fullscreenchange', updateFullscreenButton);
   addPointBtn.addEventListener('click', () => runAction('add-point'));
-  useRewardBtn.addEventListener('click', () => runAction('use-reward'));
+  pointsForm.querySelectorAll<HTMLButtonElement>('[data-points]').forEach((button) => {
+    button.addEventListener('click', () => addPoints(Number(button.dataset.points)));
+  });
+  let pointsKeys: ScannedKey[] = [];
+  pointsInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') return;
+    if (!pointsInput.value || event.key === 'Backspace' || event.key === 'Delete') pointsKeys = [];
+    if (event.key.length === 1 || event.key === 'Dead') pointsKeys.push({ code: event.code, shift: event.shiftKey });
+  });
+  pointsForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const typed = pointsInput.value.trim();
+    const scanned = resolveScannedText(typed, pointsKeys);
+    pointsKeys = [];
+    pointsInput.value = '';
+    if (busy) return;
+    // Le client suivant a été scanné alors que ce champ était sélectionné.
+    if (/^\d{1,5}$/.test(typed) || !typed) addPoints(Number(typed));
+    else void runScan(scanned);
+  });
 
-  document.addEventListener('click', () => {
-    if (!busy) focusInput();
+  document.addEventListener('click', (event) => {
+    if (!busy && event.target !== pointsInput) focusInput();
   });
   window.addEventListener('focus', focusInput);
   focusInput();

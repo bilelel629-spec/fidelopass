@@ -31,12 +31,12 @@ import AppLayout from '../../layouts/AppLayout.astro';
                   <path d="M7 7h2M15 7h2M7 17h2M15 17h2M5 10V8a3 3 0 0 1 3-3h2M19 10V8a3 3 0 0 0-3-3h-2M5 14v2a3 3 0 0 0 3 3h2M19 14v2a3 3 0 0 1-3 3h-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                 </svg>
               </div>
-              <p id="scanner-launch-title" class="font-display text-xl font-bold">Scanner caméra</p>
+              <p id="scanner-launch-title" class="font-display text-xl font-bold !text-white">Scanner une carte</p>
               <p id="scanner-launch-text" class="mt-2 max-w-[15rem] text-sm leading-6 text-slate-300">
-                Touchez le bouton pour autoriser la caméra et scanner une carte client.
+                Visez le code affiché sur le téléphone de votre client.
               </p>
               <button id="btn-start-camera" type="button" class="mt-5 inline-flex min-h-12 w-full max-w-[15rem] items-center justify-center rounded-2xl bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-[0_18px_45px_-25px_rgba(255,255,255,0.75)] transition hover:-translate-y-0.5 hover:bg-sky-50 active:translate-y-0">
-                Démarrer le scanner
+                Ouvrir la caméra
               </button>
             </div>
             <div id="scanner-loading" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/92 px-6 text-center text-white">
@@ -50,9 +50,10 @@ import AppLayout from '../../layouts/AppLayout.astro';
       </div>
       <div class="mt-4 w-full max-w-sm text-center">
         <p class="text-sm font-semibold text-slate-900">Placez le code dans le cadre</p>
-        <a href="/app/install" class="mt-2 inline-flex text-xs font-semibold text-sky-700 transition hover:text-sky-900">
-          Installer l’icône scanner
-        </a>
+        <div class="mt-1 flex justify-center gap-5">
+          <a href="/dashboard/clients" class="inline-flex min-h-11 items-center text-sm font-semibold text-sky-700 transition hover:text-sky-900">Il n’a pas sa carte ?</a>
+          <a href="/app/install" class="inline-flex min-h-11 items-center text-sm font-semibold text-sky-700 transition hover:text-sky-900">Installer le scanner</a>
+        </div>
         <div id="scanner-zoom-control" class="hidden mt-3 rounded-2xl border border-sky-100 bg-white/90 p-2 shadow-[0_18px_45px_-36px_rgba(59,130,246,0.5)] backdrop-blur">
           <div class="flex items-center justify-between gap-2">
             <span class="pl-2 text-[0.7rem] font-bold uppercase tracking-[0.2em] text-sky-700">Zoom</span>
@@ -82,45 +83,49 @@ import AppLayout from '../../layouts/AppLayout.astro';
     </div>
 
     <!-- Résultat scan -->
-    <div id="scan-result" class="hidden fixed inset-0 bg-navy-900/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 z-50" role="dialog" aria-modal="true" aria-labelledby="result-nom" tabindex="-1">
-      <div class="card w-full max-w-sm p-5 text-center">
-        <h2 id="result-nom" class="mb-1 font-display text-xl font-bold text-slate-900">—</h2>
-        <p id="result-solde" class="text-sm text-slate-600">—</p>
-        <p id="result-rewards" class="mb-5 mt-2 text-xs font-semibold text-emerald-700">Récompenses disponibles: 0</p>
+    <div id="scan-result" class="hidden outline-none fixed inset-0 bg-navy-900/95 backdrop-blur-sm flex flex-col items-center justify-center px-6 z-50" role="dialog" aria-modal="true" aria-labelledby="result-nom" tabindex="-1">
+      <div class="card max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 text-center">
+        <h2 id="result-nom" class="font-display text-2xl font-bold text-slate-900">—</h2>
 
-        <div class="flex gap-3 mb-4">
-          <button id="btn-tampon" class="btn-primary flex-1 py-4 flex flex-col items-center">
-            <span class="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M8 5h8a2 2 0 0 1 2 2v10l-6-3-6 3V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-              </svg>
-            </span>
-            <span class="text-sm">+1 tampon</span>
-          </button>
-          <button id="btn-points" class="btn-secondary flex-1 py-4 flex flex-col items-center">
-            <span class="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-amber-500">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="m12 3.5 2.59 5.25 5.8.84-4.2 4.09.99 5.77L12 16.73 6.82 19.45l.99-5.77-4.2-4.09 5.8-.84L12 3.5Z" />
-              </svg>
-            </span>
-            <span class="text-sm">+points</span>
-          </button>
+        <div id="result-actions">
+          <p id="result-solde" class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">—</p>
+          <p id="result-next" class="mt-1 text-sm font-medium text-slate-600">—</p>
+
+          <button id="btn-add" type="button" class="btn-primary mt-5 w-full py-5 text-lg">Ajouter 1 tampon</button>
+
+          <div id="result-rewards" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+            <p class="text-sm font-bold text-emerald-900">🎁 À offrir quand il le souhaite</p>
+            <div id="reward-actions" class="mt-2 space-y-2"></div>
+          </div>
+
+          <p id="result-error" class="mt-4 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert"></p>
+          <button id="btn-close" type="button" class="btn-secondary mt-4 w-full py-3">Client suivant</button>
         </div>
 
-        <button id="btn-reward" class="hidden btn-secondary mb-4 w-full border-emerald-200 py-3 text-emerald-700 hover:bg-emerald-50">
-          Utiliser 1 récompense
-        </button>
-        <div id="point-reward-actions" class="mb-4 hidden space-y-2"></div>
-
-        <button id="btn-close" class="btn-secondary w-full py-3">Scanner un autre client</button>
+        <div id="result-done" class="hidden" role="status">
+          <p id="done-title" class="mt-3 text-lg font-bold text-emerald-700">—</p>
+          <p id="done-solde" class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">—</p>
+          <p id="done-next" class="mt-1 text-sm font-medium text-slate-600">—</p>
+          <div id="done-reward" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <p class="text-sm font-bold text-emerald-900">🎉 Récompense gagnée</p>
+            <p id="done-reward-label" class="mt-1 text-lg font-bold text-slate-950">—</p>
+            <button id="btn-give-now" type="button" class="btn-primary mt-3 w-full py-3">La donner maintenant</button>
+          </div>
+          <p id="done-error" class="mt-4 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert"></p>
+          <button id="btn-next" type="button" class="btn-secondary mt-4 w-full py-3">Client suivant</button>
+        </div>
       </div>
     </div>
 
-    <div id="points-modal" class="hidden fixed inset-0 bg-navy-950/90 backdrop-blur-sm z-[60] flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="points-modal-title" tabindex="-1">
+    <div id="points-modal" class="hidden outline-none fixed inset-0 bg-navy-950/90 backdrop-blur-sm z-[60] flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="points-modal-title" tabindex="-1">
       <div class="card w-full max-w-xs p-5">
-        <h2 id="points-modal-title" class="font-display text-lg font-bold text-slate-900">Ajouter des points</h2>
-        <p class="mb-4 mt-1 text-sm text-slate-500">Entrez le nombre de points à créditer.</p>
-        <input id="points-value" type="number" min="1" step="1" inputmode="numeric" class="input text-center text-xl font-mono" placeholder="10" />
+        <h2 id="points-modal-title" class="font-display text-lg font-bold text-slate-900">Combien de points ?</h2>
+        <div class="my-4 grid grid-cols-4 gap-2">
+          {[5, 10, 20, 50].map((value) => (
+            <button type="button" class="btn-secondary min-h-12 px-0 text-base" data-points={value}>+{value}</button>
+          ))}
+        </div>
+        <input id="points-value" type="number" min="1" max="10000" step="1" inputmode="numeric" class="input text-center text-xl font-mono" placeholder="Autre nombre" aria-label="Autre nombre de points" />
         <div class="grid grid-cols-2 gap-3 mt-4">
           <button id="btn-cancel-points" type="button" class="btn-secondary py-3">Annuler</button>
           <button id="btn-confirm-points" type="button" class="btn-primary py-3">Ajouter</button>
@@ -128,7 +133,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
       </div>
     </div>
 
-    <div id="scan-toast" class="hidden fixed left-4 right-4 bottom-6 z-[70] rounded-2xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-3 text-center text-sm font-semibold text-emerald-100 shadow-2xl backdrop-blur-md"></div>
+    <div id="scan-toast" class="hidden fixed left-4 right-4 bottom-6 z-[70] mx-auto max-w-sm rounded-2xl px-4 py-3 text-center text-sm font-semibold text-white shadow-2xl" role="alert"></div>
   </div>
 </AppLayout>
 
@@ -161,6 +166,10 @@ import AppLayout from '../../layouts/AppLayout.astro';
 
 <script>
   import { authFetch } from '../../lib/api';
+  import {
+    availableRewards, countUnit, createRepeatGuard, newlyEarnedRewards, nextRewardText, progressText, withNewBalance,
+    type AvailableReward, type ScannedCustomer,
+  } from '../../lib/scan-progress';
   import jsQR from 'jsqr';
   import {
     BarcodeFormat,
@@ -208,11 +217,11 @@ import AppLayout from '../../layouts/AppLayout.astro';
     }
   }
 
-  let currentClientId: string | null = null;
-  let currentClientRecompenses = 0;
-  let currentAvailablePointRewards = 0;
-  let currentMultiplePointRewards = false;
-  let currentProgramType: 'tampons' | 'points' = 'tampons';
+  let customer: ScannedCustomer | null = null;
+  let saving = false;
+  let outcomeUnknown = false;
+  let nextCustomerTimer: ReturnType<typeof setTimeout> | null = null;
+  const repeatGuard = createRepeatGuard();
   let scannerPaused = false;
   let audioContext: AudioContext | null = null;
   let confettiPromise: Promise<any> | null = null;
@@ -325,7 +334,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
   function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
     return Promise.race([
       promise,
-      new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error('timeout')), timeoutMs)),
+      new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error('La connexion est trop lente. Scannez à nouveau la carte pour vérifier.')), timeoutMs)),
     ]);
   }
 
@@ -344,7 +353,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
     scannerStatus.textContent = message;
   }
 
-  function showLaunchOverlay(title: string, text: string, buttonText = 'Démarrer le scanner') {
+  function showLaunchOverlay(title: string, text: string, buttonText = 'Ouvrir la caméra') {
     scannerLaunchTitle.textContent = title;
     scannerLaunchText.textContent = text;
     startCameraBtn.textContent = buttonText;
@@ -406,15 +415,10 @@ import AppLayout from '../../layouts/AppLayout.astro';
   function showToast(message: string, tone: 'success' | 'error' = 'success') {
     if (toastTimeout) clearTimeout(toastTimeout);
     scanToast.textContent = message;
-    scanToast.classList.remove('border-emerald-400/30', 'bg-emerald-500/15', 'text-emerald-100');
-    scanToast.classList.remove('border-red-300/40', 'bg-red-500/15', 'text-red-100');
-    if (tone === 'error') {
-      scanToast.classList.add('border-red-300/40', 'bg-red-500/15', 'text-red-100');
-    } else {
-      scanToast.classList.add('border-emerald-400/30', 'bg-emerald-500/15', 'text-emerald-100');
-    }
+    scanToast.classList.toggle('bg-red-700', tone === 'error');
+    scanToast.classList.toggle('bg-emerald-700', tone === 'success');
     scanToast.classList.remove('hidden');
-    toastTimeout = setTimeout(() => scanToast.classList.add('hidden'), 2200);
+    toastTimeout = setTimeout(() => scanToast.classList.add('hidden'), 3500);
   }
 
   function showCameraHelp(message: string) {
@@ -695,7 +699,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
           setupZoomControls(mediaStream);
           startDecodeLoop();
           hideScannerOverlays();
-          setScannerStatus('Scanner prêt. Placez le code dans l’image.');
+          setScannerStatus('Prêt à scanner');
           return;
         } catch (error) {
           lastError = error;
@@ -728,12 +732,14 @@ import AppLayout from '../../layouts/AppLayout.astro';
   function resumeScanner() {
     if (!scannerPaused) return;
     scannerPaused = false;
-    setScannerStatus('Scanner prêt. Placez le code dans l’image.');
+    setScannerStatus('Prêt à scanner');
   }
 
   async function handleScan(decodedText: string) {
     if (scannerPaused) return;
     const scanCode = decodedText.trim();
+    if (repeatGuard.shouldIgnore(scanCode)) return;
+    repeatGuard.remember(scanCode);
     if (!scanCode || scanCode.length > MAX_SCAN_CODE_LENGTH) {
       showToast('Code scanné trop long ou invalide.', 'error');
       return;
@@ -749,53 +755,8 @@ import AppLayout from '../../layouts/AppLayout.astro';
 
       const payload = await res.json();
       const scanPayload = payload?.data ?? payload;
-      const data = scanPayload?.client ?? scanPayload;
-      const rawCarte = scanPayload?.carte ?? data?.carte ?? data?.cartes ?? null;
-      const carte = Array.isArray(rawCarte) ? rawCarte[0] : rawCarte;
-      if (!data?.id) throw new Error('Client introuvable');
-
-      currentClientId = data.id;
-      currentClientRecompenses = data.recompenses_obtenues ?? 0;
-      const rawCardType = String(carte?.type ?? data?.type ?? '').toLowerCase();
-      currentProgramType = rawCardType.includes('point') || (data.points_actuels !== undefined && data.tampons_actuels === undefined)
-        ? 'points'
-        : 'tampons';
-      const rewardState = scanPayload?.reward_state ?? data?.reward_state ?? null;
-      currentMultiplePointRewards = currentProgramType === 'points' && carte?.rewards_multi_enabled === true;
-      currentAvailablePointRewards = Number(rewardState?.available_rewards?.length ?? 0);
-
-      document.getElementById('result-nom')!.textContent = data.nom ?? 'Client anonyme';
-      document.getElementById('result-solde')!.textContent =
-        currentProgramType === 'points'
-          ? `${data.points_actuels ?? 0} point(s)`
-          : `${data.tampons_actuels ?? 0} tampon(s) — ${data.recompenses_obtenues ?? 0} récompense(s)`;
-      document.getElementById('result-rewards')!.textContent = currentMultiplePointRewards
-        ? currentAvailablePointRewards > 0
-          ? `${currentAvailablePointRewards} récompense(s) disponible(s)`
-          : rewardState?.next_reward
-            ? `${rewardState.next_reward.recompense} : encore ${rewardState.next_reward.points_manquants} point(s)`
-            : 'Aucune récompense configurée'
-        : `Récompenses disponibles: ${data.recompenses_obtenues ?? 0}`;
-      document.getElementById('btn-tampon')!.classList.toggle('hidden', currentProgramType !== 'tampons');
-      document.getElementById('btn-points')!.classList.toggle('hidden', currentProgramType !== 'points');
-      const rewardBtn = document.getElementById('btn-reward')!;
-      rewardBtn.classList.toggle('hidden', currentMultiplePointRewards || currentClientRecompenses <= 0);
-      const pointRewardActions = document.getElementById('point-reward-actions')!;
-      pointRewardActions.innerHTML = '';
-      pointRewardActions.classList.toggle('hidden', !currentMultiplePointRewards);
-      if (currentMultiplePointRewards) {
-        (rewardState?.available_rewards ?? []).forEach((reward: { seuil: number; recompense: string }) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'btn-secondary w-full border-emerald-200 py-3 text-emerald-700 hover:bg-emerald-50';
-          button.textContent = `Utiliser « ${reward.recompense} » · ${reward.seuil} pts`;
-          button.addEventListener('click', () => addTransaction('recompense', 1, reward.seuil));
-          pointRewardActions.appendChild(button);
-        });
-      }
-
-      document.getElementById('scan-result')!.classList.remove('hidden');
-      focusScanResult();
+      if (!scanPayload?.client?.id || !scanPayload?.carte) throw new Error('Client introuvable.');
+      showCustomer(scanPayload as ScannedCustomer);
 
       // Feedback haptique
       if (navigator.vibrate) navigator.vibrate(100);
@@ -805,80 +766,147 @@ import AppLayout from '../../layouts/AppLayout.astro';
     }
   }
 
-  // Bouton +1 tampon
-  document.getElementById('btn-tampon')!.addEventListener('click', async () => {
-    if (!currentClientId) return;
-    await addTransaction('ajout_tampon', 1);
-  });
+  function text(id: string, value: string) {
+    document.getElementById(id)!.textContent = value;
+  }
 
-  // Bouton +points
-  document.getElementById('btn-points')!.addEventListener('click', async () => {
-    if (!currentClientId) return;
-    const modal = document.getElementById('points-modal')!;
-    modal.classList.remove('hidden');
-    modal.focus({ preventScroll: true });
-    (document.getElementById('points-value') as HTMLInputElement).focus();
-  });
+  function show(id: string, visible: boolean) {
+    document.getElementById(id)!.classList.toggle('hidden', !visible);
+  }
 
-  document.getElementById('btn-reward')!.addEventListener('click', async () => {
-    if (!currentClientId || currentClientRecompenses <= 0) return;
-    await addTransaction('recompense', 1);
-  });
+  function showResultError(message: string) {
+    for (const id of ['result-error', 'done-error']) {
+      text(id, message);
+      show(id, Boolean(message));
+    }
+  }
 
-  document.getElementById('btn-cancel-points')!.addEventListener('click', () => {
-    document.getElementById('points-modal')!.classList.add('hidden');
-  });
+  function showCustomer(payload: ScannedCustomer) {
+    customer = payload;
+    const rewards = availableRewards(payload);
+    text('result-nom', payload.client.nom || 'Client');
+    text('result-solde', progressText(payload));
+    text('result-next', nextRewardText(payload));
+    text('btn-add', payload.carte.type === 'points' ? 'Ajouter des points' : 'Ajouter 1 tampon');
+    (document.getElementById('btn-add') as HTMLButtonElement).disabled = Boolean(payload.demo);
 
-  document.getElementById('btn-confirm-points')!.addEventListener('click', async () => {
+    const actions = document.getElementById('reward-actions')!;
+    actions.replaceChildren(...rewards.map((reward) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-secondary w-full border-emerald-300 bg-white py-3 text-emerald-800';
+      button.textContent = `Donner : ${reward.label}${reward.count > 1 ? ` (${reward.count} disponibles)` : ''}${reward.threshold ? ` · ${countUnit(reward.threshold, 'points')}` : ''}`;
+      button.addEventListener('click', () => void giveReward(reward));
+      return button;
+    }));
+    show('result-rewards', rewards.length > 0);
+    showResultError('');
+    show('result-actions', true);
+    show('result-done', false);
+    show('scan-result', true);
+    focusScanResult();
+  }
+
+  function showDone(title: string, payload: ScannedCustomer, earned: AvailableReward[] = []) {
+    customer = payload;
+    text('done-title', title);
+    text('done-solde', progressText(payload));
+    text('done-next', nextRewardText(payload));
+    text('done-reward-label', earned.map((reward) => reward.label).join(', '));
+    // Plusieurs paliers gagnés d'un coup : le choix se fait en rouvrant la fiche.
+    document.getElementById('btn-give-now')!.textContent = earned.length > 1 ? 'Choisir laquelle donner' : 'La donner maintenant';
+    document.getElementById('btn-give-now')!.onclick = () => earned.length > 1 ? showCustomer(payload) : void giveReward(earned[0]);
+    (document.getElementById('btn-give-now') as HTMLButtonElement).disabled = false;
+    show('done-reward', earned.length > 0);
+    showResultError('');
+    show('result-actions', false);
+    show('result-done', true);
+    document.getElementById(earned.length ? 'btn-give-now' : 'btn-next')!.focus({ preventScroll: true });
+    // Rien à décider : on repasse seul au client suivant.
+    if (!earned.length) nextCustomerTimer = setTimeout(closeResult, 2000);
+  }
+
+  function openPoints() {
+    show('points-modal', true);
     const input = document.getElementById('points-value') as HTMLInputElement;
-    const valeur = parseInt(input.value);
-    if (!Number.isFinite(valeur) || valeur < 1) {
+    input.value = '';
+    document.getElementById('points-modal')!.focus({ preventScroll: true });
+  }
+
+  function confirmPoints() {
+    const input = document.getElementById('points-value') as HTMLInputElement;
+    const value = Number(input.value);
+    if (!Number.isInteger(value) || value < 1 || value > 10000) {
       input.focus();
       return;
     }
-    document.getElementById('points-modal')!.classList.add('hidden');
-    input.value = '';
-    await addTransaction('ajout_points', valeur);
+    void addProgress(value);
+  }
+
+  document.getElementById('btn-add')!.addEventListener('click', () => {
+    if (customer?.carte.type === 'points') openPoints();
+    else void addProgress(1);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-points]').forEach((button) => {
+    button.addEventListener('click', () => void addProgress(Number(button.dataset.points)));
+  });
+  document.getElementById('btn-cancel-points')!.addEventListener('click', () => show('points-modal', false));
+  document.getElementById('btn-confirm-points')!.addEventListener('click', confirmPoints);
+  document.getElementById('points-value')!.addEventListener('keydown', (event) => {
+    if ((event as KeyboardEvent).key === 'Enter') confirmPoints();
   });
 
-  async function addTransaction(type: string, valeur: number, rewardThreshold?: number) {
+  async function addProgress(value: number) {
+    if (!customer) return;
+    const { type } = customer.carte;
+    show('points-modal', false);
+    const saved = await saveTransaction(type === 'points' ? 'ajout_points' : 'ajout_tampon', value);
+    if (!saved) return;
+    const earned = newlyEarnedRewards(saved.before, saved.after);
+    showDone(`✓ ${countUnit(value, type)} ajouté${value > 1 ? 's' : ''}`, saved.after, earned);
+    if (earned.length) fireRewardConfetti();
+  }
+
+  async function giveReward(reward: AvailableReward) {
+    const saved = await saveTransaction('recompense', 1, reward.threshold);
+    if (saved) showDone(`✓ Récompense donnée : ${reward.label}`, saved.after);
+  }
+
+  /** Un seul enregistrement à la fois : un double appui n'ajoute jamais deux tampons. */
+  async function saveTransaction(type: string, valeur: number, rewardThreshold?: number) {
+    if (saving || !customer) return null;
+    saving = true;
+    const before = customer;
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#scan-result button'));
+    buttons.forEach((button) => { button.disabled = true; });
+    showResultError('');
+    let answered = false;
     try {
       const res = await authFetchWithTimeout('/api/transactions', {
         method: 'POST',
         body: JSON.stringify({
-          client_id: currentClientId,
+          client_id: before.client.id,
           type,
           valeur,
           ...(rewardThreshold ? { reward_threshold: rewardThreshold } : {}),
         }),
       });
-
-      if (!res.ok) throw new Error(await readApiError(res, "Erreur lors de l'ajout. Réessayez."));
-
+      answered = true;
+      if (!res.ok) throw new Error(await readApiError(res, 'Le passage n’a pas été enregistré. Réessayez.'));
       const data = await res.json();
-
-      // Feedback positif
       if (navigator.vibrate) navigator.vibrate([50, 50, 100]);
       playBeep('success');
-      const confirmation = type === 'ajout_tampon'
-        ? 'Tampon ajouté avec succès.'
-        : type === 'ajout_points'
-          ? `${valeur} point${valeur > 1 ? 's' : ''} ajouté${valeur > 1 ? 's' : ''} avec succès.`
-          : type === 'recompense'
-            ? 'Récompense utilisée avec succès.'
-            : 'Action enregistrée avec succès.';
-      showToast(confirmation);
-
-      // Confetti si récompense obtenue (dernier tampon ou points atteints)
-      const newRecompenses: number = data.client?.recompenses_obtenues ?? currentClientRecompenses;
-      const newAvailablePointRewards = Number(data.client?.reward_state?.available_rewards?.length ?? currentAvailablePointRewards);
-      if (newRecompenses > currentClientRecompenses || newAvailablePointRewards > currentAvailablePointRewards) {
-        fireRewardConfetti();
-      }
-
-      closeResult();
+      return { before, after: withNewBalance(before, data.client) };
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Erreur lors de l'ajout. Réessayez.", 'error');
+      outcomeUnknown = !answered;
+      showResultError(outcomeUnknown
+        ? 'Pas de réponse. Vérifiez internet, puis scannez à nouveau la carte pour voir si le passage est compté.'
+        : error instanceof Error ? error.message : 'Le passage n’a pas été enregistré.');
+      return null;
+    } finally {
+      saving = false;
+      // Sans réponse, le passage est peut-être déjà compté : on ne propose pas de recommencer à l'aveugle.
+      buttons.forEach((button) => { button.disabled = outcomeUnknown && !['btn-close', 'btn-next'].includes(button.id); });
     }
   }
 
@@ -913,24 +941,27 @@ import AppLayout from '../../layouts/AppLayout.astro';
   }
 
   function closeResult() {
-    document.getElementById('scan-result')!.classList.add('hidden');
-    document.getElementById('points-modal')!.classList.add('hidden');
-    currentClientId = null;
-    currentClientRecompenses = 0;
-    currentAvailablePointRewards = 0;
-    currentMultiplePointRewards = false;
-    currentProgramType = 'tampons';
+    if (saving) return;
+    if (nextCustomerTimer) clearTimeout(nextCustomerTimer);
+    nextCustomerTimer = null;
+    show('scan-result', false);
+    show('points-modal', false);
+    customer = null;
+    // Sans réponse du serveur, il faut pouvoir relire tout de suite la même carte.
+    if (outcomeUnknown) repeatGuard.forget();
+    else repeatGuard.renew();
+    outcomeUnknown = false;
     resumeScanner();
     startCameraBtn.focus({ preventScroll: true });
   }
 
   function focusScanResult() {
     const result = document.getElementById('scan-result')!;
-    const firstAction = result.querySelector<HTMLButtonElement>('button:not(.hidden):not([disabled])');
-    (firstAction ?? result).focus({ preventScroll: true });
+    (result.querySelector<HTMLButtonElement>('#btn-add:not([disabled])') ?? result).focus({ preventScroll: true });
   }
 
   document.getElementById('btn-close')!.addEventListener('click', closeResult);
+  document.getElementById('btn-next')!.addEventListener('click', closeResult);
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     const pointsModal = document.getElementById('points-modal')!;
@@ -958,7 +989,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
     });
   });
 
-  setScannerStatus('Prêt à démarrer.');
+  setScannerStatus('Caméra fermée');
   if (!navigator.mediaDevices?.getUserMedia) {
     setScannerStatus('Caméra indisponible.');
     showLaunchOverlay(
@@ -967,6 +998,13 @@ import AppLayout from '../../layouts/AppLayout.astro';
       'Réessayer'
     );
   }
+
+  // Caméra déjà autorisée sur ce téléphone : inutile de redemander un appui.
+  navigator.permissions?.query({ name: 'camera' as PermissionName })
+    .then((permission) => {
+      if (permission.state === 'granted' && !mediaStream) void startScanner();
+    })
+    .catch(() => {});
 
   window.addEventListener('pagehide', stopCameraStream);
 </script>

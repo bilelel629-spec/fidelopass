@@ -2,80 +2,61 @@
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
-<DashboardLayout title="Notifications push — Fidelopass" activeNav="notifications">
-  <div class="notif-page space-y-6">
-    <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-      <div>
-        <p class="text-[0.7rem] font-extrabold uppercase tracking-[0.32em] text-blue-600">Communication client</p>
-        <h1 class="mt-3 font-display text-4xl font-extrabold tracking-[-0.04em] text-slate-950 sm:text-5xl lg:text-6xl">Notifications push</h1>
-        <p class="mt-4 max-w-3xl text-base leading-8 text-slate-600 sm:text-lg">Envoyez des offres ciblées directement dans Apple Wallet et Google Wallet.</p>
-      </div>
-      <div class="inline-flex w-fit items-center gap-3 rounded-full border border-slate-200 bg-white px-4 py-3 shadow-[0_18px_40px_-30px_rgba(15,23,42,0.45)]">
-        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-        </span>
-        <div>
-          <p id="summary-wallet-badge" class="text-sm font-extrabold text-slate-950">— clients abonnés</p>
-          <p class="text-xs font-medium text-slate-500">Wallet/push actifs</p>
-        </div>
-      </div>
+<DashboardLayout title="Messages — Fidelopass" activeNav="notifications">
+  <div class="notif-page space-y-5">
+    <header data-tour="notifications-summary">
+      <h1 class="font-display text-3xl font-bold tracking-tight text-slate-950">Messages à vos clients</h1>
+      <p class="mt-2 max-w-2xl text-base leading-7 text-slate-600">Ils s’affichent directement sur le téléphone de vos clients, grâce à leur carte de fidélité.</p>
     </header>
 
-    <div class="notif-kpi-grid grid gap-3 sm:grid-cols-2" data-tour="notifications-summary">
-      <article class="notif-kpi-card">
-        <span class="notif-kpi-icon bg-blue-50 text-blue-600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
-        <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Clients abonnés</p>
-          <div class="mt-1 flex items-end justify-between gap-3">
-            <p id="summary-wallet" class="font-display text-3xl font-extrabold tracking-[-0.05em] text-slate-950">—</p>
-            <p class="pb-1 text-xs font-medium text-slate-500">Wallet actifs</p>
-          </div>
-        </div>
-      </article>
-      <article class="notif-kpi-card">
-        <span class="notif-kpi-icon bg-indigo-50 text-indigo-600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3Z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path></svg></span>
-        <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Campagnes envoyées</p>
-          <div class="mt-1 flex items-end justify-between gap-3">
-            <p id="summary-history" class="font-display text-3xl font-extrabold tracking-[-0.05em] text-slate-950">—</p>
-            <p class="pb-1 text-xs font-medium text-slate-500">Historique</p>
-          </div>
-        </div>
-      </article>
+    <div class="grid grid-cols-3 gap-1 rounded-[1.25rem] border border-slate-200 bg-white p-1.5">
+      <button type="button" data-tab="manual" class="notif-tab">Écrire</button>
+      <button type="button" data-tab="automation" class="notif-tab">Automatiques</button>
+      <button type="button" data-tab="history" class="notif-tab">Envoyés</button>
     </div>
 
-    <div class="rounded-[1.5rem] border border-slate-200 bg-white p-2 shadow-[0_18px_45px_-34px_rgba(15,23,42,0.35)]">
-      <div class="grid gap-2 sm:grid-cols-3">
-        <button type="button" data-tab="manual" class="notif-tab rounded-[1.1rem] px-4 py-4 text-sm font-extrabold transition">Envoi manuel</button>
-        <button type="button" data-tab="automation" class="notif-tab rounded-[1.1rem] px-4 py-4 text-sm font-extrabold transition">Automatisations</button>
-        <button type="button" data-tab="history" class="notif-tab rounded-[1.1rem] px-4 py-4 text-sm font-extrabold transition">Historique</button>
-      </div>
-    </div>
-
-    <section id="tab-manual" class="notif-panel space-y-6" data-tour="notifications-compose">
-      <div class="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(22rem,0.65fr)]">
+    <section id="tab-manual" class="notif-panel" data-tour="notifications-compose">
+      <div class="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(20rem,0.65fr)]">
         <div class="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-[0_24px_70px_-48px_rgba(15,23,42,0.5)] sm:p-7">
-          <div class="mb-6">
-            <h2 class="font-display text-2xl font-extrabold tracking-[-0.03em] text-slate-950">Nouveau message client</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500">Créez une notification visible directement sur l’écran verrouillé.</p>
+          <div id="no-recipient" class="mb-5 hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+            <p class="font-bold">Personne ne peut encore recevoir vos messages.</p>
+            <p>Il faut d’abord que des clients ajoutent votre carte à leur téléphone. <a href="/dashboard" class="font-bold underline underline-offset-4">Voir comment faire</a></p>
           </div>
-          <form id="notif-form" class="flex flex-col gap-5">
+          <p class="label">Partir d’une idée</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            {[
+              ['Offre du week-end', 'Ce week-end : ____ sur présentation de votre carte.'],
+              ['Nouveauté', 'Une nouveauté vous attend : ____. Venez la découvrir !'],
+              ['On vous attend', 'Votre carte de fidélité vous attend. Passez nous voir cette semaine !'],
+              ['Dernier jour', 'C’est le dernier jour : ____. À tout à l’heure ?'],
+              ['Fermeture', 'Fermeture exceptionnelle : ____. À très vite !'],
+              ['Votre avis compte', 'Vous aimez venir chez nous ? Laissez-nous un avis Google, cela nous aide beaucoup.'],
+            ].map(([title, message]) => (
+              <button type="button" class="quick-idea" data-title={title} data-message={message}>{title}</button>
+            ))}
+          </div>
+          <form id="notif-form" class="mt-6 flex flex-col gap-5">
             <div>
               <label class="label" for="titre">Titre</label>
               <input id="titre" type="text" class="input" placeholder="Offre du week-end" maxlength="50" required />
             </div>
             <div>
               <label class="label" for="message">Message</label>
-              <textarea id="message" class="input h-28 resize-none" placeholder="-20% ce samedi pour les membres fidélité." maxlength="150" required></textarea>
-              <div class="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
-                <span id="message-validity" class="font-semibold text-emerald-600">Prêt à rédiger</span>
-                <span><span id="char-count">0</span>/150</span>
+              <textarea id="message" class="input h-28 resize-none" placeholder="Ce week-end, un café offert pour deux achetés." maxlength="150" required></textarea>
+              <p class="mt-1 text-right text-xs text-slate-500"><span id="char-count">0</span>/150</p>
+            </div>
+            <p id="recent-warning" class="hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900"></p>
+            <div id="error-msg" class="hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert"></div>
+            <div id="success-msg" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700" role="status"></div>
+            <button id="send-btn" type="submit" class="btn-primary w-full py-4 text-base">Vérifier et envoyer</button>
+            <div id="confirm-box" class="hidden scroll-mb-28 rounded-2xl border-2 border-blue-200 bg-blue-50 p-4" role="group" aria-labelledby="confirm-title">
+              <p id="confirm-title" class="font-bold text-slate-950 outline-none" tabindex="-1">—</p>
+              <p class="mt-1 text-sm leading-6 text-slate-600">Relisez bien : une fois parti, un message ne peut plus être modifié ni annulé.</p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                <button id="confirm-send" type="button" class="btn-primary py-3">Oui, envoyer</button>
+                <button id="confirm-cancel" type="button" class="btn-secondary py-3">Modifier</button>
               </div>
             </div>
-            <div id="error-msg" class="hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-            <div id="success-msg" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"></div>
-            <button type="submit" class="rounded-[1.1rem] bg-[linear-gradient(135deg,#2563EB_0%,#7C3AED_100%)] px-5 py-4 text-base font-extrabold text-white shadow-[0_20px_42px_-24px_rgba(37,99,235,0.95)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_58px_-28px_rgba(124,58,237,0.95)]">Envoyer la notification</button>
-            <p id="send-helper" class="text-center text-xs font-medium text-slate-500">Envoi instantané aux clients abonnés.</p>
           </form>
         </div>
 
@@ -87,57 +68,27 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
                 <div class="flex items-center justify-between text-xs font-extrabold text-slate-950"><span>9:41</span><span>5G</span></div>
                 <div class="mt-14 rounded-[1.35rem] bg-white/88 p-3 shadow-[0_16px_38px_-26px_rgba(15,23,42,0.7)] backdrop-blur">
                   <div class="flex gap-3">
-                    <div id="push-icon-preview-manual" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/70 shadow-inner"><span class="text-sm font-extrabold text-white">F</span></div>
+                    <div id="push-icon-preview-manual" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/70 shadow-inner"><span id="preview-initial" class="text-sm font-extrabold text-white">V</span></div>
                     <div class="min-w-0 flex-1">
-                      <div class="flex items-center justify-between gap-2"><p class="truncate text-xs font-extrabold text-slate-950">FideloPass</p><span class="text-[0.66rem] text-slate-400">maintenant</span></div>
+                      <div class="flex items-center justify-between gap-2"><p id="preview-shop" class="truncate text-xs font-extrabold text-slate-950">Votre commerce</p><span class="text-[0.66rem] text-slate-400">maintenant</span></div>
                       <p id="preview-title" class="mt-1 text-sm font-extrabold text-slate-950">Offre du week-end</p>
-                      <p id="preview-message" class="mt-0.5 text-xs leading-5 text-slate-600">-20% ce samedi pour les membres fidélité.</p>
+                      <p id="preview-message" class="mt-0.5 text-xs leading-5 text-slate-600">Ce week-end, un café offert pour deux achetés.</p>
                     </div>
                   </div>
                 </div>
-                <div class="mt-24 h-1.5 w-24 rounded-full bg-slate-950/70 mx-auto"></div>
+                <div class="mt-10 h-1.5 w-24 rounded-full bg-slate-950/70 mx-auto"></div>
               </div>
             </div>
-          </div>
-          <div class="rounded-[1.5rem] border border-blue-100 bg-blue-50/55 p-5">
-            <div class="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <h3 class="font-extrabold text-slate-950">Fond du logo</h3>
-                <p class="mt-1 text-xs leading-5 text-slate-500">Utilisé par Wallet à l'installation de la carte. iOS peut garder l'ancienne icône en cache.</p>
-              </div>
-            </div>
-            <div id="push-icon-error-manual" class="mb-2 hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></div>
-            <div id="push-icon-success-manual" class="mb-2 hidden rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"></div>
-            <div class="mb-3 grid grid-cols-2 gap-2 rounded-2xl border border-blue-100 bg-white/75 p-1">
-              <button type="button" class="push-icon-mode-btn rounded-xl px-3 py-2 text-xs font-extrabold transition" data-push-icon-mode="auto">Automatique</button>
-              <button type="button" class="push-icon-mode-btn rounded-xl px-3 py-2 text-xs font-extrabold transition" data-push-icon-mode="custom">Personnalisée</button>
-            </div>
-            <label class="label" for="push-icon-bg-color-manual">Couleur du fond</label>
-            <input id="push-icon-bg-color-manual" type="color" value="#6366f1" class="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white" />
-            <p id="push-icon-status-manual" class="mt-2 text-xs text-slate-500">Chargement du réglage...</p>
-            <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">Sur iPhone, ce fond peut ne changer qu'après redémarrage pour les cartes déjà installées. Les nouvelles cartes utiliseront la bonne couleur.</p>
           </div>
         </aside>
       </div>
 
-      <div class="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-[0_20px_60px_-48px_rgba(15,23,42,0.45)] sm:p-6">
-        <h2 class="font-display text-2xl font-extrabold text-slate-950">Idées rapides</h2>
-        <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <button type="button" class="quick-idea" data-title="Offre du week-end" data-message="-20% ce samedi pour les membres fidélité."><span>Offre du week-end</span><small>Promotion simple et immédiate.</small></button>
-          <button type="button" class="quick-idea" data-title="Nouveau produit" data-message="Une nouveauté vous attend en boutique cette semaine."><span>Nouveau produit</span><small>Annonce courte et claire.</small></button>
-          <button type="button" class="quick-idea" data-title="Récompense débloquée" data-message="Votre récompense fidélité est disponible sur votre carte."><span>Récompense débloquée</span><small>Incite au retour en caisse.</small></button>
-          <button type="button" class="quick-idea" data-title="Joyeux anniversaire" data-message="Votre bonus anniversaire est disponible aujourd’hui."><span>Joyeux anniversaire</span><small>Message personnel.</small></button>
-          <button type="button" class="quick-idea" data-title="Votre avis compte" data-message="Vous avez aimé votre visite ? Laissez-nous un avis Google, cela nous aide énormément."><span>Avis Google</span><small>Demander un avis après une bonne expérience.</small></button>
-          <button type="button" class="quick-idea" data-title="Dernière chance" data-message="Dernier jour pour profiter de votre avantage fidélité."><span>Dernière chance</span><small>Créer une urgence mesurée.</small></button>
-          <button type="button" class="quick-idea" data-title="On vous attend" data-message="Votre carte fidélité vous attend, passez nous voir cette semaine."><span>Client inactif</span><small>Relance douce.</small></button>
-        </div>
-      </div>
     </section>
 
     <section id="tab-automation" class="notif-panel hidden space-y-5">
       <div class="grid gap-5 xl:grid-cols-2">
         <div class="automation-card border-sky-100 bg-sky-50/50">
-          <div class="flex items-start justify-between gap-3"><div><h2 class="font-display text-xl font-extrabold text-slate-950">Avis Google automatique</h2><p class="mt-1 text-sm leading-6 text-slate-500">Push envoyé 60 minutes après l’installation de la carte.</p></div><span class="pro-pill">Pro</span></div>
+          <div class="flex items-start justify-between gap-3"><div><h2 class="font-display text-xl font-extrabold text-slate-950">Avis Google automatique</h2><p class="mt-1 text-sm leading-6 text-slate-500">Un message part tout seul, 1 heure après l’ajout de la carte.</p></div><span class="pro-pill">Pro</span></div>
           <div class="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Plan actuel: <span id="review-auto-plan-value" class="font-semibold text-slate-900">Chargement...</span></div>
           <div id="review-auto-locked" class="mt-4 hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Cette fonctionnalité est réservée au plan Pro.</div>
           <div id="review-auto-error" class="mt-3 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
@@ -147,13 +98,13 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         </div>
 
         <div class="automation-card border-pink-100 bg-pink-50/50">
-          <div class="flex items-start justify-between gap-3"><div><h2 class="font-display text-xl font-extrabold text-slate-950">Joyeux anniversaire</h2><p class="mt-1 text-sm leading-6 text-slate-500">Push anniversaire + bonus automatique sur la carte client.</p></div><span class="pro-pill">Pro</span></div>
+          <div class="flex items-start justify-between gap-3"><div><h2 class="font-display text-xl font-extrabold text-slate-950">Joyeux anniversaire</h2><p class="mt-1 text-sm leading-6 text-slate-500">Un message et un bonus sur la carte, le jour de l’anniversaire du client.</p></div><span class="pro-pill">Pro</span></div>
           <div class="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Plan actuel: <span id="birthday-plan-value" class="font-semibold text-slate-900">Chargement...</span></div>
           <div id="birthday-locked" class="mt-4 hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Cette fonctionnalité est réservée au plan Pro.</div>
           <div id="birthday-error" class="mt-3 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
           <div id="birthday-success" class="mt-3 hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"></div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2"><div><label class="label" for="birthday-reward-value">Bonus anniversaire</label><input id="birthday-reward-value" type="number" min="1" max="50" value="1" class="input" /></div><div><label class="label" for="birthday-title">Titre du push</label><input id="birthday-title" type="text" maxlength="80" class="input" placeholder="Joyeux anniversaire" /></div></div>
-          <div class="mt-3"><label class="label" for="birthday-message">Message du push</label><textarea id="birthday-message" maxlength="180" class="input h-24 resize-none" placeholder="Votre bonus anniversaire est disponible sur votre carte Fidelopass."></textarea></div>
+          <div class="mt-3"><label class="label" for="birthday-message">Message</label><textarea id="birthday-message" maxlength="180" class="input h-24 resize-none" placeholder="Votre bonus anniversaire est disponible sur votre carte Fidelopass."></textarea></div>
           <div class="mt-4 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3"><div><p class="text-sm font-bold text-slate-900">Activer l’automatisation anniversaire</p><p class="mt-0.5 text-xs text-slate-500">Exécution Europe/Paris à 10h.</p></div><button id="birthday-toggle" type="button" class="relative h-7 w-14 flex-shrink-0 rounded-full transition-colors" style="background:#334155" aria-pressed="false"><span id="birthday-knob" class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all" style="left:2px"></span></button></div>
           <button id="birthday-save-btn" type="button" class="mt-4 w-full rounded-2xl border border-pink-200 bg-white px-4 py-3 text-sm font-extrabold text-pink-700 transition hover:-translate-y-0.5 hover:bg-pink-50">Enregistrer le réglage anniversaire</button>
           <p id="birthday-status" class="mt-3 text-center text-xs text-slate-500">Chargement du statut...</p>
@@ -176,74 +127,41 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </section>
 
     <section id="tab-history" class="notif-panel hidden rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-[0_24px_70px_-48px_rgba(15,23,42,0.5)] sm:p-7">
-      <div class="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><h2 class="font-display text-2xl font-extrabold text-slate-950">Historique</h2><p class="mt-1 text-sm text-slate-500">Campagnes envoyées sur le point de vente actif.</p></div></div>
-      <div id="notif-history" class="overflow-hidden rounded-2xl border border-slate-200"><p class="p-4 text-sm text-slate-500">Chargement...</p></div>
+      <h2 class="font-display text-xl font-bold text-slate-950">Messages envoyés</h2>
+      <div id="notif-history" class="mt-4 space-y-3"><p class="text-sm text-slate-500">Chargement...</p></div>
     </section>
   </div>
 </DashboardLayout>
 
 <style>
-  .notif-page {
-    animation: notif-fade-up 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .notif-tab {
+    min-height: 2.75rem;
+    border-radius: 1rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: rgb(71 85 105);
   }
 
-  .notif-kpi-card {
-    display: flex;
-    align-items: center;
-    gap: 0.95rem;
-    border: 1px solid rgb(226 232 240);
-    border-radius: 1.25rem;
-    background: #fff;
-    padding: 1rem;
-    box-shadow: 0 24px 70px -52px rgba(15, 23, 42, 0.55);
-    transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
-  }
-
-  .notif-kpi-card:hover,
-  .automation-card:hover,
-  .quick-idea:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 30px 75px -52px rgba(37, 99, 235, 0.52);
-    border-color: rgb(191 219 254);
-  }
-
-  .notif-kpi-icon {
-    display: flex;
-    height: 2.5rem;
-    width: 2.5rem;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.9rem;
-  }
-
-  .notif-kpi-icon svg {
-    height: 1.25rem;
-    width: 1.25rem;
+  .notif-tab[aria-pressed='true'] {
+    background: #2563eb;
+    color: #fff;
   }
 
   .quick-idea {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    border: 1px solid rgb(226 232 240);
-    border-radius: 1.25rem;
-    background: linear-gradient(180deg, #fff 0%, #f8fbff 100%);
-    padding: 1rem;
-    text-align: left;
-    transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
-  }
-
-  .quick-idea span {
-    font-size: 0.92rem;
-    font-weight: 800;
+    min-height: 2.75rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 999px;
+    background: #fff;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
     color: #0f172a;
   }
 
-  .quick-idea small {
-    font-size: 0.75rem;
-    line-height: 1.45;
-    color: #64748b;
+  .quick-idea:hover {
+    border-color: rgb(96 165 250);
+    background: rgb(239 246 255);
   }
 
   .automation-card {
@@ -251,8 +169,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     border-style: solid;
     border-radius: 1.6rem;
     padding: 1.5rem;
-    box-shadow: 0 22px 64px -52px rgba(15, 23, 42, 0.5);
-    transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
   }
 
   .pro-pill {
@@ -261,177 +177,18 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     border: 1px solid rgb(253 230 138);
     background: rgb(254 243 199);
     padding: 0.35rem 0.65rem;
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
     color: rgb(180 83 9);
   }
 
-  @keyframes notif-fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   @media (max-width: 640px) {
-    .notif-page {
-      gap: 0.75rem;
-    }
-
-    .notif-page header h1 {
-      margin-top: 0.35rem;
-      font-size: 1.75rem;
-      line-height: 1;
-    }
-
-    .notif-page header p:last-child {
-      margin-top: 0.55rem;
-      font-size: 0.84rem;
-      line-height: 1.45;
-    }
-
-    .notif-page header > div:last-child {
+    #tab-manual aside {
       display: none;
-    }
-
-    .notif-kpi-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.55rem;
-    }
-
-    .notif-kpi-card {
-      align-items: flex-start;
-      gap: 0.55rem;
-      padding: 0.7rem;
-      border-radius: 1rem;
-    }
-
-    .notif-kpi-card .notif-kpi-icon {
-      height: 2rem;
-      width: 2rem;
-      border-radius: 0.75rem;
-    }
-
-    .notif-kpi-icon svg {
-      height: 1rem;
-      width: 1rem;
-    }
-
-    .notif-kpi-card p {
-      margin: 0;
-    }
-
-    .notif-kpi-card .text-xs {
-      font-size: 0.58rem;
-      line-height: 1.1;
-      letter-spacing: 0.1em;
-    }
-
-    .notif-kpi-card .mt-1 {
-      display: block;
-      margin-top: 0.25rem;
-    }
-
-    .notif-kpi-card .pb-1 {
-      display: none;
-    }
-
-    #summary-wallet,
-    #summary-history {
-      font-size: 1.65rem;
-      line-height: 1;
-    }
-
-    .notif-tab {
-      border-radius: 0.9rem !important;
-      padding: 0.7rem 0.45rem !important;
-      font-size: 0.72rem !important;
-    }
-
-    #tab-manual {
-      gap: 1rem;
-    }
-
-    #tab-manual > div:first-child {
-      gap: 1rem;
-    }
-
-    #tab-manual > div:first-child > div:first-child,
-    #tab-manual > div:first-child > aside > div {
-      border-radius: 1.2rem;
-      padding: 1rem;
-    }
-
-    #tab-manual > div:first-child > div:first-child .mb-6 {
-      margin-bottom: 1rem;
-    }
-
-    #tab-manual > div:first-child > div:first-child h2,
-    #tab-manual > div:first-child > aside h2 {
-      font-size: 1.25rem;
-    }
-
-    #notif-form {
-      gap: 0.85rem;
-    }
-
-    #message {
-      height: 6.25rem;
-    }
-
-    #tab-manual > div:first-child > aside {
-      display: grid;
-      gap: 1rem;
-    }
-
-    #tab-manual > div:first-child > aside > div:first-child {
-      display: none;
-    }
-
-    #tab-manual > div:first-child > aside > div:first-child .mx-auto {
-      max-width: 14.5rem;
-    }
-
-    .quick-idea {
-      min-width: 0;
-      padding: 0.85rem;
-      border-radius: 1rem;
-    }
-
-    .quick-idea span {
-      font-size: 0.86rem;
-    }
-
-    #tab-manual .mt-5.grid:has(.quick-idea) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.65rem;
-      margin-top: 0.85rem;
-    }
-
-    #tab-manual .mt-5.grid:has(.quick-idea) .quick-idea {
-      scroll-snap-align: initial;
     }
 
     .automation-card {
       padding: 1rem;
-      border-radius: 1.25rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .notif-page,
-    .notif-kpi-card,
-    .automation-card,
-    .quick-idea {
-      animation: none;
-      transition: none;
     }
   }
 </style>
@@ -455,10 +212,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     document.getElementById(`tab-${tab}`)?.classList.remove('hidden');
 
     document.querySelectorAll<HTMLElement>('.notif-tab').forEach((btn) => {
-      const active = btn.dataset.tab === tab;
-      btn.className = active
-        ? 'notif-tab rounded-[1.1rem] bg-[linear-gradient(135deg,#2563EB_0%,#7C3AED_100%)] px-4 py-4 text-sm font-extrabold text-white shadow-[0_16px_34px_-22px_rgba(37,99,235,0.95)] transition'
-        : 'notif-tab rounded-[1.1rem] px-4 py-4 text-sm font-extrabold text-slate-600 transition hover:bg-slate-50';
+      btn.setAttribute('aria-pressed', String(btn.dataset.tab === tab));
     });
   }
 
@@ -469,39 +223,56 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   const messageInput = document.getElementById('message') as HTMLTextAreaElement;
   const titleInput = document.getElementById('titre') as HTMLInputElement;
   const charCount = document.getElementById('char-count') as HTMLSpanElement;
-  const messageValidity = document.getElementById('message-validity') as HTMLSpanElement | null;
   const previewTitle = document.getElementById('preview-title');
   const previewMessage = document.getElementById('preview-message');
-  const sendHelper = document.getElementById('send-helper');
+  const sendBtn = document.getElementById('send-btn') as HTMLButtonElement;
+  const confirmBox = document.getElementById('confirm-box')!;
+  const confirmSend = document.getElementById('confirm-send') as HTMLButtonElement;
+  const confirmCancel = document.getElementById('confirm-cancel') as HTMLButtonElement;
+  const recentWarning = document.getElementById('recent-warning')!;
   const errorMsg = document.getElementById('error-msg') as HTMLDivElement;
   const successMsg = document.getElementById('success-msg') as HTMLDivElement;
   const form = document.getElementById('notif-form') as HTMLFormElement;
 
   function syncMessagePreview() {
     charCount.textContent = String(messageInput.value.length);
-    if (previewTitle) previewTitle.textContent = titleInput.value.trim() || 'Offre du week-end';
-    if (previewMessage) previewMessage.textContent = messageInput.value.trim() || '-20% ce samedi pour les membres fidélité.';
-    if (messageValidity) {
-      const hasContent = titleInput.value.trim().length > 0 && messageInput.value.trim().length > 0;
-      messageValidity.textContent = hasContent ? 'Message prêt' : 'Prêt à rédiger';
-      messageValidity.className = hasContent ? 'font-semibold text-emerald-600' : 'font-semibold text-slate-400';
-    }
+    if (previewTitle) previewTitle.textContent = titleInput.value.trim() || titleInput.placeholder;
+    if (previewMessage) previewMessage.textContent = messageInput.value.trim() || messageInput.placeholder;
+    // Le texte a changé : la confirmation déjà ouverte ne vaut plus.
+    askConfirmation(false);
+  }
+
+  function askConfirmation(open: boolean) {
+    confirmBox.classList.toggle('hidden', !open);
+    sendBtn.classList.toggle('hidden', open);
+  }
+
+  function recipientsLabel() {
+    if (summaryWallet === null) return 'tous vos clients';
+    return summaryWallet > 1 ? `${summaryWallet} clients` : '1 client';
+  }
+
+  function fillMessage(title: string, message: string) {
+    titleInput.value = title;
+    messageInput.value = message;
+    errorMsg.classList.add('hidden');
+    successMsg.classList.add('hidden');
+    syncMessagePreview();
+    messageInput.focus();
+    // La partie à compléter est déjà sélectionnée : il suffit d'écrire.
+    const blank = message.indexOf('____');
+    if (blank >= 0) messageInput.setSelectionRange(blank, blank + 4);
   }
 
   messageInput.addEventListener('input', syncMessagePreview);
   titleInput.addEventListener('input', syncMessagePreview);
 
   document.querySelectorAll<HTMLButtonElement>('.quick-idea').forEach((button) => {
-    button.addEventListener('click', () => {
-      titleInput.value = button.dataset.title ?? '';
-      messageInput.value = button.dataset.message ?? '';
-      syncMessagePreview();
-      titleInput.focus();
-    });
+    button.addEventListener('click', () => fillMessage(button.dataset.title ?? '', button.dataset.message ?? ''));
   });
 
-  let summaryWallet = 0;
-  let summaryHistory = 0;
+  // Nombre de clients joignables ; null tant qu'on ne le connaît pas.
+  let summaryWallet: number | null = null;
   let reviewAutoEnabled = false;
   let reviewAutoIsPro = false;
   let birthdayEnabled = false;
@@ -682,27 +453,32 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   async function loadSummary() {
     try {
-      const [summaryRes, historyRes] = await Promise.all([
-        authFetch(withPointVente('/api/notifications/summary')),
-        authFetch(withPointVente('/api/notifications?limit=50')),
-      ]);
-      const summaryPayload = await summaryRes.json().catch(() => null);
-      const historyPayload = await historyRes.json().catch(() => null);
-
-      summaryWallet = summaryPayload?.data?.wallet_ready ?? 0;
-      summaryHistory = Array.isArray(historyPayload?.data) ? historyPayload.data.length : 0;
-
-      document.getElementById('summary-wallet')!.textContent = String(summaryWallet);
-      document.getElementById('summary-history')!.textContent = String(summaryHistory);
-      document.getElementById('summary-wallet-badge')!.textContent = `${summaryWallet} client${summaryWallet > 1 ? 's' : ''} abonné${summaryWallet > 1 ? 's' : ''}`;
-      if (sendHelper) {
-        sendHelper.textContent = `Envoi instantané à ${summaryWallet} client${summaryWallet > 1 ? 's' : ''} abonné${summaryWallet > 1 ? 's' : ''}.`;
-      }
+      const res = await authFetch(withPointVente('/api/notifications/summary'));
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.data) throw new Error();
+      summaryWallet = Math.max(Number(payload.data.wallet_ready ?? 0), Number(payload.data.web_push_ready ?? 0));
     } catch {
-      document.getElementById('summary-wallet')!.textContent = '—';
-      document.getElementById('summary-history')!.textContent = '—';
-      document.getElementById('summary-wallet-badge')!.textContent = '— clients abonnés';
+      summaryWallet = null;
     }
+    document.getElementById('no-recipient')!.classList.toggle('hidden', summaryWallet !== 0);
+    sendBtn.disabled = summaryWallet === 0;
+  }
+
+  async function loadShopName() {
+    const res = await authFetch('/api/commerces/me').catch(() => null);
+    const payload = res?.ok ? await res.json().catch(() => null) : null;
+    const name = String(payload?.data?.point_vente_nom || payload?.data?.nom || '').trim();
+    if (!name) return;
+    document.getElementById('preview-shop')!.textContent = name;
+    document.getElementById('preview-initial')!.textContent = name.slice(0, 1).toUpperCase();
+  }
+
+  type SentMessage = { titre: string; message: string; nb_destinataires: number; nb_delivrees: number | null; created_at: string };
+
+  function showRecentWarning(last?: SentMessage) {
+    const days = last ? Math.floor((Date.now() - new Date(last.created_at).getTime()) / 86_400_000) : 99;
+    recentWarning.classList.toggle('hidden', !(days < 3));
+    recentWarning.textContent = `Votre dernier message est parti ${days < 1 ? 'il y a moins de 24 heures' : days === 1 ? 'il y a 1 jour' : `il y a ${days} jours`}. Trop de messages lassent vos clients : un par semaine suffit souvent.`;
   }
 
   async function loadHistory() {
@@ -710,58 +486,68 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     try {
       const res = await authFetch(withPointVente('/api/notifications?limit=20'));
       if (!res.ok) throw new Error();
-      const { data } = await res.json();
+      const messages = ((await res.json()).data ?? []) as SentMessage[];
+      showRecentWarning(messages[0]);
 
-      if (!data?.length) {
-        container.innerHTML = '<p class="p-4 text-sm text-slate-500">Aucune notification envoyée.</p>';
+      if (!messages.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Vous n’avez encore envoyé aucun message.</p>';
         return;
       }
 
-      container.innerHTML = `
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead class="bg-slate-50">
-              <tr>
-                <th class="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-500">Date</th>
-                <th class="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-500">Titre</th>
-                <th class="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-500">Audience</th>
-                <th class="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-500">Statut</th>
-                <th class="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-500">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 bg-white">
-              ${data.map((n: { titre: string; message: string; nb_destinataires: number; nb_delivrees: number | null; created_at: string }) => `
-                <tr class="transition hover:bg-slate-50/70">
-                  <td class="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-500">${new Date(n.created_at).toLocaleDateString('fr-FR')}</td>
-                  <td class="px-4 py-4">
-                    <p class="font-bold text-slate-950">${escapeHtml(n.titre)}</p>
-                    <p class="mt-1 max-w-md truncate text-xs text-slate-500">${escapeHtml(n.message)}</p>
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-4 text-slate-600">${n.nb_destinataires} client(s)</td>
-                  <td class="whitespace-nowrap px-4 py-4">
-                    <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Envoyée</span>
-                  </td>
-                  <td class="whitespace-nowrap px-4 py-4">
-                    <span class="rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">${n.nb_delivrees ?? 0}/${n.nb_destinataires}</span>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+      container.innerHTML = messages.map((item) => `
+        <article class="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
+            <p class="font-bold text-slate-950">${escapeHtml(item.titre)}</p>
+            <p class="mt-0.5 text-sm leading-6 text-slate-600">${escapeHtml(item.message)}</p>
+            <p class="mt-1 text-xs text-slate-500">${new Date(item.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · envoyé à ${item.nb_delivrees ?? 0} client${(item.nb_delivrees ?? 0) > 1 ? 's' : ''} sur ${item.nb_destinataires}</p>
+          </div>
+          <button type="button" class="btn-secondary shrink-0 px-4 py-2 text-sm">Réutiliser</button>
+        </article>
+      `).join('');
+      container.querySelectorAll('button').forEach((button, index) => {
+        button.addEventListener('click', () => {
+          setNotifTab('manual');
+          fillMessage(messages[index].titre, messages[index].message);
+        });
+      });
     } catch {
-      container.innerHTML = '<p class="p-4 text-sm text-red-600">Erreur lors du chargement.</p>';
+      container.innerHTML = '<p class="text-sm text-red-600">Erreur lors du chargement.</p>';
     }
   }
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     errorMsg.classList.add('hidden');
     successMsg.classList.add('hidden');
-    const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
-    btn.disabled = true;
-    btn.textContent = 'Envoi en cours...';
+    if (!titleInput.value.trim() || !messageInput.value.trim()) {
+      errorMsg.textContent = 'Écrivez un titre et un message.';
+      errorMsg.classList.remove('hidden');
+      return;
+    }
+    if (messageInput.value.includes('____') || titleInput.value.includes('____')) {
+      errorMsg.textContent = 'Complétez la partie « ____ » avant d’envoyer.';
+      errorMsg.classList.remove('hidden');
+      return;
+    }
+    const title = document.getElementById('confirm-title')!;
+    title.textContent = `Envoyer ce message à ${recipientsLabel()} ?`;
+    askConfirmation(true);
+    title.focus({ preventScroll: true });
+    confirmBox.scrollIntoView({ block: 'nearest' });
+  });
+
+  confirmCancel.addEventListener('click', () => {
+    askConfirmation(false);
+    messageInput.focus();
+  });
+
+  confirmSend.addEventListener('click', async () => {
+    if (confirmSend.disabled) return;
+    confirmSend.disabled = true;
+    confirmCancel.disabled = true;
+    titleInput.readOnly = true;
+    messageInput.readOnly = true;
+    confirmSend.textContent = 'Envoi en cours…';
 
     try {
       if (pushIconSaveTimer) {
@@ -789,17 +575,25 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
       successMsg.textContent = data?.nb_destinataires === 0
         ? 'Aucun client joignable pour le moment.'
-        : `Message envoyé à ${data?.nb_delivrees ?? 0}/${data?.nb_destinataires ?? 0} client(s).`;
+        : data?.nb_delivrees === data?.nb_destinataires
+          ? `✓ Message envoyé à ${data.nb_destinataires} client${data.nb_destinataires > 1 ? 's' : ''}.`
+          : `Message envoyé à ${data?.nb_delivrees ?? 0} client${(data?.nb_delivrees ?? 0) > 1 ? 's' : ''} sur ${data?.nb_destinataires ?? 0}.`;
       successMsg.classList.remove('hidden');
       form.reset();
       syncMessagePreview();
       await Promise.all([loadSummary(), loadHistory()]);
     } catch (error: unknown) {
-      errorMsg.textContent = error instanceof Error ? error.message : 'Erreur réseau.';
+      errorMsg.textContent = error instanceof TypeError
+        ? 'Pas de réponse. Regardez dans « Envoyés » si le message est parti avant de recommencer.'
+        : error instanceof Error ? error.message : 'Le message n’est pas parti.';
       errorMsg.classList.remove('hidden');
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Envoyer la notification';
+      confirmSend.disabled = false;
+      confirmCancel.disabled = false;
+      titleInput.readOnly = false;
+      messageInput.readOnly = false;
+      confirmSend.textContent = 'Oui, envoyer';
+      askConfirmation(false);
     }
   });
 
@@ -1088,6 +882,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   syncMessagePreview();
   loadSummary();
   loadHistory();
+  loadShopName();
   loadPlanFallback().then(() => Promise.all([
     loadReviewAutoSettings(),
     loadBirthdaySettings(),

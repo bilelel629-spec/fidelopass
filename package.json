@@ -21,7 +21,7 @@
     "typecheck": "astro check && tsc --noEmit",
     "test:points": "tsx --test tests/point-rewards.test.ts",
     "test:widget": "tsx --test tests/widget-auth.test.ts",
-    "test:scanner": "tsx --test tests/scanner-keyboard.test.ts",
+    "test:scanner": "tsx --test --test-force-exit tests/scanner-keyboard.test.ts tests/scan-progress.test.ts tests/merchant-scan.test.ts",
     "connect:test": "node scripts/start-connect-test.mjs",
     "test:wallet": "tsx --test tests/wallet-change-message.test.ts",
     "test:trial": "tsx --test tests/trial-offer.test.ts",

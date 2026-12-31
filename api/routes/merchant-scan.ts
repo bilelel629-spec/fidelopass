@@ -380,7 +380,12 @@ async function handleAddPoint(c: Context) {
 
   const safeClient = client as ScanClient;
   const progress = getProgress(safeClient);
-  const progressResult = applyProgressIncrement(safeClient.cartes, safeClient, 1);
+  const bodyResult = z.object({ valeur: z.number().int().min(1).max(10000).default(1) })
+    .safeParse((await c.req.json().catch(() => null)) ?? {});
+  if (!bodyResult.success) return c.json({ success: false, error: 'Nombre de points invalide.' }, 400);
+  // Une carte à tampons avance toujours d'un tampon par passage.
+  const valeur = safeClient.cartes.type === 'points' ? bodyResult.data.valeur : 1;
+  const progressResult = applyProgressIncrement(safeClient.cartes, safeClient, valeur);
   const nextPoints = progressResult.newPoints;
   const nextTampons = progressResult.newTampons;
   const nextRewards = progressResult.recompensesObtenues;
@@ -415,7 +420,7 @@ async function handleAddPoint(c: Context) {
     commerce_id: commerce.id,
     point_vente_id: pointVente.id,
     type: progress.addType,
-    valeur: 1,
+    valeur,
     points_avant: progressResult.activeScoreBefore,
     points_apres: progressResult.activeScoreAfter,
     note: 'Scan caisse scannette',
@@ -454,7 +459,7 @@ async function handleAddPoint(c: Context) {
 
   return c.json({
     success: true,
-    message: safeClient.cartes.type === 'points' ? '+1 point ajouté.' : '+1 tampon ajouté.',
+    message: safeClient.cartes.type === 'points' ? `+${valeur} point${valeur > 1 ? 's ajoutés' : ' ajouté'}.` : '+1 tampon ajouté.',
     data: await formatScanResponse(db, updatedClient),
   });
 }

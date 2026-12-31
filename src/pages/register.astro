@@ -419,6 +419,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   ) {
     if (redirectInFlight) return;
     redirectInFlight = true;
+    let leaving = false;
     try {
       const activeSession = sessionFromFlow?.access_token ? sessionFromFlow : await getValidSession();
       if (!activeSession?.access_token) {
@@ -443,8 +444,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       sessionStorage.removeItem(NEXT_STORAGE_KEY);
       window.location.replace(target);
+      leaving = true;
     } finally {
-      redirectInFlight = false;
+      // La page se ferme : un second signal de connexion ne doit pas relancer la redirection.
+      redirectInFlight = leaving;
     }
   }
 

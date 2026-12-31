@@ -8,7 +8,7 @@ import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
 import { pushApplePassUpdate } from '../services/apple-wallet';
 import { sendGoogleWalletMessage, updateGooglePassObject } from '../services/google-wallet';
-import { buildBillingStatusPayload, type BillingRecord } from '../services/billing';
+import { buildBillingStatusPayload, hasAdminBypass, type BillingRecord } from '../services/billing';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
 import {
@@ -251,6 +251,13 @@ async function loadScannerContext(c: Context): Promise<ScannerContext | Response
   return { db, scanner: scanner as ScannerDevice, ...active };
 }
 
+/** Même exception que le tableau de bord : le commerce d'un administrateur n'a pas besoin d'abonnement. */
+async function isOwnedByAdmin(db: ReturnType<typeof createServiceClient>, ownerId: string | null): Promise<boolean> {
+  if (!ownerId) return false;
+  const { data, error } = await db.auth.admin.getUserById(ownerId);
+  return !error && hasAdminBypass(data.user?.email);
+}
+
 /** Vérifie que le commerce, son abonnement et le point de vente de l'appareil sont actifs. */
 export async function loadActiveCommerce(
   c: Context,
@@ -262,6 +269,7 @@ export async function loadActiveCommerce(
       .from('commerces')
       .select(`
         id,
+        user_id,
         nom,
         plan,
         billing_status,
@@ -295,13 +303,13 @@ export async function loadActiveCommerce(
     return c.json({ success: false, code: 'POINT_DE_VENTE_INACTIVE', error: 'Le point de vente associé à ce scanner est inactif.' }, 403);
   }
 
-  const commerce = commerceResult.data as ScannerContext['commerce'];
+  const commerce = commerceResult.data as unknown as ScannerContext['commerce'];
   if (commerce.actif === false) {
     return c.json({ success: false, code: 'COMMERCE_INACTIVE', error: 'Ce commerce est inactif.' }, 403);
   }
 
   const billing = buildBillingStatusPayload(commerce);
-  if (!billing.has_access) {
+  if (!billing.has_access && !(await isOwnedByAdmin(db, commerceResult.data.user_id))) {
     return c.json({ success: false, code: 'SUBSCRIPTION_REQUIRED', error: 'Abonnement requis pour utiliser le scanner.' }, 402);
   }
 

@@ -157,6 +157,11 @@ const ADMIN_BYPASS_EMAILS = new Set([
   ...(process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
 ]);
 
+/** Comptes administrateurs : accès sans abonnement. */
+export function hasAdminBypass(email: string | null | undefined): boolean {
+  return Boolean(email) && ADMIN_BYPASS_EMAILS.has(String(email).toLowerCase());
+}
+
 function buildAdminBypassPayload(record: BillingRecord | null): BillingStatusPayload {
   return {
     has_commerce: Boolean(record),
@@ -195,7 +200,7 @@ function buildAdminBypassPayload(record: BillingRecord | null): BillingStatusPay
 
 export async function getBillingStatusForUser(userId: string, userEmail?: string): Promise<BillingStatusPayload> {
   // Bypass abonnement pour les comptes admin — pas d'appel Supabase supplémentaire
-  if (userEmail && ADMIN_BYPASS_EMAILS.has(userEmail.toLowerCase())) {
+  if (hasAdminBypass(userEmail)) {
     const db = createServiceClient();
     const { data } = await db
       .from('commerces')

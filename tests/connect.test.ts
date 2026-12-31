@@ -18,6 +18,9 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
   let revoked = false;
   let activePoint = true;
   let cardType = 'tampons';
+  let billingStatus = 'active';
+  let ownerEmail = 'commercant@example.test';
+  const owner = '00000000-0000-4000-8000-0000000000aa';
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
@@ -36,7 +39,9 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
         body = [{ id: 'terminal-fixture', commerce_id: commerce, point_vente_id: point, nom: 'Caisse', revoked_at: revoked ? '2026-01-01' : null }];
       }
     } else if (url.pathname === '/rest/v1/commerces') {
-      body = [{ id: commerce, nom: 'Boucherie', actif: true, billing_status: 'active' }];
+      body = [{ id: commerce, user_id: owner, nom: 'Boucherie', actif: true, billing_status: billingStatus }];
+    } else if (url.pathname === `/auth/v1/admin/users/${owner}`) {
+      body = { id: owner, email: ownerEmail };
     } else if (url.pathname === '/rest/v1/points_vente') {
       body = [{ id: point, nom: 'Centre', actif: activePoint }];
     } else if (url.pathname === '/rest/v1/clients') {
@@ -69,6 +74,7 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
   process.env.PUBLIC_SUPABASE_URL = `http://127.0.0.1:${address.port}`;
   process.env.PUBLIC_SUPABASE_ANON_KEY = 'test-fixture';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-fixture';
+  process.env.ADMIN_EMAILS = 'admin@example.test';
   const { connectRoutes } = await import('../api/routes/connect');
   const app = new Hono().route('/api/connect', connectRoutes);
 
@@ -145,6 +151,13 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
   applied.length = 0;
   assert.equal((await (await scan('FID-DEADBEEF', { mode: 'stamp' })).json()).code, 'POINTS_PROGRAM');
   assert.equal(applied.length, 0);
+
+  // Sans abonnement : refusé, sauf pour le commerce d'un administrateur
+  billingStatus = 'canceled';
+  assert.equal((await scan('FID-DEADBEEF')).status, 402);
+  ownerEmail = 'Admin@example.test';
+  assert.equal((await scan('FID-DEADBEEF')).status, 200);
+  billingStatus = 'active';
 
   activePoint = false;
   assert.equal((await scan('FID-DEADBEEF')).status, 403);

@@ -2,6 +2,8 @@ export const EXTENDED_TRIAL_CODE = 'ZERORISQUE';
 export const DECEMBER_CODE = 'DECEMBRE';
 export const CARDLESS_TRIAL_CODE = 'DECEMBRE26';
 export const DECEMBER_FIRST_PAID_MONTH_CENTS = 1990;
+/** Fin des offres de décembre : 31 décembre 2026 à minuit, heure de Paris. */
+export const DECEMBER_OFFERS_END = new Date('2027-01-01T00:00:00+01:00');
 const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, [DECEMBER_CODE]: 1, [CARDLESS_TRIAL_CODE]: 1 };
 
 export function validateTrialOfferBilling(promotionCode: string, interval: 'monthly' | 'yearly', currency: 'eur' | 'chf') {
@@ -16,6 +18,9 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
   const trialMonths = Object.hasOwn(TRIAL_MONTHS, promotionCode) ? TRIAL_MONTHS[promotionCode] : 0;
   if (promotionCode && !trialMonths) {
     throw new Error('Code d’essai invalide. Les codes de réduction se saisissent sur Stripe.');
+  }
+  if ((promotionCode === DECEMBER_CODE || promotionCode === CARDLESS_TRIAL_CODE) && now >= DECEMBER_OFFERS_END) {
+    throw new Error('Cette offre s’est terminée le 31 décembre 2026.');
   }
   if (promotionCode && hasUsedTrial) {
     throw new Error('Ce code est réservé aux commerces qui n’ont pas encore bénéficié d’un essai gratuit.');

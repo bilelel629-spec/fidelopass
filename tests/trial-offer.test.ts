@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveTrialOffer, validateTrialOfferBilling } from '../src/lib/trial-offer';
 
+const inDecember = new Date('2026-12-20T12:00:00Z');
+
 test('sans code, conserve les 14 jours initiaux et interdit un second essai', () => {
   assert.deepEqual(resolveTrialOffer(undefined, false).subscriptionData, { trial_period_days: 14 });
   assert.deepEqual(resolveTrialOffer('   ', true).subscriptionData, {});
@@ -30,10 +32,9 @@ test('DECEMBRE est applicable uniquement aux abonnements mensuels en euros', () 
   assert.doesNotThrow(() => validateTrialOfferBilling('ZERORISQUE', 'yearly', 'chf'));
 });
 
-test('DECEMBRE gère les fins de mois, y compris les années bissextiles', () => {
+test('DECEMBRE gère les fins de mois', () => {
   for (const [start, end] of [
-    ['2027-01-31', '2027-02-28'],
-    ['2028-01-31', '2028-02-29'],
+    ['2026-10-31', '2026-11-30'],
     ['2026-12-31', '2027-01-31'],
   ]) {
     const offer = resolveTrialOffer('DECEMBRE', false, new Date(`${start}T12:00:00Z`));
@@ -56,20 +57,31 @@ test('gère les fins de mois et les années bissextiles sans déborder au mois s
 test('refuse les codes inconnus et les essais déjà consommés', () => {
   assert.throws(() => resolveTrialOffer('ZERORISQUE2', false), /invalide/);
   assert.throws(() => resolveTrialOffer('ZERORISQUE', true), /pas encore bénéficié/);
-  assert.throws(() => resolveTrialOffer('DECEMBRE', true), /pas encore bénéficié/);
+  assert.throws(() => resolveTrialOffer('DECEMBRE', true, inDecember), /pas encore bénéficié/);
   assert.throws(() => resolveTrialOffer('DECEMBRE2', false), /invalide/);
 });
 
 
 test('DECEMBRE26 offre un mois calendaire sans carte, sur tous les plans et devises', () => {
-  const offer = resolveTrialOffer(' decembre26 ', false, new Date('2027-01-31T12:00:00Z'));
+  const offer = resolveTrialOffer(' decembre26 ', false, new Date('2026-12-31T12:00:00Z'));
   assert.equal(offer.promotionCode, 'DECEMBRE26');
   assert.equal(offer.trialMonths, 1);
   assert.equal(offer.requiresPaymentMethod, false);
   assert.equal(offer.firstPaidMonthCents, null);
-  assert.equal(offer.subscriptionData.trial_end, Date.parse('2027-02-28T12:00:00Z') / 1000);
-  assert.throws(() => resolveTrialOffer('DECEMBRE26', true), /pas encore bénéficié/);
+  assert.equal(offer.subscriptionData.trial_end, Date.parse('2027-01-31T12:00:00Z') / 1000);
+  assert.throws(() => resolveTrialOffer('DECEMBRE26', true, inDecember), /pas encore bénéficié/);
   assert.doesNotThrow(() => validateTrialOfferBilling('DECEMBRE26', 'yearly', 'chf'));
-  assert.equal(resolveTrialOffer('DECEMBRE', false).requiresPaymentMethod, true);
+  assert.equal(resolveTrialOffer('DECEMBRE', false, inDecember).requiresPaymentMethod, true);
   assert.equal(resolveTrialOffer('ZERORISQUE', false).requiresPaymentMethod, true);
+});
+
+test('les codes de décembre s’arrêtent le 31 décembre 2026 à minuit, heure de Paris', () => {
+  const lastSecond = new Date('2026-12-31T22:59:59Z');
+  const midnight = new Date('2026-12-31T23:00:00Z');
+  for (const code of ['DECEMBRE', 'DECEMBRE26']) {
+    assert.doesNotThrow(() => resolveTrialOffer(code, false, lastSecond));
+    assert.throws(() => resolveTrialOffer(code, false, midnight), /terminée le 31 décembre/);
+  }
+  assert.doesNotThrow(() => resolveTrialOffer('ZERORISQUE', false, midnight));
+  assert.doesNotThrow(() => resolveTrialOffer('', false, midnight));
 });

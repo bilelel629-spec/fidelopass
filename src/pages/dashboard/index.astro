@@ -536,7 +536,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       set('starter-title', 'Votre carte est prête, il manque vos premiers clients');
       set('starter-text', 'Imprimez l’affiche et posez-la au comptoir : vos clients scannent le QR code pour obtenir leur carte.');
       set('starter-main', 'Imprimer mon affiche', `/poster/${starter.cardId}?template=signature`);
-      set('starter-second', 'Installer le scanner', '/app/install');
+      set('starter-second', 'Essayer ma carte', '/dashboard/carte-prete');
     }
     const step = document.getElementById('starter-step-card')!;
     step.textContent = noCard ? '1. Créer ma carte' : '✓ Carte créée';

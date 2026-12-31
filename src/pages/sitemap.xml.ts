@@ -8,6 +8,7 @@ const SITE = 'https://www.fidelopass.com';
 // les routes publiques, en excluant dashboard/admin/app/login/register, etc.).
 const PAGES: Array<{ path: string; priority: string; changefreq: string }> = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
+  { path: '/creer-ma-carte', priority: '0.9', changefreq: 'monthly' },
   { path: '/pricing', priority: '0.9', changefreq: 'monthly' },
   { path: '/faq', priority: '0.8', changefreq: 'monthly' },
   { path: '/blog', priority: '0.8', changefreq: 'weekly' },

@@ -1,0 +1,90 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+---
+
+<DashboardLayout title="Votre carte est prête — Fidelopass" activeNav="carte">
+  <div class="mx-auto max-w-4xl">
+    <h1 id="titre" class="font-display text-3xl font-extrabold text-slate-950 sm:text-4xl">Votre carte est prête</h1>
+    <p id="texte" class="mt-2 text-slate-600">Ajoutez-la à votre téléphone pour voir exactement ce que verront vos clients.</p>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <div id="apercu" class="mx-auto w-full max-w-sm"></div>
+      <section class="card p-5 sm:p-6">
+        <div id="essai">
+          <div class="hidden text-center lg:block">
+            <img id="qr" alt="QR code de votre carte" class="mx-auto h-48 w-48 rounded-2xl border border-slate-200 bg-white p-2" />
+            <p class="mt-3 text-sm text-slate-600">Scannez ce code avec l’appareil photo de votre téléphone.</p>
+          </div>
+          <a id="ajouter" href="#" target="_blank" rel="noopener" class="btn-primary w-full py-3.5 lg:hidden">Ajouter ma carte à mon téléphone</a>
+          <p id="attente" class="mt-4 text-center text-sm text-slate-500">Cette page vous le dira quand c’est fait.</p>
+        </div>
+        <div id="reussi" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900" role="status">
+          <p class="font-bold">Bravo, votre carte fonctionne.</p>
+          <p class="mt-1 text-sm">Il ne reste plus qu’à la proposer à vos clients.</p>
+        </div>
+        <div class="mt-5 border-t border-slate-200 pt-5">
+          <p class="text-sm font-bold text-slate-900">Ensuite, au comptoir</p>
+          <div class="mt-3 grid gap-2">
+            <a id="affiche" href="#" class="btn-secondary w-full py-3">Imprimer l’affiche avec le QR code</a>
+            <a href="/app/install" class="btn-secondary w-full py-3">Installer le scanner</a>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-semibold">
+      <a href="/dashboard/carte" class="text-blue-700 hover:underline">Modifier ma carte</a>
+      <a href="/dashboard" class="text-slate-500 hover:underline">Aller à mon espace</a>
+    </div>
+  </div>
+</DashboardLayout>
+
+<script>
+  import { toDataURL } from 'qrcode';
+  import { authFetch } from '../../lib/api';
+  import { cardPreviewHtml } from '../../lib/first-card';
+
+  const CHECK_EVERY_MS = 5000;
+  const STOP_AFTER_MS = 15 * 60 * 1000;
+
+  async function clientCount(): Promise<number> {
+    const response = await authFetch('/api/dashboard/stats');
+    return response.ok ? Number((await response.json()).totalClients ?? 0) : 0;
+  }
+
+  function showSuccess() {
+    document.getElementById('essai')!.classList.add('hidden');
+    document.getElementById('reussi')!.classList.remove('hidden');
+  }
+
+  async function start() {
+    const response = await authFetch('/api/cartes');
+    if (!response.ok) throw new Error();
+    const { data: carte } = await response.json();
+    if (!carte?.id) {
+      window.location.replace('/dashboard/carte');
+      return;
+    }
+    const url = `${window.location.origin}/carte/${carte.id}`;
+    // Une carte à points n'a pas la même image : on montre alors seulement le QR code.
+    if (carte.type === 'tampons') {
+      document.getElementById('apercu')!.innerHTML = cardPreviewHtml({
+        nom: carte.nom, recompense: carte.recompense_description ?? '', total: Math.min(12, carte.tampons_total ?? 10), logo: carte.logo_url,
+        fond: carte.couleur_fond, texte: carte.couleur_texte, accent: carte.couleur_accent, stamp: carte.tampon_emoji ?? '✓', banner: carte.strip_url,
+      }, 0);
+    }
+    (document.getElementById('ajouter') as HTMLAnchorElement).href = url;
+    (document.getElementById('affiche') as HTMLAnchorElement).href = `/poster/${carte.id}?template=signature`;
+    (document.getElementById('qr') as HTMLImageElement).src = await toDataURL(url, { width: 384, margin: 1 });
+
+    const startedAt = Date.now();
+    const check = async () => {
+      if (!document.hidden && await clientCount().catch(() => 0) > 0) return showSuccess();
+      if (Date.now() - startedAt < STOP_AFTER_MS) window.setTimeout(check, CHECK_EVERY_MS);
+    };
+    await check();
+  }
+
+  start().catch(() => {
+    document.getElementById('texte')!.textContent = 'Votre carte ne s’affiche pas pour le moment. Rechargez la page dans quelques instants.';
+  });
+</script>

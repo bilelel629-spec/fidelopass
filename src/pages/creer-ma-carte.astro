@@ -1,0 +1,185 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CARD_PRESETS } from '../lib/card-presets';
+import { STAMP_CHOICES } from '../lib/first-card';
+---
+
+<BaseLayout
+  theme="light"
+  title="Créez votre carte de fidélité — Fidelopass"
+  description="Choisissez votre métier et voyez tout de suite votre carte de fidélité Apple Wallet et Google Wallet, avant même de créer un compte."
+>
+  <main class="min-h-screen bg-[linear-gradient(180deg,#ffffff_0%,#f3f8ff_100%)] px-4 pb-28 pt-5 sm:pb-14 sm:pt-8">
+    <div class="mx-auto max-w-4xl">
+      <div class="flex items-center justify-between gap-3">
+        <a href="/"><img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-10 w-auto object-contain sm:h-12" /></a>
+        <a href="/login" class="text-sm font-medium text-slate-600 hover:text-slate-900">J’ai déjà un compte</a>
+      </div>
+
+      <section id="etape-metier" class="mt-6 sm:mt-10">
+        <h1 class="font-display text-[1.7rem] font-extrabold leading-tight text-slate-950 sm:text-4xl">Quel est votre commerce&nbsp;?</h1>
+        <p class="mt-2 text-slate-600">Votre carte apparaît tout de suite. Vous pourrez tout changer.</p>
+        <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {CARD_PRESETS.map((preset) => (
+            <button type="button" data-metier={preset.id} class="flex flex-col rounded-2xl border-2 border-slate-200 bg-white p-2 pb-2.5 text-center text-sm font-semibold text-slate-900 transition hover:border-blue-500 focus-visible:border-blue-600 focus-visible:outline-none aria-pressed:border-blue-600 aria-pressed:bg-blue-50" aria-pressed="false">
+              <span class="mb-2 block aspect-[750/246] w-full rounded-lg bg-cover bg-center" style={`background-color:${preset.fond};background-image:url(${preset.banner})`}></span>
+              <span class="w-full">{preset.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section id="etape-carte" class="mt-5 hidden sm:mt-10">
+        <div class="grid gap-6 lg:grid-cols-2 lg:gap-12">
+          <div>
+            <div id="apercu" class="mx-auto max-w-sm" role="img" aria-label="Aperçu de votre carte de fidélité"></div>
+            <p class="mt-3 text-center text-xs text-slate-500">Ce que vos clients auront dans leur téléphone, sans application.</p>
+          </div>
+          <form id="form-carte" novalidate>
+            <h1 class="hidden font-display text-3xl font-extrabold text-slate-950 lg:block">Voici votre carte</h1>
+            <div class="lg:mt-5">
+              <label class="label" for="carte-nom">Nom du commerce</label>
+              <input id="carte-nom" class="input" type="text" maxlength="60" autocomplete="organization" placeholder="Ex : Chez Léo" />
+            </div>
+            <div class="mt-4 grid grid-cols-[1fr_7rem] gap-3">
+              <div>
+                <label class="label" for="carte-recompense">Cadeau offert</label>
+                <input id="carte-recompense" class="input" type="text" maxlength="80" />
+              </div>
+              <div>
+                <label class="label" for="carte-total">Au bout de</label>
+                <select id="carte-total" class="input">
+                  {STAMP_CHOICES.map((total) => <option value={total}>{total} fois</option>)}
+                </select>
+              </div>
+            </div>
+            <div class="mt-4">
+              <span class="label">Logo (facultatif)</span>
+              <div class="flex gap-2">
+                <label class="flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white px-4 py-3 text-sm font-semibold text-blue-700 focus-within:border-blue-600 hover:bg-blue-50">
+                  <span id="logo-texte">Ajouter mon logo</span>
+                  <input id="carte-logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+                </label>
+                <button id="logo-retirer" type="button" class="btn-secondary hidden px-4 text-sm">Retirer</button>
+              </div>
+            </div>
+            <p id="carte-erreur" role="alert" class="mt-4 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></p>
+            <div class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mt-5 sm:border-0 sm:bg-transparent sm:p-0">
+              <button id="garder" type="submit" class="btn-primary w-full py-3.5">Garder cette carte</button>
+            </div>
+            <div class="mt-4 flex flex-col items-center gap-3 text-sm font-semibold">
+              <button id="designer" type="button" class="text-blue-700 underline-offset-4 hover:underline">Je préfère la confier à un designer, c’est offert</button>
+              <button id="changer-metier" type="button" class="text-slate-500 underline-offset-4 hover:underline">Changer de métier</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  import { cardPreviewHtml, loadFirstCard, presetFor, previewOf, readLogo, saveFirstCard, type FirstCard } from '../lib/first-card';
+
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const nom = byId<HTMLInputElement>('carte-nom');
+  const recompense = byId<HTMLInputElement>('carte-recompense');
+  const total = byId<HTMLSelectElement>('carte-total');
+  const logo = byId<HTMLInputElement>('carte-logo');
+  const erreur = byId<HTMLParagraphElement>('carte-erreur');
+  const saved = loadFirstCard();
+  let carte: FirstCard = saved ?? { metier: '', nom: '', total: 10, recompense: '', logo: null, pret: false, designer: false };
+
+  function showError(message = '') {
+    erreur.textContent = message;
+    erreur.classList.toggle('hidden', !message);
+    if (message) erreur.scrollIntoView({ block: 'center' });
+  }
+
+  function render() {
+    byId('apercu').innerHTML = cardPreviewHtml(previewOf(carte));
+    byId('logo-texte').textContent = carte.logo ? 'Changer mon logo' : 'Ajouter mon logo';
+    byId('logo-retirer').classList.toggle('hidden', !carte.logo);
+  }
+
+  function update(change: Partial<FirstCard>) {
+    carte = { ...carte, ...change };
+    render();
+    saveFirstCard({ ...carte, pret: false });
+  }
+
+  function showStep() {
+    const surCarte = window.location.hash === '#carte' && Boolean(carte.recompense || carte.metier);
+    byId('etape-metier').classList.toggle('hidden', surCarte);
+    byId('etape-carte').classList.toggle('hidden', !surCarte);
+    document.querySelectorAll<HTMLButtonElement>('[data-metier]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(Boolean(carte.recompense) && button.dataset.metier === carte.metier));
+    });
+    if (surCarte) {
+      nom.value = carte.nom;
+      recompense.value = carte.recompense;
+      total.value = String(carte.total);
+      render();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-metier]').forEach((button) => button.addEventListener('click', () => {
+    const preset = presetFor(button.dataset.metier ?? '');
+    // Un cadeau déjà personnalisé est gardé ; celui du modèle précédent est remplacé.
+    const previous = presetFor(carte.metier);
+    const personnalise = Boolean(carte.recompense) && carte.recompense !== previous.reward;
+    update({
+      metier: preset.id,
+      recompense: personnalise ? carte.recompense : preset.reward,
+      total: personnalise ? carte.total : preset.total,
+    });
+    window.location.hash = 'carte';
+  }));
+
+  nom.addEventListener('input', () => update({ nom: nom.value }));
+  recompense.addEventListener('input', () => update({ recompense: recompense.value }));
+  total.addEventListener('change', () => update({ total: Number(total.value) }));
+  logo.addEventListener('change', async () => {
+    const file = logo.files?.[0];
+    logo.value = '';
+    if (!file) return;
+    showError();
+    try {
+      update({ logo: await readLogo(file) });
+    } catch {
+      showError('Cette image ne peut pas être lue. Essayez avec une photo JPG ou PNG.');
+    }
+  });
+  byId('logo-retirer').addEventListener('click', () => update({ logo: null }));
+  byId('changer-metier').addEventListener('click', () => { window.location.hash = ''; });
+
+  function finish(designer: boolean) {
+    showError();
+    const name = nom.value.trim();
+    const reward = recompense.value.trim();
+    if (name.length < 2) {
+      showError('Indiquez le nom de votre commerce.');
+      nom.focus();
+      return;
+    }
+    if (!designer && !reward) {
+      showError('Indiquez le cadeau offert à vos clients.');
+      recompense.focus();
+      return;
+    }
+    carte = { ...carte, nom: name, recompense: reward, designer, pret: true };
+    if (!saveFirstCard(carte)) {
+      showError('Votre navigateur ne permet pas de garder la carte. Désactivez la navigation privée, puis réessayez.');
+      return;
+    }
+    // La page d'inscription renvoie au bon endroit une personne déjà connectée.
+    const next = new URLSearchParams(window.location.search).get('next');
+    window.location.href = next ? `/register?next=${encodeURIComponent(next)}` : '/register';
+  }
+  byId<HTMLFormElement>('form-carte').addEventListener('submit', (event) => { event.preventDefault(); finish(false); });
+  byId('designer').addEventListener('click', () => finish(true));
+
+  window.addEventListener('hashchange', showStep);
+  showStep();
+</script>

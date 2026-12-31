@@ -70,7 +70,11 @@ export async function resolvePostAuthDestination(
     if ((billing.__status ?? 500) >= 500) return ACCESS_CHECK_UNCERTAIN_DESTINATION;
 
     const data = billing.payload?.data;
-    if (!data?.has_access) return '/abonnement/choix';
+    if (!data?.has_access) {
+      // Un forfait déjà choisi sur la page des tarifs reste choisi après l'inscription.
+      const forfait = String(preferredDestination ?? '');
+      return /^\/abonnement\/choix\?[\w=&-]*$/.test(forfait) ? forfait : '/abonnement/choix';
+    }
 
     const preferred = normalizePreferredDestination(preferredDestination);
     if (!data?.onboarding_completed) return '/onboarding';

@@ -1,5 +1,6 @@
 ---
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { CARD_PRESETS } from '../../lib/card-presets';
 ---
 
 <DashboardLayout title="Ma carte — Fidelopass" activeNav="carte">
@@ -156,17 +157,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           <span class="w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs text-emerald-700">Recommandé pour démarrer</span>
         </div>
         <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          {[
-            {name:'Pizzeria', badge:'PZ', fond:'#590306', texte:'#ffffff', accent:'#fc851d', fond2:'#7c1608', pattern:'none', layout:'background', stamp:'🍕', type:'tampons', total:'10', reward:'1 pizza offerte', label:'Client', desc:'10 passages = 1 pizza offerte', message:'Votre pizza vous attend !', banner:'/banner-templates/template-01.png'},
-            {name:'Restaurant', badge:'RS', fond:'#064e3b', texte:'#ffffff', accent:'#34d399', fond2:'#065f46', pattern:'none', layout:'background', stamp:'🍽️', type:'tampons', total:'8', reward:'1 dessert offert', label:'Table fidèle', desc:'Cumulez des tampons à chaque repas', message:'Une récompense vous attend au restaurant.', banner:'/banner-templates/restaurant.png'},
-            {name:'Pâtisserie', badge:'PT', fond:'#e4e2fd', texte:'#000000', accent:'#bbf2d8', fond2:'#ede9fe', pattern:'none', layout:'background', stamp:'🧁', type:'tampons', total:'8', reward:'1 produit offert', label:'Client', desc:'Votre carte gourmande pâtisserie', message:'Votre douceur vous attend !', banner:'/banner-templates/patisserie.png'},
-            {name:'Fleuriste', badge:'FL', fond:'#f7f2ec', texte:'#1f2937', accent:'#bc85bf', fond2:'#f4e8f4', pattern:'none', layout:'background', stamp:'🌸', type:'tampons', total:'10', reward:'1 bouquet remisé', label:'Client', desc:'Des attentions fleuries à chaque passage', message:'Une attention fleurie vous attend.', banner:'/banner-templates/template-02.png'},
-            {name:'Boucherie', badge:'BC', fond:'#111827', texte:'#fff3d1', accent:'#ffe7bd', fond2:'#1f2937', pattern:'none', layout:'background', stamp:'🥩', type:'tampons', total:'8', reward:'1 avantage maison', label:'Client', desc:'Votre carte fidélité boucherie', message:'Votre avantage boucherie est disponible.', banner:'/banner-templates/template-03.png'},
-            {name:'Carte Café cosy', badge:'MC', fond:'#d9b694', texte:'#63310f', accent:'#fed69c', fond2:'#b0a587', pattern:'none', layout:'background', stamp:'⭐', type:'tampons', total:'10', reward:'1 café offert', label:'Client', desc:'10 passages = 1 café offert', message:'Votre douceur vous attend !', banner:'https://oiakzcsjtfqpjmtnedax.supabase.co/storage/v1/object/public/cartes/ca2b623a-9446-4600-b636-05dfdf4edbbf/a35c72dc-8ee0-4e8b-a441-26b4a708f063.png'},
-            {name:'Coiffeur', badge:'CF', fond:'#1d1f1e', texte:'#f8fafc', accent:'#f8fafc', fond2:'#111827', pattern:'none', layout:'background', stamp:'✂️', type:'tampons', total:'8', reward:'1 coupe offerte', label:'Client', desc:'Une coupe offerte après 8 passages', message:'Votre salon vous attend.', banner:'/banner-templates/template-17.png'},
-            {name:'Nail salon', badge:'NA', fond:'#fff0e5', texte:'#df652a', accent:'#f5be9e', fond2:'#fee1d0', pattern:'none', layout:'background', stamp:'💅', type:'tampons', total:'8', reward:'1 nail art offert', label:'Cliente', desc:'Votre carte privilège nail salon', message:'Votre avantage beauté est disponible.', banner:'/banner-templates/nail-art.png'},
-            {name:'Sport & coaching', badge:'SP', fond:'#045698', texte:'#ffffff', accent:'#dee7e6', fond2:'#0c4a6e', pattern:'none', layout:'background', stamp:'🏆', type:'points', total:'10', reward:'1 séance offerte', label:'Athlète', desc:'Transformez vos visites en récompenses', message:'Votre coach vous attend.', banner:'/banner-templates/template-06.png'},
-          ].map((preset) => (
+          {CARD_PRESETS.map((preset) => (
             <button
               type="button"
               class="business-template-btn text-left rounded-[1.4rem] border border-sky-100 bg-gradient-to-br from-white to-sky-50/60 p-4 transition-all hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-[0_24px_55px_-36px_rgba(59,130,246,0.45)]"
@@ -176,10 +167,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
               data-texte={preset.texte}
               data-accent={preset.accent}
               data-fond2={preset.fond2}
-              data-pattern={preset.pattern}
-              data-layout={preset.layout}
               data-stamp={preset.stamp}
-              data-type={preset.type}
               data-total={preset.total}
               data-reward={preset.reward}
               data-label={preset.label}
@@ -195,7 +183,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
                 <div class="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
                   <span class="flex h-9 w-9 items-center justify-center rounded-2xl border border-white/25 bg-white/20 text-lg shadow-sm backdrop-blur">{preset.stamp}</span>
                   <span class="rounded-full bg-white/90 px-2.5 py-1 text-[0.62rem] font-black uppercase tracking-[0.12em] shadow-sm" style={`color:${preset.fond}`}>
-                    {preset.type === 'points' ? 'Points' : `${preset.total} tampons`}
+                    {preset.total} tampons
                   </span>
                 </div>
                 <div class="absolute inset-x-3 bottom-3">
@@ -486,12 +474,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
                     { label: 'Fleuriste', url: '/banner-templates/template-02.png' },
                     { label: 'Boucherie', url: '/banner-templates/template-03.png' },
                     { label: 'Sport', url: '/banner-templates/template-06.png' },
-                    { label: 'Coiffeur', url: '/banner-templates/template-17.png' },
+                    { label: 'Coiffeur', url: '/banner-templates/coiffeur.png' },
                     { label: 'Nail art', url: '/banner-templates/nail-art.png' },
                     { label: 'Beauté', url: '/banner-templates/template-20.png' },
-                    { label: 'Café', url: '/banner-templates/template-18.png' },
-                    { label: 'Snack', url: '/banner-templates/template-14.png' },
-                    { label: 'Premium', url: '/banner-templates/template-13.png' },
+                    { label: 'Café', url: '/banner-templates/cafe.png' },
+                    { label: 'Soin', url: '/banner-templates/template-18.png' },
+                    { label: 'Snack', url: '/banner-templates/template-12.png' },
+                    { label: 'Burger', url: '/banner-templates/template-13.png' },
+                    { label: 'Pâtes', url: '/banner-templates/template-14.png' },
                   ].map((template) => (
                     <button type="button" class="banner-template-btn group overflow-hidden rounded-xl border border-white bg-white p-1 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-[0_16px_36px_-26px_rgba(37,99,235,0.45)]" data-banner-url={template.url}>
                       <img src={template.url} alt={`Template bannière ${template.label}`} loading="lazy" class="h-14 w-full rounded-lg object-cover transition duration-300 group-hover:scale-[1.03]" />
@@ -693,7 +683,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           Dernière étape : créez la carte pour publier le QR client, le scanner et les liens de partage.
         </div>
         <div id="public-link-banner" class="hidden mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-[0_18px_40px_-34px_rgba(16,185,129,0.5)] flex items-center justify-between gap-4">
-          <div>
+          <div class="min-w-0 [overflow-wrap:anywhere]">
             <p class="text-emerald-700 text-sm font-semibold">Carte publiée · opérationnelle en caisse ✓</p>
             <p id="public-link-url" class="text-slate-500 text-xs mt-0.5"></p>
           </div>

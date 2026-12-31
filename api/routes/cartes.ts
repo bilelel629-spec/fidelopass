@@ -85,7 +85,7 @@ const stripPositionSchema = z.string().default('50:50').refine((value) => {
   return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 100 && y >= 0 && y <= 100;
 }, { message: 'Position de bannière invalide' });
 
-const carteSchema = z.object({
+export const carteSchema = z.object({
   nom: z.string().trim().min(2).max(255),
   description: z.string().max(500).nullable().optional(),
   type: z.enum(['points', 'tampons']),

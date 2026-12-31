@@ -167,6 +167,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
 <script>
   import { authFetch } from '../../lib/api';
+  import { BRIEF_PREFILL_KEY } from '../../lib/first-card';
 
   type AssistantBrief = {
     id?: string;
@@ -331,7 +332,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       : 'Remplissez votre demande en 3 minutes pour lancer la création.';
     readyBox.classList.toggle('hidden', status !== 'ready_for_review');
     renderTimeline(status);
-    fillForm(currentBrief, fallbackName);
+    let known: AssistantBrief | null = null;
+    // Métier, cadeau et logo déjà donnés avant l'inscription.
+    if (!currentBrief?.id) {
+      try { known = JSON.parse(sessionStorage.getItem(BRIEF_PREFILL_KEY) ?? 'null'); } catch { /* demande vide */ }
+    }
+    fillForm(currentBrief ?? known, fallbackName);
 
     if (checkoutSuccess && !currentBrief?.id) {
       window.setTimeout(() => briefCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);

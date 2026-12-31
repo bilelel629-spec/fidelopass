@@ -17,6 +17,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <a href="/" class="inline-flex items-center gap-1 mb-10 rounded-2xl dark:bg-slate-100/95 dark:px-2.5 dark:py-1.5 dark:shadow-[0_10px_26px_-16px_rgba(0,0,0,0.6)]">
           <img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-28 w-auto object-contain dark:brightness-110 dark:contrast-125" />
         </a>
+        <div id="carte-prete-grande" class="hidden max-w-sm"></div>
+        <div id="arguments">
         <h1 class="font-display text-4xl font-bold text-slate-900 leading-tight dark:text-slate-100">
           Lancez votre programme de fidélité en 5 minutes.
         </h1>
@@ -45,18 +47,28 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <p class="text-indigo-700 font-semibold text-sm dark:text-indigo-300">+27% de rétention clients en moyenne</p>
           <p class="text-indigo-500 text-xs mt-1 dark:text-indigo-200/80">Constaté chez les commerces utilisant Fidelopass</p>
         </div>
+        </div>
       </div>
 
       <!-- Droite : formulaire -->
       <div class="bg-white/92 backdrop-blur-xl rounded-[2rem] border border-sky-100 shadow-[0_32px_70px_-34px_rgba(37,99,235,0.28)] p-6 sm:p-8 dark:border-slate-700 dark:bg-slate-900/90">
         <a href="/" class="lg:hidden inline-flex items-center gap-1 mb-6 rounded-2xl dark:bg-slate-100/95 dark:px-2.5 dark:py-1.5 dark:shadow-[0_10px_26px_-16px_rgba(0,0,0,0.6)]">
-          <img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-20 w-auto object-contain dark:brightness-110 dark:contrast-125" />
+          <img id="logo-mobile" src="/logo-premium-cropped.png" alt="Fidelopass" class="h-20 w-auto object-contain dark:brightness-110 dark:contrast-125" />
         </a>
+
+        <div id="carte-prete" class="mb-5 hidden">
+          <div id="carte-prete-petite" class="mb-4 lg:hidden"></div>
+          <p class="font-display text-xl font-bold text-slate-900 dark:text-slate-100">Votre carte vous attend.</p>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            <span id="carte-prete-texte">Créez votre compte pour la mettre en service.</span>
+            <a href="/creer-ma-carte#carte" class="font-semibold text-blue-700 hover:underline">La modifier</a>
+          </p>
+        </div>
 
         <div class="flex items-center justify-between gap-3 mb-6">
           <div>
             <p class="text-slate-400 text-sm dark:text-slate-400">Essai gratuit · 14 jours · Carte bancaire requise</p>
-            <h2 class="font-display text-2xl font-bold text-slate-900 mt-0.5 dark:text-slate-100">Créer mon compte</h2>
+            <h2 id="titre-compte" class="font-display text-2xl font-bold text-slate-900 mt-0.5 dark:text-slate-100">Créer mon compte</h2>
           </div>
           <div role="list" aria-label="Étapes d'inscription" class="flex items-center gap-2">
             <div id="progress-1" role="listitem" aria-current="step" aria-label="Étape 1 sur 2 : Informations" class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white" style="background:#4f46e5">1</div>
@@ -67,7 +79,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
         <!-- Étape 1 : choix méthode -->
         <div id="method-step">
-          <p class="text-slate-500 text-sm mb-5 dark:text-slate-300">Choisissez votre mode d'inscription pour démarrer.</p>
+          <p id="aide-methode" class="text-slate-500 text-sm mb-5 dark:text-slate-300">Choisissez votre mode d'inscription pour démarrer.</p>
           <div class="grid gap-3 mb-4">
             <button id="choose-apple-btn" type="button" class="w-full rounded-2xl bg-black text-white font-semibold py-3.5 px-4 flex items-center justify-center gap-3 hover:bg-slate-900 transition-colors shadow-sm">
               <svg viewBox="0 0 24 24" class="w-5 h-5 flex-shrink-0" fill="currentColor" aria-hidden="true">
@@ -173,6 +185,26 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   import { createClient } from '@supabase/supabase-js';
   import { resolvePostAuthDestination } from '../lib/post-auth-destination';
   import { clearSessionCookie, setSessionCookie } from '../lib/session-cookie';
+  import { cardPreviewHtml, loadFirstCard, previewOf } from '../lib/first-card';
+
+  // Carte préparée avant l'inscription : on la montre pendant la création du compte.
+  const premiereCarte = loadFirstCard();
+  if (premiereCarte?.pret) {
+    document.getElementById('carte-prete')!.classList.remove('hidden');
+    // La carte dit déjà tout : les boutons d'inscription remontent sur téléphone.
+    document.getElementById('titre-compte')!.classList.add('sr-only');
+    document.getElementById('aide-methode')!.classList.add('hidden');
+    document.getElementById('logo-mobile')!.classList.replace('h-20', 'h-9');
+    if (premiereCarte.designer) {
+      document.getElementById('carte-prete-texte')!.textContent = 'Créez votre compte et notre designer la prépare, c’est offert.';
+    } else {
+      const apercu = cardPreviewHtml(previewOf(premiereCarte));
+      document.getElementById('carte-prete-petite')!.innerHTML = apercu;
+      document.getElementById('carte-prete-grande')!.innerHTML = apercu;
+      document.getElementById('carte-prete-grande')!.classList.remove('hidden');
+      document.getElementById('arguments')!.classList.add('hidden');
+    }
+  }
 
   type PendingRegistration = { email: string; password: string };
   type RegistrationResponse = { message?: string; requires_email_verification?: boolean };

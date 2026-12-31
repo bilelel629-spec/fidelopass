@@ -12,7 +12,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-14 w-auto object-contain" />
       </a>
 
-      <section class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-6 sm:p-8">
+      <section id="preparation" class="rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]" aria-live="polite">
+        <div id="preparation-carte" class="mx-auto mb-6 hidden max-w-sm text-left"></div>
+        <div id="preparation-attente" class="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></div>
+        <h1 id="preparation-titre" class="font-display text-2xl font-bold text-slate-900">Un instant…</h1>
+        <p id="preparation-texte" class="mt-2 text-slate-600"></p>
+        <div id="preparation-actions" class="mt-5 hidden flex-col items-center gap-3">
+          <button id="preparation-reessayer" type="button" class="btn-primary px-6 py-3">Réessayer</button>
+          <a href="/onboarding?formulaire=1" class="text-sm font-semibold text-slate-500 hover:underline">Continuer sans cette carte</a>
+        </div>
+      </section>
+
+      <section id="formulaire" class="hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-6 sm:p-8">
         <div class="flex items-center justify-between gap-3 mb-5">
           <div>
             <p class="text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-sky-700/75">Bienvenue</p>
@@ -67,6 +78,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   import { createClient } from '@supabase/supabase-js';
   import { getAddressPayload, initAddressAutocomplete } from '../lib/address-autocomplete';
   import { withTimeout } from '../lib/utils/with-timeout';
+  import {
+    BRIEF_PREFILL_KEY, cardPreviewHtml, clearFirstCard, firstCardLogo, firstCardPayload, loadFirstCard, presetFor, previewOf, saveFirstCard,
+    type FirstCard,
+  } from '../lib/first-card';
 
   const supabase = createClient(
     import.meta.env.PUBLIC_SUPABASE_URL,
@@ -94,7 +109,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const response = await withTimeout(fetch(`${API}${path}`, {
       ...opts,
       headers: {
-        'Content-Type': 'application/json',
+        ...(opts.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         Authorization: `Bearer ${token}`,
         ...(opts.headers ?? {}),
       },
@@ -118,29 +133,95 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
   initAddressAutocomplete({ input: adresseInput });
 
+  const preparation = document.getElementById('preparation') as HTMLElement;
+  const params = new URLSearchParams(window.location.search);
+  const fromCheckout = params.get('tour') === '1';
+  const arrivee = Date.now();
+
+  function showForm() {
+    preparation.classList.add('hidden');
+    document.getElementById('formulaire')!.classList.remove('hidden');
+  }
+
+  function setPreparation(titre: string, texte = '', echec = false) {
+    document.getElementById('preparation-titre')!.textContent = titre;
+    document.getElementById('preparation-texte')!.textContent = texte;
+    document.getElementById('preparation-attente')!.classList.toggle('hidden', echec);
+    document.getElementById('preparation-actions')!.classList.toggle('hidden', !echec);
+    document.getElementById('preparation-actions')!.classList.toggle('flex', echec);
+  }
+
+  /** Au retour du paiement, laisse à la mesure publicitaire le temps de partir. */
+  async function leave(url: string) {
+    if (fromCheckout) await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 2500 - (Date.now() - arrivee))));
+    window.location.replace(url);
+  }
+
+  async function saveCommerce(payload: Record<string, unknown>) {
+    if (!commerceExists) commerceExists = Boolean((await api('/api/commerces/me')).data);
+    await api(commerceExists ? '/api/commerces/me' : '/api/commerces', {
+      method: commerceExists ? 'PATCH' : 'POST',
+      body: JSON.stringify(payload),
+    }, SAVE_TIMEOUT_MS);
+    commerceExists = true;
+  }
+
+  async function uploadLogo(carte: FirstCard): Promise<string> {
+    const body = new FormData();
+    body.append('file', await firstCardLogo(carte), 'logo.png');
+    return (await api('/api/upload', { method: 'POST', body }, SAVE_TIMEOUT_MS)).url;
+  }
+
+  /** Crée la carte préparée avant l'inscription. Peut être relancé sans rien créer en double. */
+  async function createFirstCard(carte: FirstCard) {
+    setPreparation(carte.designer ? 'Nous préparons votre demande…' : 'Nous créons votre carte…');
+    try {
+      await saveCommerce({ nom: carte.nom });
+      if (carte.designer) {
+        const logoUrl = carte.logo ? await uploadLogo(carte) : null;
+        try {
+          sessionStorage.setItem(BRIEF_PREFILL_KEY, JSON.stringify({ sector: presetFor(carte.metier).name, reward_details: carte.recompense, logo_url: logoUrl }));
+        } catch { /* la demande sera simplement vide */ }
+      } else if (!(await api('/api/cartes')).data) {
+        const payload = firstCardPayload(carte, window.location.origin, await uploadLogo(carte));
+        await api('/api/cartes', { method: 'POST', body: JSON.stringify(payload) }, SAVE_TIMEOUT_MS);
+      }
+      await saveCommerce({ onboarding_completed: true });
+      clearFirstCard();
+      await leave(carte.designer ? '/dashboard/assistant-carte' : '/dashboard/carte-prete');
+    } catch (error) {
+      setPreparation('Votre carte n’est pas encore créée', `${error instanceof Error ? error.message : 'La connexion a échoué.'} Rien n’est perdu : votre carte est gardée sur cet appareil.`, true);
+    }
+  }
+
   function showError(message: string) {
     errorCommerce.textContent = message;
     errorCommerce.classList.remove('hidden');
   }
 
+  async function start() {
+  const carte = params.get('formulaire') === '1' ? null : loadFirstCard();
+  if (carte?.pret && !carte.designer) {
+    document.getElementById('preparation-carte')!.innerHTML = cardPreviewHtml(previewOf(carte));
+    document.getElementById('preparation-carte')!.classList.remove('hidden');
+  }
   try {
     let billing = await api('/api/billing/status', {}, BILLING_CHECK_TIMEOUT_MS);
     // Au retour de Stripe, l'abonnement peut mettre quelques secondes à être confirmé.
-    const fromCheckout = new URLSearchParams(window.location.search).get('tour') === '1';
     if (fromCheckout && !billing?.data?.has_access) {
-      button.disabled = designerButton.disabled = true;
-      button.textContent = 'Activation de votre abonnement...';
+      setPreparation('Activation de votre abonnement…', 'Cela prend quelques secondes.');
       for (let attempt = 0; attempt < 12 && !billing?.data?.has_access; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
         billing = await api('/api/billing/status', {}, API_FETCH_TIMEOUT_MS).catch(() => billing);
       }
-      button.disabled = designerButton.disabled = false;
-      button.textContent = buttonLabel;
     }
     if (!billing?.data?.has_access) {
       window.location.replace('/abonnement/choix');
-    } else if (billing?.data?.onboarding_completed) {
-      window.location.replace('/dashboard/carte');
+      return;
+    }
+    if (billing?.data?.onboarding_completed) {
+      await leave('/dashboard/carte');
+      return;
     }
 
     const existingCommerce = await api('/api/commerces/me');
@@ -156,7 +237,35 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
   } catch (error) {
     showError(error instanceof Error ? error.message : 'Impossible de vérifier votre compte.');
+    // Une carte préparée se crée dès que la connexion revient ; sinon, le formulaire prend le relais.
+    if (carte?.pret) {
+      setPreparation('Votre compte ne répond pas', 'Vérifiez votre connexion. Votre carte est gardée sur cet appareil.', true);
+      return;
+    }
+    showForm();
+    return;
   }
+
+  if (carte?.pret) {
+    await createFirstCard(carte);
+    return;
+  }
+  if (params.get('formulaire') !== '1') {
+    const existing = await api('/api/cartes').catch(() => null);
+    const base = carte ?? { metier: '', nom: '', total: 10, recompense: '', logo: null, pret: false, designer: false };
+    if (existing && !existing.data && saveFirstCard({ ...base, nom: base.nom || nomInput.value })) {
+      await leave('/creer-ma-carte');
+      return;
+    }
+  }
+  showForm();
+  }
+
+  document.getElementById('preparation-reessayer')!.addEventListener('click', () => {
+    setPreparation('Un instant…');
+    void start();
+  });
+  void start();
 
   commerceForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -187,19 +296,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       : '/dashboard/carte?setup=1';
 
     try {
-      if (!commerceExists) commerceExists = Boolean((await api('/api/commerces/me')).data);
-      if (commerceExists) {
-        await api('/api/commerces/me', {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        }, SAVE_TIMEOUT_MS);
-      } else {
-        await api('/api/commerces', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        }, SAVE_TIMEOUT_MS);
-      }
-
+      await saveCommerce(payload);
       window.location.href = suite;
     } catch (error) {
       showError(error instanceof Error ? error.message : 'Erreur lors de la création du commerce.');

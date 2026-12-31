@@ -4,6 +4,31 @@ import { createServer } from 'node:http';
 export type Row = Record<string, any>;
 export type Write = { method: string; path: string; body: any };
 
+/** Filtre « or » : ce qui n'est pas reconnu laisse passer la ligne. */
+function matchesOr(row: Row, filter: string): boolean {
+  const parts: string[] = [];
+  let depth = 0;
+  for (const char of filter) {
+    if (char === ',' && depth === 0) { parts.push(''); continue; }
+    if (char === '(') depth += 1;
+    if (char === ')') depth -= 1;
+    parts[Math.max(0, parts.length - 1)] = (parts.at(-1) ?? '') + char;
+  }
+  return parts.some((part) => matchesOne(row, part));
+}
+function matchesOne(row: Row, part: string): boolean {
+  if (part.startsWith('and(')) return part.slice(4, -1).split(',').every((item) => matchesOne(row, item));
+  const [, field, operator, value] = /^(\w+)\.(is|eq|cs|lt|gt|gte)\.(.*)$/.exec(part) ?? [];
+  if (!field) return true;
+  const own = row[field];
+  if (operator === 'is') return own == null;
+  if (own == null) return false;
+  if (operator === 'eq') return String(own) === value;
+  if (operator === 'cs') return own.includes(value!.slice(1, -1));
+  const [left, right] = typeof own === 'number' ? [own, Number(value)] : [String(own), value!];
+  return operator === 'lt' ? left < right : operator === 'gt' ? left > right : left >= right;
+}
+
 /** Supabase simulé : filtres « eq », comptes, et journal de toutes les écritures reçues. */
 export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], tokens: Record<string, string>) {
   const writes: Write[] = [];
@@ -47,7 +72,8 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
       (tables[table] ??= []).push(...rows);
     } else {
       rows = (tables[table] ?? []).filter((row) => [...url.searchParams].every(([key, value]) =>
-        value === 'is.null' ? row[key] == null
+        key === 'or' ? matchesOr(row, value.slice(1, -1))
+          : value === 'is.null' ? row[key] == null
           : value.startsWith('in.(') ? value.slice(4, -1).split(',').includes(String(row[key]))
           : !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
       if (method === 'GET' && url.searchParams.has('limit')) {

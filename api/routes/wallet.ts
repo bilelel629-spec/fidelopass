@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createServiceClient } from '../../src/lib/supabase';
 import { generateApplePass } from '../services/apple-wallet';
 import { generateGooglePass } from '../services/google-wallet';
-import { latestMessageFor } from '../services/wallet-message';
+import { latestMessageFor, sentToEveryoneOr } from '../services/wallet-message';
 import { withEffectiveCommerceLogo } from '../utils/commerce-logo';
 
 export const walletRoutes = new Hono<ApiEnv>();
@@ -52,6 +52,7 @@ async function loadWalletContext(
   const { data: recentMessages } = await db
     .from('notifications')
     .select('titre, message, type, created_at')
+    .or(sentToEveryoneOr(clientId))
     .eq('commerce_id', carteData.commerce_id)
     .eq('point_vente_id', (carteData as { point_vente_id?: string | null }).point_vente_id ?? '')
     .gte('created_at', new Date(Date.now() - RECENT_WALLET_MESSAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString())
@@ -99,6 +100,7 @@ async function loadApplePassByClient(serialNumber: string) {
   const { data: recentMessages } = await db
     .from('notifications')
     .select('titre, message, type, created_at')
+    .or(sentToEveryoneOr(serialNumber))
     .eq('commerce_id', clientData.commerce_id)
     .eq('point_vente_id', (clientData as { point_vente_id?: string | null }).point_vente_id ?? '')
     .gte('created_at', new Date(Date.now() - RECENT_WALLET_MESSAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString())

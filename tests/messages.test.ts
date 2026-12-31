@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { Hono } from 'hono';
 import webpush from 'web-push';
-import { isMessageFor, latestMessageFor } from '../api/services/wallet-message';
+import { isMessageFor, latestMessageFor, sentToEveryoneOr } from '../api/services/wallet-message';
 import { googleReviewLink } from '../src/lib/google-review';
 import { fakeSupabase, json } from './fake-supabase';
 
@@ -91,4 +91,57 @@ test('la formule Starter ne peut pas activer les messages automatiques', async (
   tables.commerces![0].plan = 'starter';
   assert.equal((await patch('/review-reminder-settings', { enabled: true, google_maps_url: 'g.page/r/xyz' })).status, 403);
   assert.equal(carte().google_maps_url, null);
+});
+
+// ── Envois ciblés ─────────────────────────────────────────────────────
+const vieux = new Date(Date.now() - 40 * 86_400_000).toISOString();
+const hier = new Date(Date.now() - 86_400_000).toISOString();
+let visiteur = 0;
+/** Une adresse différente à chaque envoi : la limite de cinq par minute n'est pas testée ici. */
+const envoi = (body: unknown) => json(body, { ...auth, 'x-forwarded-for': `10.0.0.${++visiteur}` });
+function groupes() {
+  Object.assign(carte(), { tampons_total: 10 });
+  tables.clients = [
+    { id: 'gagne', tampons_actuels: 2, recompenses_obtenues: 1, derniere_visite: hier },
+    { id: 'presque', tampons_actuels: 9, recompenses_obtenues: 0, derniere_visite: hier },
+    { id: 'absent', tampons_actuels: 1, recompenses_obtenues: 0, derniere_visite: vieux },
+    { id: 'injoignable', tampons_actuels: 1, recompenses_obtenues: 0, derniere_visite: vieux },
+  ].map((client) => ({ commerce_id: 'shop', point_vente_id: 'pv', carte_id: 'carte', google_pass_id: null, apple_pass_serial: null, created_at: vieux, ...client }));
+  tables.web_push_subscriptions = ['gagne', 'presque', 'absent'].map((id) => ({ id, commerce_id: 'shop', point_vente_id: 'pv', client_id: id, carte_id: 'carte', endpoint: `https://push.test/${id}`, p256dh: 'x', auth: 'y', enabled: true }));
+}
+
+test('un envoi ciblé ne part qu’aux clients du groupe', async () => {
+  groupes();
+  const { data } = await (await app.request('/summary', { headers: auth })).json();
+  assert.deepEqual([data.reachable, data.targeting, data.groups], [3, true, { recompense: 1, bientot: 1, absents: 1 }]);
+  for (const [groupe, id] of [['recompense', 'gagne'], ['bientot', 'presque'], ['absents', 'absent']] as const) {
+    sent = [];
+    const reponse = await app.request('/', envoi({ titre: 'Offre', message: 'Pour vous', groupe }));
+    assert.equal(reponse.status, 201);
+    const corps = await reponse.json();
+    assert.deepEqual([sent, corps.nb_destinataires], [[`https://push.test/${id}`], 1]);
+    const ligne = tables.notifications!.at(-1);
+    assert.deepEqual([ligne.groupe, ligne.destinataires], [groupe, [id]]);
+  }
+});
+
+test('un envoi ciblé reste caché sur la carte des autres clients', async () => {
+  groupes();
+  await app.request('/', envoi({ titre: 'Offre', message: 'Pour vous', groupe: 'absents' }));
+  await app.request('/', envoi({ titre: 'Fermeture', message: 'Lundi' }));
+  assert.equal(tables.notifications![1].destinataires, undefined);
+  const { createServiceClient } = await import('../src/lib/supabase');
+  const vus = async (id: string) => ((await createServiceClient().from('notifications').select('titre').or(sentToEveryoneOr(id))).data ?? []).map((ligne) => ligne.titre);
+  assert.deepEqual([await vus('absent'), await vus('gagne')], [['Offre', 'Fermeture'], ['Fermeture']]);
+});
+
+test('groupe vide, inconnu ou formule Starter : rien ne part', async () => {
+  groupes();
+  tables.clients = tables.clients!.filter((client) => client.id !== 'gagne');
+  assert.equal((await app.request('/', envoi({ titre: 'Offre', message: 'Pour vous', groupe: 'recompense' }))).status, 409);
+  assert.equal((await app.request('/', envoi({ titre: 'Offre', message: 'Pour vous', groupe: 'tous' }))).status, 400);
+  tables.commerces![0].plan = 'starter';
+  assert.equal((await app.request('/', envoi({ titre: 'Offre', message: 'Pour vous', groupe: 'absents' }))).status, 403);
+  assert.equal((await (await app.request('/summary', { headers: auth })).json()).data.groups, null);
+  assert.deepEqual([sent, tables.notifications], [[], []]);
 });

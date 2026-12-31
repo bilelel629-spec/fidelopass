@@ -1,5 +1,6 @@
 // Les clients d'un point de vente qu'un message peut vraiment atteindre.
 import type { createServiceClient } from '../../src/lib/supabase';
+import { CUSTOMER_GROUPS, customerGroupFilter, type CustomerGroup, type InsightCarte } from './customer-insights';
 
 type Db = ReturnType<typeof createServiceClient>;
 export type WebPushSubscriptionRow = { client_id: string; carte_id: string; endpoint: string; p256dh: string; auth: string };
@@ -54,4 +55,41 @@ export async function loadAudience(db: Db, commerceId: string, pointVenteId: str
   const webIds = new Set(web.map((row) => row.client_id));
   const google = clients.filter((client): client is typeof client & { google_pass_id: string } => Boolean(client.google_pass_id) && !webIds.has(client.id));
   return { web, google, apple, clientIds: new Set([...webIds, ...google.map((client) => client.id), ...apple.map((row) => row.client_id)]) };
+}
+
+export type Audience = Awaited<ReturnType<typeof loadAudience>>;
+
+export async function readGroupCartes(db: Db, commerceId: string): Promise<InsightCarte[]> {
+  const { data, error } = await db
+    .from('cartes')
+    .select('id, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config')
+    .eq('commerce_id', commerceId);
+  if (error) throw error;
+  return (data ?? []) as InsightCarte[];
+}
+
+/** Ne garde que les clients joignables qui font partie du groupe en ce moment. */
+export async function narrowAudience(db: Db, audience: Audience, group: CustomerGroup, cartes: InsightCarte[], commerceId: string, pointVenteId: string): Promise<Audience> {
+  const filter = customerGroupFilter(group, cartes);
+  const rows = filter ? await readAll<{ id: string }>((from, to) => db
+    .from('clients')
+    .select('id')
+    .eq('commerce_id', commerceId)
+    .eq('point_vente_id', pointVenteId)
+    .or(filter)
+    .order('id')
+    .range(from, to)) : [];
+  const inGroup = new Set(rows.map((row) => row.id));
+  return {
+    web: audience.web.filter((row) => inGroup.has(row.client_id)),
+    google: audience.google.filter((client) => inGroup.has(client.id)),
+    apple: audience.apple.filter((row) => inGroup.has(row.client_id)),
+    clientIds: new Set([...audience.clientIds].filter((id) => inGroup.has(id))),
+  };
+}
+
+export async function countGroups(db: Db, audience: Audience, commerceId: string, pointVenteId: string): Promise<Record<CustomerGroup, number>> {
+  const cartes = await readGroupCartes(db, commerceId);
+  const counts = await Promise.all(CUSTOMER_GROUPS.map(async (group) => [group, (await narrowAudience(db, audience, group, cartes, commerceId, pointVenteId)).clientIds.size] as const));
+  return Object.fromEntries(counts) as Record<CustomerGroup, number>;
 }

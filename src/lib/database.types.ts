@@ -298,9 +298,14 @@ export interface Database {
           type: string;
           nb_destinataires: number;
           nb_delivrees: number;
+          /** Groupe visé ; null quand le message est pour tout le monde. */
+          groupe: string | null;
+          destinataires: string[] | null;
           created_at: string;
         };
-        Insert: Omit<Database['public']['Tables']['notifications']['Row'], 'id' | 'created_at'> & {
+        Insert: Omit<Database['public']['Tables']['notifications']['Row'], 'id' | 'created_at' | 'groupe' | 'destinataires'> & {
+          groupe?: string | null;
+          destinataires?: string[] | null;
           id?: string;
           type?: string;
           nb_destinataires?: number;

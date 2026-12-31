@@ -12,7 +12,8 @@ import { sendSMS, personnaliserMessage } from '../../src/lib/brevo-sms';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
 import { rateLimit } from '../middleware/rate-limit';
-import { loadAudience, type AppleRegistration, type WebPushSubscriptionRow } from '../services/message-audience';
+import { countGroups, loadAudience, narrowAudience, readGroupCartes, type AppleRegistration, type Audience, type WebPushSubscriptionRow } from '../services/message-audience';
+import { CUSTOMER_GROUPS } from '../services/customer-insights';
 import { runLimited } from '../utils/run-limited';
 import { googleReviewLink } from '../../src/lib/google-review';
 
@@ -23,6 +24,8 @@ const DEFAULT_BIRTHDAY_PUSH_TITLE = 'Joyeux anniversaire 🎉';
 const DEFAULT_BIRTHDAY_PUSH_MESSAGE = 'Votre bonus anniversaire est disponible sur votre carte Fidelopass.';
 const WALLET_ICON_PREFRESH_DELAY_MS = 2500;
 const EXTERNAL_CONCURRENCY = 25;
+/** Sans la liste des destinataires : elle peut contenir des milliers de clients. */
+const NOTIFICATION_COLUMNS = 'id, commerce_id, point_vente_id, titre, message, type, groupe, nb_destinataires, nb_delivrees, created_at';
 
 export const notificationsRoutes = new Hono<ApiEnv>();
 
@@ -592,12 +595,15 @@ notificationsRoutes.get('/summary', async (c) => {
 
   try {
     const audience = await loadAudience(db, commerce.id, pointVente.id);
+    const targeting = getPlanLimits(getEffectivePlanRaw(commerce)).pushCiblees;
     const webClients = new Set(audience.web.map((row) => row.client_id)).size;
     return c.json({
       data: {
         reachable: audience.clientIds.size,
         web_push_ready: webClients,
         wallet_ready: audience.clientIds.size - webClients,
+        targeting,
+        groups: targeting ? await countGroups(db, audience, commerce.id, pointVente.id) : null,
       },
     });
   } catch (error) {
@@ -618,7 +624,7 @@ notificationsRoutes.get('/', async (c) => {
 
   const { data } = await db
     .from('notifications')
-    .select('*')
+    .select(NOTIFICATION_COLUMNS)
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)
     .order('created_at', { ascending: false })
@@ -627,7 +633,7 @@ notificationsRoutes.get('/', async (c) => {
   return c.json({ data: data ?? [] });
 });
 
-/** POST /api/notifications — Envoie une notification à tous les clients */
+/** POST /api/notifications — Envoie une notification à tous les clients, ou à un groupe (Pro) */
 notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
   const userId = c.get('userId') as string;
   const body = await c.req.json().catch(() => null);
@@ -637,6 +643,7 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
     titre: z.string().min(1).max(50),
     message: z.string().min(1).max(150),
     type: z.enum(['promo', 'info', 'urgence']).default('promo'),
+    groupe: z.enum(CUSTOMER_GROUPS).optional(),
     push_icon_bg_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
   });
 
@@ -660,12 +667,21 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
     .maybeSingle();
   const notifIconUrl = carteActive?.logo_url ?? undefined;
 
-  let audience: Awaited<ReturnType<typeof loadAudience>>;
+  const { groupe } = parsed.data;
+  if (groupe && !getPlanLimits(getEffectivePlanRaw(commerce)).pushCiblees) {
+    return c.json({ error: 'Choisir les clients est possible avec la formule Pro.' }, 403);
+  }
+
+  let audience: Audience;
   try {
     audience = await loadAudience(db, commerce.id, pointVente.id);
+    if (groupe) audience = await narrowAudience(db, audience, groupe, await readGroupCartes(db, commerce.id), commerce.id, pointVente.id);
   } catch (error) {
     console.error('[notifications audience]', error);
-    return c.json({ error: 'Vos clients n’ont pas pu être lus. Aucun message n’est parti, réessayez.' }, 500);
+    return c.json({ error: 'Vos clients n’ont pas pu être lus. Aucune notification n’est partie, réessayez.' }, 500);
+  }
+  if (groupe && audience.clientIds.size === 0) {
+    return c.json({ error: 'Plus aucun client ne correspond à ce choix. Aucune notification n’est partie.' }, 409);
   }
   const webPushRecipients = webPushTargets(
     audience.web,
@@ -699,8 +715,10 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
       type: parsed.data.type,
       nb_destinataires: audience.clientIds.size,
       nb_delivrees: 0,
+      // Enregistré avant l'envoi : l'iPhone relit la carte dès qu'il est prévenu.
+      ...(groupe ? { groupe, destinataires: [...audience.clientIds] } : {}),
     })
-    .select()
+    .select(NOTIFICATION_COLUMNS)
     .single();
 
   if (notifInsertError || !notif) {
@@ -760,7 +778,7 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
       nb_delivrees: nbDelivrees,
     })
     .eq('id', notif.id)
-    .select()
+    .select(NOTIFICATION_COLUMNS)
     .single();
 
   return c.json({

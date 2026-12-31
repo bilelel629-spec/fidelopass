@@ -18,6 +18,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       <button type="button" data-groupe={id} aria-pressed={id ? 'false' : 'true'} class="min-h-11 shrink-0 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:border-blue-400 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">{label}</button>
     ))}
   </div>
+  <a id="notifier" class="mb-4 hidden font-bold text-blue-700 underline underline-offset-4">Envoyer une notification à ces clients</a>
   <p id="page-status" role="status" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm"></p>
 
   <div class="card overflow-hidden" data-tour="clients-list">
@@ -175,6 +176,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       if (!data.length && nextPage > 0) return loadCustomers(0);
       page = nextPage;
       customers = data;
+      $<HTMLAnchorElement>('notifier').href = `/dashboard/notifications?groupe=${group}`;
+      $('notifier').classList.toggle('hidden', !group || !data.length);
+      $('notifier').classList.toggle('inline-block', Boolean(group && data.length));
       if (group) {
         $('clients-total').textContent = GROUP_TEXTS[group]!(total);
       } else if (!term) {

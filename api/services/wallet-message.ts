@@ -3,6 +3,9 @@
 /** Messages partis tout seuls vers quelques clients, jamais vers tout le monde. */
 export const PERSONAL_MESSAGE_TYPES = ['birthday_auto', 'review_auto'] as const;
 
+/** Filtre de la base : les messages pour tous, et ceux envoyés à ce client. Un envoi ciblé reste invisible pour les autres. */
+export const sentToEveryoneOr = (clientId: string) => `destinataires.is.null,destinataires.cs.{${clientId}}`;
+
 type Message = { titre: string; message: string; type?: string | null; created_at: string };
 type Recipient = { date_naissance?: string | null; created_at?: string | null };
 

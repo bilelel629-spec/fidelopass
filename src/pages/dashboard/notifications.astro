@@ -8,6 +8,12 @@ const IDEES = [
   ['Dernier jour', 'C’est le dernier jour : ____. À tout à l’heure ?'],
   ['Fermeture', 'Fermeture exceptionnelle : ____. À très vite !'],
 ];
+const GROUPES = [
+  ['', '👥', 'Tous mes clients'],
+  ['recompense', '🎁', 'Récompense à prendre'],
+  ['bientot', '⭐', 'Bientôt la récompense'],
+  ['absents', '👋', 'Pas venus depuis 30 jours'],
+];
 const ONGLETS = [['ecrire', 'Écrire'], ['auto', 'Automatiques'], ['envoyes', 'Envoyées']];
 const onglet = 'min-h-11 rounded-xl px-1 py-2.5 text-sm font-bold text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-white aria-pressed:text-blue-700 aria-pressed:shadow-sm';
 const alerte = 'rounded-xl border px-4 py-3 text-sm';
@@ -32,6 +38,19 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
       </div>
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
         <form id="message-form" class="card p-5 sm:p-6" novalidate>
+          <fieldset id="groupes" class="mb-5 hidden">
+            <legend class="label">À qui ?</legend>
+            <div class="grid grid-cols-2 gap-2">
+              {GROUPES.map(([id, dessin, nom]) => (
+                <label class="flex min-h-16 cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 transition hover:border-blue-400 has-checked:border-blue-600 has-checked:bg-blue-50 has-checked:ring-1 has-checked:ring-blue-600 has-disabled:cursor-default has-disabled:border-slate-200 has-disabled:bg-slate-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-600">
+                  <input type="radio" name="groupe" value={id} checked={!id} class="sr-only" />
+                  <span aria-hidden="true" class="text-xl">{dessin}</span>
+                  <span class="min-w-0 text-sm font-bold leading-5 text-slate-900">{nom}<span data-compte={id} class="block text-xs font-normal text-slate-600"></span></span>
+                </label>
+              ))}
+            </div>
+            <p id="groupes-pro" class="mt-2 hidden text-sm leading-6 text-slate-700">Choisir vos clients est possible avec la formule Pro. <a href="/dashboard/parametres?tab=abonnement" class="font-bold text-blue-700 underline underline-offset-4">Voir ma formule</a></p>
+          </fieldset>
           <p class="label">Partir d’une idée</p>
           <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
             {[...IDEES, ['Votre avis compte', '']].map(([titre, message]) => (
@@ -168,6 +187,42 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
   let joignables: number | null = null;
   let lienAvis = '';
 
+  // ── À qui ? ─────────────────────────────────────────────────────────
+  const GROUPES: Record<string, { nom: string; titre: string; message: string }> = {
+    recompense: { nom: 'récompense à prendre', titre: 'Votre récompense vous attend', message: 'Elle est prête ! Montrez votre carte au comptoir pour en profiter.' },
+    bientot: { nom: 'bientôt la récompense', titre: 'Vous y êtes presque !', message: 'Votre récompense est toute proche. À très vite !' },
+    absents: { nom: 'pas venus depuis 30 jours', titre: 'Vous nous manquez', message: 'Cela fait un moment ! Votre carte de fidélité vous attend, passez nous voir.' },
+  };
+  const choix = [...document.querySelectorAll<HTMLInputElement>('input[name=groupe]')];
+  const groupe = () => choix.find((input) => input.checked)?.value ?? '';
+  let groupes: Record<string, number> | null = null;
+  /** Groupe demandé par un lien, choisi dès que les nombres sont connus. */
+  let demande = new URLSearchParams(window.location.search).get('groupe') ?? '';
+  const vises = () => (groupe() ? groupes?.[groupe()] ?? 0 : joignables);
+
+  /** Propose un texte adapté, sans jamais effacer ce que le commerçant a écrit. */
+  function suggest() {
+    const textes = Object.values(GROUPES);
+    if (!titre.value.trim() || textes.some((item) => item.titre === titre.value)) titre.value = GROUPES[groupe()]?.titre ?? '';
+    if (!message.value.trim() || textes.some((item) => item.message === message.value)) message.value = GROUPES[groupe()]?.message ?? '';
+  }
+  choix.forEach((input) => input.addEventListener('change', () => { showError(); show('parti', false); suggest(); refresh(); }));
+
+  function showGroups(data: { targeting?: boolean; groups?: Record<string, number> | null } | null) {
+    groupes = data?.groups ?? null;
+    show('groupes', data?.targeting !== undefined && Boolean(joignables));
+    show('groupes-pro', data?.targeting === false);
+    choix.forEach((input) => {
+      const nombre = input.value ? groupes?.[input.value] : joignables;
+      input.disabled = Boolean(input.value) && !nombre;
+      document.querySelector<HTMLElement>(`[data-compte="${input.value}"]`)!.textContent = nombre === undefined || nombre === null ? 'Formule Pro' : nombre ? pluriel(nombre) : 'Personne en ce moment';
+    });
+    const wanted = choix.find((input) => input.value === demande && !input.disabled);
+    if (demande && wanted) { wanted.checked = true; suggest(); refresh(); }
+    demande = '';
+    if (choix.find((input) => input.checked)?.disabled) { choix[0]!.checked = true; suggest(); refresh(); }
+  }
+
   document.querySelectorAll<HTMLElement>('[data-apercu]').forEach((place) => place.append(byId<HTMLTemplateElement>('modele-apercu').content.cloneNode(true)));
   const preview = (part: string) => document.querySelectorAll<HTMLElement>(`[data-apercu] [data-${part}]`);
 
@@ -211,9 +266,10 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     if (!titre.value.trim() || !message.value.trim()) return showError('Écrivez un titre et un message.');
     if (/____/.test(titre.value + message.value)) return showError('Complétez la partie « ____ » avant d’envoyer.');
     const title = byId('confirmer-titre');
-    title.textContent = `Envoyer cette notification à ${joignables === null ? 'tous vos clients' : pluriel(joignables)} ?`;
+    const nombre = vises();
+    title.textContent = `Envoyer cette notification à ${nombre === null ? 'tous vos clients' : pluriel(nombre)}${groupe() ? ` (${GROUPES[groupe()]!.nom})` : ''} ?`;
     const now = new Date();
-    byId('confirmer-heure').textContent = `Il est ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : vos clients le recevront tout de suite.`;
+    byId('confirmer-heure').textContent = `Il est ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : vos clients la recevront tout de suite.`;
     show('confirmer-heure', now.getHours() >= 21 || now.getHours() < 8);
     askConfirmation(true);
     title.focus({ preventScroll: true });
@@ -226,14 +282,17 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     const lock = (on: boolean) => {
       envoyer.disabled = modifier.disabled = titre.readOnly = message.readOnly = on;
       document.querySelectorAll<HTMLButtonElement>('[data-idee]').forEach((button) => { button.disabled = on; });
+      byId<HTMLFieldSetElement>('groupes').disabled = on;
       envoyer.textContent = on ? 'Envoi en cours…' : 'Oui, envoyer';
     };
     lock(true);
     try {
-      const { nb_destinataires: total = 0, nb_delivrees: partis = 0 } = await request('/api/notifications', { titre: titre.value.trim(), message: message.value.trim() }, 'POST');
+      const { nb_destinataires: total = 0, nb_delivrees: partis = 0 } = await request('/api/notifications', { titre: titre.value.trim(), message: message.value.trim(), ...(groupe() ? { groupe: groupe() } : {}) }, 'POST');
       byId('parti').textContent = total === 0 ? 'Aucun client ne peut recevoir de notification pour le moment.'
         : partis === total ? `Notification envoyée à ${pluriel(total)}.` : `Notification envoyée à ${pluriel(partis)} sur ${total.toLocaleString('fr-FR')}.`;
       titre.value = message.value = '';
+      // On repart sur « Tous » : sinon le prochain envoi viserait encore ce groupe sans le dire.
+      choix[0]!.checked = true;
       refresh();
       show('parti', true);
       void loadAudience();
@@ -243,6 +302,8 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
         ? 'Pas de réponse. Regardez dans « Envoyées » si la notification est partie avant de recommencer.'
         : (error as Error).message);
       if (error instanceof TypeError) void loadHistory();
+      // Le groupe a pu se vider entre-temps.
+      else void loadAudience();
     } finally {
       lock(false);
       askConfirmation(false);
@@ -255,6 +316,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     byId('joignables').textContent = joignables ? `${pluriel(joignables)} ${joignables > 1 ? 'peuvent' : 'peut'} recevoir vos notifications sur ${joignables > 1 ? 'leur' : 'son'} téléphone.` : 'Elles s’affichent directement sur le téléphone de vos clients.';
     show('personne', joignables === 0);
     verifier.disabled = joignables === 0;
+    showGroups(answer?.data ?? null);
   }
 
   async function loadShop() {
@@ -399,7 +461,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
   byId('auto-reessayer').addEventListener('click', () => void loadAutomatic());
 
   // ── Envoyés ─────────────────────────────────────────────────────────
-  type Sent = { titre: string; message: string; type?: string | null; nb_delivrees: number | null; created_at: string };
+  type Sent = { titre: string; message: string; type?: string | null; groupe?: string | null; nb_delivrees: number | null; created_at: string };
   const AUTOMATIC: Record<string, string> = { birthday_auto: 'Anniversaire, envoi automatique', review_auto: 'Avis Google, envoi automatique' };
   const element = (tag: string, className: string, texte = '') => Object.assign(document.createElement(tag), { className, textContent: texte });
 
@@ -423,7 +485,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
         text.append(
           element('p', 'break-words font-bold text-slate-950', item.titre),
           element('p', 'mt-0.5 break-words text-sm leading-6 text-slate-700', item.message),
-          element('p', 'mt-1 text-xs text-slate-600', `${date} · envoyée à ${pluriel(item.nb_delivrees ?? 0)}${auto ? ` · ${auto}` : ''}`),
+          element('p', 'mt-1 text-xs text-slate-600', `${date} · envoyée à ${pluriel(item.nb_delivrees ?? 0)}${auto ? ` · ${auto}` : ''}${GROUPES[item.groupe ?? ''] ? ` · ${GROUPES[item.groupe!]!.nom}` : ''}`),
         );
         row.append(text);
         if (!auto) {

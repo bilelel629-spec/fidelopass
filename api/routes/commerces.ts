@@ -74,10 +74,10 @@ const memberUpdateSchema = z.object({
 });
 
 export const PLAN_LIMITS = {
-  starter: { maxClients: 500, maxPointsDeVente: 1, anniversaire: false, avisGoogle: false, maxScanners: null },
-  pro:     { maxClients: 2000, maxPointsDeVente: 3, anniversaire: true,  avisGoogle: true,  maxScanners: null },
-  business: { maxClients: null, maxPointsDeVente: 10, anniversaire: true, avisGoogle: true, maxScanners: null },
-  'sur-mesure': { maxClients: 20000, maxPointsDeVente: 10, anniversaire: true, avisGoogle: true, maxScanners: null },
+  starter: { maxClients: 500, maxPointsDeVente: 1, anniversaire: false, avisGoogle: false, pushCiblees: false, maxScanners: null },
+  pro:     { maxClients: 2000, maxPointsDeVente: 3, anniversaire: true,  avisGoogle: true, pushCiblees: true,  maxScanners: null },
+  business: { maxClients: null, maxPointsDeVente: 10, anniversaire: true, avisGoogle: true, pushCiblees: true, maxScanners: null },
+  'sur-mesure': { maxClients: 20000, maxPointsDeVente: 10, anniversaire: true, avisGoogle: true, pushCiblees: true, maxScanners: null },
 } as const;
 
 export function normalizePlan(plan: string | null | undefined): keyof typeof PLAN_LIMITS {

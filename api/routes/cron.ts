@@ -236,7 +236,8 @@ async function loadWalletRefreshCandidateIds(
   const { data: recentNotifications, error: notificationsError } = await db
     .from('notifications')
     .select('point_vente_id')
-    // Un anniversaire ne concerne qu'un client : inutile de réveiller toutes les cartes.
+    // Un anniversaire ou un envoi ciblé ne concerne que quelques clients : inutile de réveiller toutes les cartes.
+    .is('destinataires', null)
     .or(`type.is.null,type.not.in.(${PERSONAL_MESSAGE_TYPES.join(',')})`)
     .gte('created_at', sinceIso)
     .limit(WALLET_REFRESH_LIMIT);

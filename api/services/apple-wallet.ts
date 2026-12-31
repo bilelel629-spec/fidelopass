@@ -7,6 +7,7 @@ import { connect } from 'http2';
 import sharp from 'sharp';
 import { generatePassBackgroundImage, generateStripImage } from './strip-generator';
 import { getPointRewardState, getPointRewardWalletSummary } from './point-rewards';
+import { getWalletChangeMessages } from './wallet-change-message';
 import { getWidgetPortalUrl } from './widget-portal';
 
 interface CarteData {
@@ -276,25 +277,13 @@ export async function generateApplePass(
     ?.replaceAll('&', '&amp;')
     .replaceAll('"', '&quot;');
 
-  // Message de notification personnalisé selon la progression du client.
   // Affiché par iOS dès que le solde change (= à chaque tampon/point/récompense).
-  const isTampons = carte.type === 'tampons';
-  const currentScore = isTampons ? (client.tampons_actuels ?? 0) : (client.points_actuels ?? 0);
-  const rewardThreshold = isTampons
-    ? carte.tampons_total || 10
-    : pointRewardState?.next_reward?.seuil ?? carte.points_recompense ?? 100;
-  const remainingToReward = pointRewardState?.next_reward?.points_manquants
-    ?? Math.max(0, rewardThreshold - currentScore);
-  const rewardsAvailable = availableRewardCount;
-  const soldeChangeMessage = rewardsAvailable > 0
-    ? '🎁 Récompense débloquée ! Présentez votre carte pour en profiter.'
-    : isTampons
-      ? (remainingToReward > 0
-          ? `🎉 Nouveau tampon ! Plus que ${remainingToReward} avant votre récompense.`
-          : '🎉 Nouveau tampon ! Votre récompense est à portée.')
-      : (remainingToReward > 0
-          ? `🎉 Points ajoutés ! Plus que ${remainingToReward} avant votre récompense.`
-          : '🎉 Points ajoutés ! Votre récompense est à portée.');
+  const changeMessages = getWalletChangeMessages(
+    carte,
+    client,
+    availableRewardCount,
+    pointRewardState?.next_reward?.points_manquants,
+  );
   const vipText = (carte.vip_tiers ?? [])
     .filter((tier) => tier?.nom && tier?.seuil)
     .map((tier) => `${tier.nom} : ${tier.seuil} points${tier.avantage ? ` — ${tier.avantage}` : ''}`)
@@ -321,7 +310,7 @@ export async function generateApplePass(
           key: 'solde',
           label: soldeLabel.toUpperCase(),
           value: soldeValue,
-          changeMessage: soldeChangeMessage,
+          changeMessage: changeMessages.solde,
         },
       ],
       // primaryFields : zone sur la strip — on laisse vide pour ne rien superposer
@@ -340,13 +329,13 @@ export async function generateApplePass(
           key: 'recompense',
           label: rewardLabel,
           value: rewardSummary,
-          changeMessage: 'Votre récompense Fidelopass a été mise à jour.',
+          changeMessage: `${rewardLabel} : %@`,
         },
         ...(!pointRewardState ? [{
           key: 'recompenses_disponibles',
           label: 'Récompenses dispo',
           value: String(availableRewardCount),
-          changeMessage: 'Récompenses disponibles : %@.',
+          changeMessage: changeMessages.recompensesDisponibles,
         }] : []),
       ],
       backFields: [
@@ -553,7 +542,7 @@ export async function generateApplePass(
  *   1. On envoie payload={} + apns-push-type:background + priority:5
  *   2. iOS reçoit le push silencieux → appelle GET /apple/v1/passes/:type/:serial
  *   3. Le serveur régénère le pass avec les nouvelles valeurs de champs
- *   4. Si un champ a un `changeMessage` et que sa valeur a changé,
+ *   4. Si un champ a un `changeMessage` (contenant obligatoirement `%@`) et que sa valeur a changé,
  *      iOS affiche ce changeMessage comme une bannière de notification visible
  *
  * ⚠️  La notification visible vient du `changeMessage` dans le pass.json,

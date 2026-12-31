@@ -9,6 +9,7 @@ import { createServiceClient } from '../../src/lib/supabase';
 import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
 import { applyProgressIncrement, applyRewardRedemption, getProgramType } from '../services/loyalty-progress';
+import { buildVisitMessage, sendVisitWebPush } from '../services/visit-notification';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getPublicSiteUrl } from '../utils/public-site-url';
 import {
@@ -252,13 +253,6 @@ function describe(client: ScanClient) {
   };
 }
 
-function walletMessage(client: ScanClient, mode: 'stamp' | 'redeem', rewardsEarned: number) {
-  if (mode === 'redeem') return { titre: '✅ Récompense utilisée', body: 'Merci de votre fidélité !' };
-  if (rewardsEarned > 0) return { titre: '🎁 Récompense débloquée !', body: 'Présentez votre carte pour en profiter.' };
-  const { current, goal } = getProgress(client);
-  return { titre: '🎉 Nouveau tampon !', body: `Plus que ${Math.max(0, goal - current)} avant votre récompense.` };
-}
-
 async function applyScan(db: Db, terminalId: string, requestId: string, client: ScanClient, mode: 'stamp' | 'redeem') {
   const next = mode === 'stamp'
     ? applyProgressIncrement(client.cartes, client, 1)
@@ -326,7 +320,9 @@ connectRoutes.post('/scan', async (c) => {
     const rewardsEarned = result.rewards_earned ?? 0;
     // La caisse n'attend pas Apple et Google : le passage est déjà enregistré.
     if (!result.replayed) {
-      void updateWalletsAfterScannerTransaction(db, client, updated, walletMessage(updated, mode, rewardsEarned))
+      const visitMessage = buildVisitMessage(client.cartes, client, updated, mode === 'redeem' ? { kind: 'recompense' } : { kind: 'ajout', valeur: 1 });
+      void sendVisitWebPush(db, client.id, client.cartes.logo_url, visitMessage);
+      void updateWalletsAfterScannerTransaction(db, client, updated, visitMessage)
         .catch((error) => console.error('[connect wallet]', error));
     }
     return c.json({

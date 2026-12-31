@@ -42,3 +42,9 @@ test('garde toujours exactement un repère Apple, même avec un nom piégé', ()
     }
   }
 });
+
+test('un retrait fait par le commerçant ne fête ni tampon ni récompense utilisée', () => {
+  const messages = getWalletChangeMessages(stamps, { nom: 'Camille', tampons_actuels: 3 }, 0, undefined, true);
+  assert.equal(messages.solde, 'Votre solde a été corrigé : %@.');
+  assert.equal(messages.recompensesDisponibles, 'Récompenses disponibles : %@.');
+});

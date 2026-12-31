@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { createServiceClient } from '../../src/lib/supabase';
 import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
-import { updateGooglePassObject } from '../services/google-wallet';
+import { sendGoogleWalletMessage, updateGooglePassObject } from '../services/google-wallet';
 import { pushApplePassUpdate } from '../services/apple-wallet';
-import { sendPushNotification } from '../services/push';
+import { buildVisitMessage, sendVisitWebPush } from '../services/visit-notification';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import {
   applyProgressIncrement,
@@ -16,13 +16,11 @@ import {
   usesMultiplePointRewards,
 } from '../services/loyalty-progress';
 import {
-  getNewlyAvailablePointRewards,
   getPointRewardState,
   resolvePointRewardRedemption,
 } from '../services/point-rewards';
 
 export const transactionsRoutes = new Hono<ApiEnv>();
-const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '');
 
 transactionsRoutes.use('*', authMiddleware);
 transactionsRoutes.use('*', paidMiddleware);
@@ -34,64 +32,6 @@ const transactionSchema = z.object({
   reward_threshold: z.number().int().min(1).max(100000).optional(),
   note: z.string().max(255).nullable().optional(),
 });
-
-type WebPushSubscriptionRow = {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-};
-
-async function loadClientWebPushTargets(
-  db: ReturnType<typeof createServiceClient>,
-  clientId: string,
-) {
-  const { data } = await db
-    .from('web_push_subscriptions')
-    .select('endpoint, p256dh, auth')
-    .eq('client_id', clientId)
-    .eq('enabled', true);
-
-  return ((data ?? []) as WebPushSubscriptionRow[]).map((subscription) => ({
-    endpoint: subscription.endpoint,
-    p256dh: subscription.p256dh,
-    auth: subscription.auth,
-  }));
-}
-
-async function disableInvalidClientWebPushSubscriptions(
-  db: ReturnType<typeof createServiceClient>,
-  endpoints: string[],
-  commerceId: string,
-) {
-  if (endpoints.length === 0) return;
-  await db
-    .from('web_push_subscriptions')
-    .update({
-      enabled: false,
-      last_error_at: new Date().toISOString(),
-      last_error: 'invalid-subscription',
-      updated_at: new Date().toISOString(),
-    })
-    .in('endpoint', endpoints)
-    .eq('commerce_id', commerceId);
-}
-
-async function markSuccessfulClientWebPushSubscriptions(
-  db: ReturnType<typeof createServiceClient>,
-  endpoints: string[],
-  commerceId: string,
-) {
-  if (endpoints.length === 0) return;
-  await db
-    .from('web_push_subscriptions')
-    .update({
-      last_success_at: new Date().toISOString(),
-      last_error: null,
-      updated_at: new Date().toISOString(),
-    })
-    .in('endpoint', endpoints)
-    .eq('commerce_id', commerceId);
-}
 
 const HISTORY_FAMILIES: Record<string, string[]> = {
   ajouts: ['ajout_points', 'ajout_tampon'],
@@ -293,51 +233,6 @@ transactionsRoutes.post('/', async (c) => {
     return c.json({ error: 'Solde mis à jour, mais historique non enregistré. Rechargez la fiche client.' }, 409);
   }
 
-  // Push notification client (fire-and-forget)
-  const newlyAvailablePointRewards = usesMultiplePointRewards(carte)
-    ? getNewlyAvailablePointRewards(avantPoints, newPoints, carte)
-    : [];
-  const rewardJustEarned = usesMultiplePointRewards(carte)
-    ? newlyAvailablePointRewards.length > 0
-    : recompensesObtenues > client.recompenses_obtenues;
-  const rewardJustUsed = parsed.data.type === 'recompense';
-  const webPushTargets = await loadClientWebPushTargets(db, parsed.data.client_id);
-  if (webPushTargets.length > 0) {
-    const carteTyped = carte as { recompense_description?: string; commerces?: { nom?: string } };
-    const clickUrl = `${PUBLIC_SITE_URL}/carte/${carte.id}/web?client=${parsed.data.client_id}`;
-    if (rewardJustEarned) {
-      const desc = newlyAvailablePointRewards.map((reward) => reward.recompense).join(', ')
-        || carteTyped.recompense_description
-        || 'votre récompense';
-      sendPushNotification(
-        webPushTargets,
-        '🎉 Récompense disponible !',
-        `Félicitations ! Vous pouvez maintenant bénéficier de votre récompense : ${desc}. Montrez votre carte au commerce.`,
-        clickUrl,
-      )
-        .then(async (result) => {
-          await markSuccessfulClientWebPushSubscriptions(db, result.successfulTokens, commerce.id);
-          await disableInvalidClientWebPushSubscriptions(db, result.invalidTokens, commerce.id);
-        })
-        .catch((err) => console.error('[push reward earned]', err));
-    } else if (rewardJustUsed) {
-      const carteNom = (carte as { nom?: string | null }).nom ?? carteTyped.commerces?.nom ?? 'votre carte';
-      sendPushNotification(
-        webPushTargets,
-        '✅ Récompense attribuée !',
-        usedPointRewardLabel
-          ? `${usedPointRewardLabel} a été attribuée sur ${carteNom}. Il vous reste ${newPoints} point(s).`
-          : `Votre récompense a été attribuée sur ${carteNom}. Merci de votre fidélité.`,
-        clickUrl,
-      )
-        .then(async (result) => {
-          await markSuccessfulClientWebPushSubscriptions(db, result.successfulTokens, commerce.id);
-          await disableInvalidClientWebPushSubscriptions(db, result.invalidTokens, commerce.id);
-        })
-        .catch((err) => console.error('[push reward used]', err));
-    }
-  }
-
   const walletUpdates: Array<Promise<{ provider: string; ok: boolean; count?: number; error?: string }>> = [];
   const updatedClient = {
     ...client,
@@ -345,8 +240,17 @@ transactionsRoutes.post('/', async (c) => {
     tampons_actuels: newTampons,
     recompenses_obtenues: recompensesObtenues,
   };
+  const visitMessage = parsed.data.type === 'reset' ? null : buildVisitMessage(
+    carte, client, updatedClient,
+    parsed.data.type === 'recompense' ? { kind: 'recompense', recompense: usedPointRewardLabel } : { kind: 'ajout', valeur: parsed.data.valeur },
+  );
+  if (visitMessage) void sendVisitWebPush(db, client.id, carte.logo_url as string | null, visitMessage);
 
   if (client.google_pass_id) {
+    if (visitMessage) {
+      void sendGoogleWalletMessage(client.google_pass_id, visitMessage.titre, visitMessage.body)
+        .catch((err) => console.error('[Google Wallet message]', err instanceof Error ? err.message : err));
+    }
     walletUpdates.push(
       updateGooglePassObject(
         client.google_pass_id,

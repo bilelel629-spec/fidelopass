@@ -19,6 +19,7 @@ import {
   usesMultiplePointRewards,
 } from '../services/loyalty-progress';
 import { getPointRewardState, resolvePointRewardRedemption } from '../services/point-rewards';
+import { buildVisitMessage, sendVisitWebPush } from '../services/visit-notification';
 
 export const scannersRoutes = new Hono<ApiEnv>();
 
@@ -747,6 +748,7 @@ scannersRoutes.post('/transactions', async (c) => {
   };
   let transactionValue = parsed.data.valeur;
   let transactionNote = 'Scan caisse mobile';
+  let usedReward: string | null = null;
 
   switch (parsed.data.type) {
     case 'ajout_points':
@@ -786,7 +788,8 @@ scannersRoutes.post('/transactions', async (c) => {
           rewardsEarned: 0,
         };
         transactionValue = redemption.reward.seuil;
-        transactionNote = `Récompense utilisée via scan caisse : ${redemption.reward.recompense}`;
+        usedReward = redemption.reward.recompense;
+        transactionNote = `Récompense utilisée via scan caisse : ${usedReward}`;
         break;
       }
       if ((safeClient.recompenses_obtenues ?? 0) <= 0) {
@@ -844,30 +847,12 @@ scannersRoutes.post('/transactions', async (c) => {
     recompenses_obtenues: nextRewards,
   };
 
-  // Message de notification wallet personnalisé selon l'opération
-  const carteFull = safeClient.cartes as { type?: string; tampons_total?: number; points_recompense?: number };
-  const isPoints = carteFull.type === 'points';
-  const newScore = isPoints ? nextPoints : nextTampons;
-  const rewardThreshold = isPoints ? (carteFull.points_recompense || 100) : (carteFull.tampons_total || 10);
-  const remainingToReward = Math.max(0, rewardThreshold - newScore);
-  const rewardJustEarned = nextRewards > (safeClient.recompenses_obtenues ?? 0);
-  let walletMessage: { titre: string; body: string } | undefined;
-  if (parsed.data.type === 'recompense') {
-    walletMessage = { titre: '✅ Récompense utilisée', body: 'Merci de votre fidélité !' };
-  } else if (parsed.data.type === 'reset') {
-    walletMessage = undefined;
-  } else if (rewardJustEarned) {
-    walletMessage = { titre: '🎁 Récompense débloquée !', body: 'Présentez votre carte pour en profiter.' };
-  } else {
-    walletMessage = {
-      titre: isPoints ? '🎉 Points ajoutés !' : '🎉 Nouveau tampon !',
-      body: remainingToReward > 0
-        ? `Plus que ${remainingToReward} avant votre récompense.`
-        : 'Votre récompense est à portée !',
-    };
-  }
-
-  const wallet_update_results = await updateWalletsAfterScannerTransaction(scannerContext.db, safeClient, updatedClient, walletMessage);
+  const visitMessage = parsed.data.type === 'reset' ? undefined : buildVisitMessage(
+    safeClient.cartes, safeClient, updatedClient,
+    parsed.data.type === 'recompense' ? { kind: 'recompense', recompense: usedReward } : { kind: 'ajout', valeur: parsed.data.valeur },
+  );
+  if (visitMessage) void sendVisitWebPush(scannerContext.db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
+  const wallet_update_results = await updateWalletsAfterScannerTransaction(scannerContext.db, safeClient, updatedClient, visitMessage);
 
   return c.json({
     success: true,

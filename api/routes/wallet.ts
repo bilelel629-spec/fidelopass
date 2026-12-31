@@ -244,11 +244,21 @@ walletRoutes.get('/apple/v1/passes/:passTypeIdentifier/:serialNumber', async (c)
     }
   }
 
+  // L'iPhone compare l'ancienne et la nouvelle carte sans savoir pourquoi le solde a changé.
+  const { data: lastMovement } = await createServiceClient()
+    .from('transactions')
+    .select('type')
+    .eq('client_id', serialNumber)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
   try {
     const passBuffer = await generateApplePass(
       carte as Parameters<typeof generateApplePass>[0],
       client as Parameters<typeof generateApplePass>[1],
       latestNotification ?? null,
+      /^(retrait_|reset$)/.test(lastMovement?.type ?? ''),
     );
 
     return new Response(new Uint8Array(passBuffer), {

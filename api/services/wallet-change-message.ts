@@ -3,7 +3,7 @@ import { getActiveScore, getProgramThreshold, getProgramType, type LoyaltyCarteL
 type Balance = LoyaltyClientLike & { nom?: string | null };
 
 /** `%` est réservé au repère d'Apple : il ne doit jamais venir d'un nom ou d'un texte libre. */
-function firstName(nom: string | null | undefined): string {
+export function firstName(nom: string | null | undefined): string {
   return (nom ?? '').replaceAll('%', '').trim().split(/\s+/)[0]?.slice(0, 20) ?? '';
 }
 
@@ -18,7 +18,11 @@ export function getWalletChangeMessages(
   client: Balance,
   rewardsAvailable: number,
   remaining = Math.max(0, getProgramThreshold(carte) - getActiveScore(carte, client)),
+  corrected = false,
 ) {
+  // Retrait à la main : ni « Nouveau tampon », ni « Récompense utilisée ».
+  if (corrected) return { solde: 'Votre solde a été corrigé : %@.', recompensesDisponibles: 'Récompenses disponibles : %@.' };
+
   const name = firstName(client.nom);
   const comma = name ? `, ${name}` : '';
   const thanks = name ? `Merci ${name}` : 'Merci';

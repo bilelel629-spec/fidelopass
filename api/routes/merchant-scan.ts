@@ -8,9 +8,8 @@ import { pushApplePassUpdate } from '../services/apple-wallet';
 import { sendGoogleWalletMessage, updateGooglePassObject } from '../services/google-wallet';
 import { applyProgressIncrement, applyRewardRedemption, usesMultiplePointRewards } from '../services/loyalty-progress';
 import { getPointRewardState, resolvePointRewardRedemption } from '../services/point-rewards';
-import { sendPersonalizedPushNotifications } from '../services/push';
+import { buildVisitMessage, sendVisitWebPush } from '../services/visit-notification';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
-import { getPublicSiteUrl } from '../utils/public-site-url';
 
 export const merchantScanRoutes = new Hono();
 
@@ -257,41 +256,6 @@ async function updateWalletsAfterScan(
   }
 }
 
-async function sendWebPushAfterScan(
-  db: ReturnType<typeof createServiceClient>,
-  clientId: string,
-  carteLogoUrl: string | null | undefined,
-  title: string,
-  body: string,
-) {
-  try {
-    const { data: subscriptions } = await db
-      .from('web_push_subscriptions')
-      .select('endpoint, p256dh, auth, carte_id, client_id')
-      .eq('client_id', clientId)
-      .eq('enabled', true);
-
-    if (!subscriptions?.length) return;
-
-    const siteUrl = getPublicSiteUrl();
-    const recipients = subscriptions.map((sub) => ({
-      endpoint: sub.endpoint,
-      p256dh: sub.p256dh,
-      auth: sub.auth,
-      clickUrl: `${siteUrl}/carte/${sub.carte_id}/web?client=${sub.client_id}`,
-    }));
-
-    await sendPersonalizedPushNotifications(
-      recipients,
-      title,
-      body,
-      carteLogoUrl ?? undefined,
-    );
-  } catch (error) {
-    console.warn('[merchant-scan web-push]', error instanceof Error ? error.message : error);
-  }
-}
-
 function applyClientStateGuard<T extends { eq: (column: string, value: unknown) => T }>(
   query: T,
   client: ScanClient,
@@ -436,26 +400,9 @@ async function handleAddPoint(c: Context) {
     tampons_actuels: nextTampons,
     recompenses_obtenues: nextRewards,
   };
-  const carteData = safeClient.cartes as { id: string; type?: string; nom?: string; logo_url?: string | null; tampons_total?: number; points_recompense?: number };
-  const isPoints = carteData.type === 'points';
-  const scoreValue = isPoints ? updatedClient.points_actuels : updatedClient.tampons_actuels;
-  const threshold = isPoints ? (carteData.points_recompense || 100) : (carteData.tampons_total || 10);
-  const remaining = Math.max(0, threshold - scoreValue);
-  const rewardsAvail = updatedClient.recompenses_obtenues ?? 0;
-  const scanMessage = rewardsAvail > 0
-    ? {
-        titre: '🎁 Récompense débloquée !',
-        body: 'Présentez votre carte pour en profiter.',
-      }
-    : {
-        titre: isPoints ? '🎉 Points ajoutés !' : '🎉 Nouveau tampon !',
-        body: remaining > 0
-          ? `Plus que ${remaining} avant votre récompense.`
-          : 'Votre récompense est à portée !',
-      };
-
-  void updateWalletsAfterScan(db, safeClient, updatedClient, scanMessage);
-  void sendWebPushAfterScan(db, safeClient.id, carteData.logo_url, scanMessage.titre, scanMessage.body);
+  const visitMessage = buildVisitMessage(safeClient.cartes, safeClient, updatedClient, { kind: 'ajout', valeur });
+  void updateWalletsAfterScan(db, safeClient, updatedClient, visitMessage);
+  void sendVisitWebPush(db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
 
   return c.json({
     success: true,
@@ -573,14 +520,9 @@ async function handleUseReward(c: Context) {
     tampons_actuels: nextTampons,
     recompenses_obtenues: nextRewards,
   };
-  const carteDataReward = safeClient.cartes as { id: string; type?: string; nom?: string; logo_url?: string | null };
-  const rewardMessage = {
-    titre: '✅ Récompense utilisée',
-    body: 'Merci de votre fidélité !',
-  };
-
-  void updateWalletsAfterScan(db, safeClient, updatedClient, rewardMessage);
-  void sendWebPushAfterScan(db, safeClient.id, carteDataReward.logo_url, rewardMessage.titre, rewardMessage.body);
+  const visitMessage = buildVisitMessage(safeClient.cartes, safeClient, updatedClient, { kind: 'recompense', recompense: selectedPointReward?.recompense });
+  void updateWalletsAfterScan(db, safeClient, updatedClient, visitMessage);
+  void sendVisitWebPush(db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
 
   return c.json({
     success: true,

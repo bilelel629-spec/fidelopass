@@ -78,41 +78,6 @@ async function sendOne(target: WebPushTarget, title: string, body: string, click
 }
 
 /**
- * Envoie une notification web push native.
- * Les "tokens" retournés restent les endpoints pour garder les routes simples.
- */
-export async function sendPushNotification(
-  targets: WebPushTarget[],
-  title: string,
-  body: string,
-  clickUrl = '/',
-  iconUrl?: string,
-): Promise<PushResult> {
-  if (targets.length === 0) return { successCount: 0, successfulTokens: [], invalidTokens: [] };
-  if (!ensureWebPushConfigured()) return { successCount: 0, successfulTokens: [], invalidTokens: [] };
-
-  const successfulTokens: string[] = [];
-  const invalidTokens: string[] = [];
-
-  await Promise.allSettled(
-    targets.map(async (target) => {
-      try {
-        await sendOne(target, title, body, clickUrl, iconUrl);
-        successfulTokens.push(target.endpoint);
-      } catch (error) {
-        if (isInvalidSubscriptionError(error)) {
-          invalidTokens.push(target.endpoint);
-          return;
-        }
-        console.error('[web-push] Erreur envoi:', error);
-      }
-    }),
-  );
-
-  return { successCount: successfulTokens.length, successfulTokens, invalidTokens };
-}
-
-/**
  * Envoie une notification personnalisée à chaque abonnement avec son propre URL.
  */
 export async function sendPersonalizedPushNotifications(

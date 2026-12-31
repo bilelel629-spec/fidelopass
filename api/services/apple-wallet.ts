@@ -242,6 +242,8 @@ export async function generateApplePass(
   carte: CarteData,
   client: ClientData,
   walletMessage?: WalletMessage | null,
+  /** Le dernier mouvement est un retrait fait par le commerçant. */
+  corrected = false,
 ): Promise<Buffer> {
   const barcodeType = carte.barcode_type ?? 'CODE128';
   const barcodeValue = getWalletScanCode(client);
@@ -283,6 +285,7 @@ export async function generateApplePass(
     client,
     availableRewardCount,
     pointRewardState?.next_reward?.points_manquants,
+    corrected,
   );
   const vipText = (carte.vip_tiers ?? [])
     .filter((tier) => tier?.nom && tier?.seuil)

@@ -310,7 +310,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
       return c.json({ error: 'Impossible d’activer votre mois gratuit.' }, 500);
     }
     if (!activated) return c.json({ error: 'Ce commerce ne peut pas bénéficier de cette offre.' }, 409);
-    return c.json({ url: `${PUBLIC_SITE_URL}/dashboard?tour=1`, trialEndsAt: expiration });
+    return c.json({ url: `${PUBLIC_SITE_URL}/onboarding?tour=1`, trialEndsAt: expiration });
   }
 
   if (isAccompagnementOnly) {
@@ -375,7 +375,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
   }
 
   const successUrl = isPlanCheckout
-    ? `${PUBLIC_SITE_URL}/dashboard?tour=1`
+    ? `${PUBLIC_SITE_URL}/onboarding?tour=1`
     : `${PUBLIC_SITE_URL}/dashboard/parametres?tab=abonnement&checkout=success`;
   const cancelUrl = isPlanCheckout
     ? `${PUBLIC_SITE_URL}/abonnement/choix?cancelled=1`

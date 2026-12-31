@@ -4,7 +4,7 @@
 // navigation normale. Signaux fiables retenus :
 //   - `checkout=success` dans l'URL (posé par les success_url Stripe : changement de
 //     plan, accompagnement, parcours revendeur) ;
-//   - `/dashboard?tour=1` AVEC un referrer Stripe (retour du paiement d'un nouvel
+//   - `?tour=1` AVEC un referrer Stripe (retour du paiement d'un nouvel
 //     abonnement — distingue un vrai paiement d'une simple connexion non-onboardée) ;
 //   - page `/r/success` avec un `session_id` Stripe (inscription via revendeur).
 // Déduplique via sessionStorage pour ne pas compter deux fois au rechargement.

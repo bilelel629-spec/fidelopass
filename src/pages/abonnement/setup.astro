@@ -26,7 +26,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
           <p class="text-xs uppercase tracking-[0.16em] text-slate-400 font-semibold">Plan sélectionné</p>
           <p id="summary-plan" class="text-slate-900 font-semibold mt-2">—</p>
+          <p id="summary-price" class="hidden text-slate-900 text-2xl font-bold mt-2"></p>
           <p id="summary-billing" class="text-slate-500 text-sm mt-1">—</p>
+          <p id="summary-today" class="hidden text-emerald-700 text-sm font-medium mt-1"></p>
         </div>
 
         <div class="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -66,9 +68,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             Continuer vers Stripe →
           </button>
         </div>
-        <p class="mt-3 text-center text-xs text-slate-400">
-          <a href="/dashboard" class="underline hover:text-slate-600 transition-colors">Passer cette étape et commencer seul</a>
-        </p>
       </div>
     </div>
   </section>
@@ -210,7 +209,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     }).then((r) => r.json()).catch(() => ({})), BILLING_CHECK_TIMEOUT_MS).catch(() => ({}));
 
     if (billing?.data?.has_access) {
-      window.location.replace(billing?.data?.onboarding_completed ? '/dashboard/carte' : '/dashboard?tour=1');
+      window.location.replace(billing?.data?.onboarding_completed ? '/dashboard/carte' : '/onboarding');
       return null;
     }
 
@@ -222,6 +221,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       promoMessage.textContent = 'Éligibilité indisponible. Rechargez la page avant d’appliquer un code.';
     }
 
+    void showSelectedPrice(session.access_token);
     return session;
   }
 
@@ -234,7 +234,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
   const eligibilityReady = requireSessionAndBilling();
 
-  async function refreshSelectionFromPricingConfig(sessionToken: string, selection: Selection): Promise<Selection | null> {
+  /** Tarif actuel du plan choisi ; `undefined` si la lecture échoue. */
+  async function readSelectedPrice(sessionToken: string, selection: Selection): Promise<{ available?: boolean; amountCents?: number } | null | undefined> {
     try {
       const res = await fetch(`${API}/api/checkout/pricing-config?currency=${selection.currency}`, {
         headers: {
@@ -242,7 +243,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           'Content-Type': 'application/json',
         },
       });
-      if (!res.ok) return selection;
+      if (!res.ok) return undefined;
       const payload = await res.json().catch(() => null);
       const lookup = {
         starter_mensuel: payload?.data?.starter?.monthly,
@@ -253,12 +254,37 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         business_annuel_once: payload?.data?.business?.annual ?? payload?.data?.business?.annual_once,
       } as const;
       const slot = `${selection.plan}_${selection.mode === 'annual' ? 'annuel_once' : 'mensuel'}` as keyof typeof lookup;
-      const resolved = lookup[slot];
-      if (!resolved?.available) return null;
-      return selection;
+      return lookup[slot] ?? null;
     } catch {
-      return selection;
+      return undefined;
     }
+  }
+
+  async function showSelectedPrice(sessionToken: string) {
+    const selection = loadSelection();
+    if (!selection) return;
+    const price = await readSelectedPrice(sessionToken, selection);
+    if (!price?.amountCents) return;
+    const amount = new Intl.NumberFormat('fr-FR', {
+      style: 'currency',
+      currency: selection.currency.toUpperCase(),
+      minimumFractionDigits: price.amountCents % 100 ? 2 : 0,
+    }).format(price.amountCents / 100);
+    const priceEl = document.getElementById('summary-price') as HTMLParagraphElement;
+    priceEl.textContent = `${amount} / ${selection.mode === 'annual' ? 'an' : 'mois'}`;
+    priceEl.classList.remove('hidden');
+    if (hasUsedTrial === null) return;
+    const todayEl = document.getElementById('summary-today') as HTMLParagraphElement;
+    todayEl.textContent = hasUsedTrial
+      ? 'Votre essai gratuit a déjà été utilisé : ce montant est réglé aujourd’hui.'
+      : 'Rien à payer aujourd’hui. Ce tarif s’applique à la fin de l’essai gratuit.';
+    todayEl.classList.remove('hidden');
+  }
+
+  async function refreshSelectionFromPricingConfig(sessionToken: string, selection: Selection): Promise<Selection | null> {
+    const price = await readSelectedPrice(sessionToken, selection);
+    // Lecture impossible : on laisse le serveur trancher au moment du paiement.
+    return price === undefined || price?.available ? selection : null;
   }
 
   checkoutBtn.addEventListener('click', async () => {

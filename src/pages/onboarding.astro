@@ -15,51 +15,44 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <section class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-6 sm:p-8">
         <div class="flex items-center justify-between gap-3 mb-5">
           <div>
-            <p class="text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-sky-700/75">Configuration rapide</p>
+            <p class="text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-sky-700/75">Bienvenue</p>
             <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
-              Configurez votre commerce
+              Comment s’appelle votre commerce ?
             </h1>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="w-9 h-9 rounded-full bg-indigo-600 text-white text-sm font-bold flex items-center justify-center">1</span>
           </div>
         </div>
 
         <p class="text-slate-500 leading-relaxed mb-6">
-          Enregistrez les informations de base. La création de carte se fait ensuite uniquement dans l’onglet Ma carte.
+          C’est le nom que vos clients verront. Ensuite, vous créez votre carte.
         </p>
 
         <form id="commerce-form" class="flex flex-col gap-4">
           <div>
             <label class="label" for="nom">Nom du commerce *</label>
-            <input id="nom" type="text" class="input" placeholder="Ex: BLF Coffee, Maison Sara, Studio Nova..." required />
+            <input id="nom" type="text" class="input" placeholder="Ex: BLF Coffee, Maison Sara, Studio Nova..." minlength="2" autocomplete="organization" required />
           </div>
 
           <div>
-            <label class="label" for="adresse">Adresse complète</label>
+            <label class="label" for="adresse">Adresse (facultatif)</label>
             <input id="adresse" type="text" class="input" placeholder="Ex: 12 rue de la Paix, 75001 Paris" />
-            <p class="text-slate-500 text-xs mt-1">Utilisée pour la géolocalisation Wallet et les rappels à proximité.</p>
+            <p class="text-slate-500 text-xs mt-1">Elle permet de rappeler la carte à vos clients quand ils passent près de chez vous.</p>
           </div>
 
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
-              <label class="label" for="telephone">Téléphone</label>
+              <label class="label" for="telephone">Téléphone (facultatif)</label>
               <input id="telephone" type="tel" class="input" placeholder="06 12 34 56 78" />
             </div>
             <div>
-              <label class="label" for="email-commerce">Email de contact</label>
+              <label class="label" for="email-commerce">Email de contact (facultatif)</label>
               <input id="email-commerce" type="email" class="input" placeholder="contact@moncommerce.fr" />
             </div>
-          </div>
-
-          <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            Après validation, vous serez redirigé vers l’onglet Ma carte pour personnaliser le logo, les couleurs, la bannière, le programme points/tampons et les messages client.
           </div>
 
           <div id="error-commerce" class="hidden text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl px-4 py-3"></div>
 
           <button type="submit" id="btn-commerce" class="btn-primary w-full py-3 mt-1">
-            Enregistrer et ouvrir Ma carte
+            Continuer et créer ma carte
           </button>
         </form>
       </section>
@@ -81,6 +74,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   const SESSION_PROBE_TIMEOUT_MS = Number(import.meta.env.PUBLIC_AUTH_SESSION_PROBE_TIMEOUT_MS ?? 900);
   const BILLING_CHECK_TIMEOUT_MS = Number(import.meta.env.PUBLIC_BILLING_CHECK_TIMEOUT_MS ?? 2200);
   const API_FETCH_TIMEOUT_MS = Number(import.meta.env.PUBLIC_API_FETCH_TIMEOUT_MS ?? 3500);
+  const SAVE_TIMEOUT_MS = 15_000; // la recherche de l'adresse peut prendre quelques secondes
 
   async function getToken(): Promise<string> {
     const sessionResult = await withTimeout(supabase.auth.getSession(), SESSION_PROBE_TIMEOUT_MS).catch(() => null);
@@ -113,6 +107,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   const errorCommerce = document.getElementById('error-commerce') as HTMLDivElement;
   const button = document.getElementById('btn-commerce') as HTMLButtonElement;
   const adresseInput = document.getElementById('adresse') as HTMLInputElement;
+  const buttonLabel = button.textContent?.trim() ?? '';
+  const nomInput = document.getElementById('nom') as HTMLInputElement;
   let commerceExists = false;
 
   initAddressAutocomplete({ input: adresseInput });
@@ -123,7 +119,19 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   }
 
   try {
-    const billing = await api('/api/billing/status', {}, BILLING_CHECK_TIMEOUT_MS);
+    let billing = await api('/api/billing/status', {}, BILLING_CHECK_TIMEOUT_MS);
+    // Au retour de Stripe, l'abonnement peut mettre quelques secondes à être confirmé.
+    const fromCheckout = new URLSearchParams(window.location.search).get('tour') === '1';
+    if (fromCheckout && !billing?.data?.has_access) {
+      button.disabled = true;
+      button.textContent = 'Activation de votre abonnement...';
+      for (let attempt = 0; attempt < 12 && !billing?.data?.has_access; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        billing = await api('/api/billing/status', {}, API_FETCH_TIMEOUT_MS).catch(() => billing);
+      }
+      button.disabled = false;
+      button.textContent = buttonLabel;
+    }
     if (!billing?.data?.has_access) {
       window.location.replace('/abonnement/choix');
     } else if (billing?.data?.onboarding_completed) {
@@ -133,7 +141,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const existingCommerce = await api('/api/commerces/me');
     if (existingCommerce.data) {
       commerceExists = true;
-      (document.getElementById('nom') as HTMLInputElement).value = existingCommerce.data.nom ?? '';
+      // « Mon commerce » est un nom provisoire : le commerçant doit donner le vrai.
+      const nom = String(existingCommerce.data.nom ?? '').trim();
+      if (!nomInput.value) nomInput.value = nom === 'Mon commerce' ? '' : nom;
       adresseInput.value = existingCommerce.data.adresse ?? '';
       (document.getElementById('telephone') as HTMLInputElement).value = existingCommerce.data.telephone ?? '';
       (document.getElementById('email-commerce') as HTMLInputElement).value = existingCommerce.data.email ?? '';
@@ -145,12 +155,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   commerceForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     errorCommerce.classList.add('hidden');
+    const nom = nomInput.value.trim();
+    if (nom.length < 2) {
+      showError('Indiquez le nom de votre commerce.');
+      nomInput.focus();
+      return;
+    }
 
     button.disabled = true;
     button.textContent = 'Enregistrement...';
 
     const payload = {
-      nom: (document.getElementById('nom') as HTMLInputElement).value,
+      nom,
       adresse: adresseInput.value || null,
       ...getAddressPayload(adresseInput),
       telephone: (document.getElementById('telephone') as HTMLInputElement).value || null,
@@ -159,23 +175,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     };
 
     try {
+      if (!commerceExists) commerceExists = Boolean((await api('/api/commerces/me')).data);
       if (commerceExists) {
         await api('/api/commerces/me', {
           method: 'PATCH',
           body: JSON.stringify(payload),
-        });
+        }, SAVE_TIMEOUT_MS);
       } else {
         await api('/api/commerces', {
           method: 'POST',
           body: JSON.stringify(payload),
-        });
+        }, SAVE_TIMEOUT_MS);
       }
 
       window.location.href = '/dashboard/carte?setup=1';
     } catch (error) {
       showError(error instanceof Error ? error.message : 'Erreur lors de la création du commerce.');
       button.disabled = false;
-      button.textContent = 'Continuer';
+      button.textContent = buttonLabel;
     }
   });
 </script>

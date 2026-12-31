@@ -191,21 +191,6 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
     }
   }
 
-  async function markOnboardingCompleted(accessToken: string) {
-    try {
-      await fetch(`${API}/api/commerces/me`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ onboarding_completed: true }),
-      });
-    } catch {
-      // best effort
-    }
-  }
-
   function getCurrentPath() {
     return window.location.pathname;
   }
@@ -251,7 +236,7 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   }
 
-  function startDashboardTour(accessToken: string, startIndex = 0, onboardingCompleted = true) {
+  function startDashboardTour(accessToken: string, startIndex = 0) {
     const style = document.createElement('style');
     style.textContent = `
       .dashboard-tour-highlight {
@@ -309,10 +294,6 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
       window.sessionStorage.removeItem(TOUR_POSTPONED_KEY);
       clearTourUrl();
       await setTourSeen(accessToken, true);
-      if (!onboardingCompleted) {
-        await markOnboardingCompleted(accessToken);
-        window.location.href = '/dashboard/carte?setup=1';
-      }
     };
 
     const dismiss = async () => {
@@ -469,7 +450,15 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
       const payload = await res.json().catch(() => null);
       if (window.sessionStorage.getItem(TOUR_POSTPONED_KEY) === '1' && !isTourForced()) return;
       if (payload?.data?.seen && !isTourForced()) return;
-      startDashboardTour(session.access_token, isTourForced() ? getStepFromUrl() : 0, onboardingCompleted);
+      // La visite ne démarre d'elle-même que sur l'accueil, pour ne pas couper la création de la carte.
+      if (!isTourForced() && getCurrentPath() !== '/dashboard') return;
+      if (!onboardingCompleted) {
+        // Le nom du commerce d'abord : sans lui, les clients verraient « Mon commerce ».
+        window.sessionStorage.removeItem(TOUR_QUERY_KEY);
+        window.location.replace('/onboarding');
+        return;
+      }
+      startDashboardTour(session.access_token, isTourForced() ? getStepFromUrl() : 0);
     } catch {
       // ignore
     }

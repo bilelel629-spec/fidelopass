@@ -781,8 +781,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
       walletClient = {
         id: data.id,
         nom: data.nom,
-        telephone: data.telephone,
-        date_naissance: data.date_naissance ?? remembered.date_naissance ?? null,
+        telephone: remembered.telephone ?? '',
+        date_naissance: remembered.date_naissance || null,
         wallet_code: data.wallet_code,
       };
       refreshPushUi();
@@ -930,7 +930,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Erreur lors de la création');
 
-      walletClient = data.data;
+      // Le serveur ne renvoie jamais le téléphone ni la date : on garde ceux saisis ici.
+      walletClient = { ...data.data, telephone, date_naissance: dateNaissance || null };
       rememberClient(walletClient);
       refreshPushUi();
       checkShowReviewBlock(walletClient.id);

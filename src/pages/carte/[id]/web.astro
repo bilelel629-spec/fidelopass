@@ -370,12 +370,15 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
 
       function rememberClient(client) {
         try {
+          // Le téléphone et la date ne viennent que de ce navigateur, jamais du serveur.
+          const known = JSON.parse(localStorage.getItem(clientStorageKey) || 'null');
+          const saved = known?.id === client.id ? known : {};
           localStorage.setItem(clientStorageKey, JSON.stringify({
             id: client.id,
             nom: client.nom || '',
             wallet_code: client.wallet_code || '',
-            telephone: client.telephone || '',
-            date_naissance: client.date_naissance || '',
+            telephone: saved.telephone || '',
+            date_naissance: saved.date_naissance || '',
           }));
         } catch {
           // Local storage only improves convenience.

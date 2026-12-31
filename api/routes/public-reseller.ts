@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ApiEnv } from '../types';
+import { rateLimit } from '../middleware/rate-limit';
 import { createServiceClient } from '../../src/lib/supabase';
 import { getStripe } from '../services/stripe-billing';
 import {
-  createOrInviteMerchantUser,
   createResellerStripePrice,
   ensureDefaultResellerPublicPrices,
   ensureMerchantCommerce,
@@ -54,14 +54,16 @@ const setupAccountSchema = z.object({
 });
 
 // POST /api/public/reseller/setup-account
-publicResellerRoutes.post('/setup-account', async (c) => {
+// Réservé à la toute première activation d'un compte créé par un revendeur, une fois le paiement validé.
+// Un compte déjà utilisé change son mot de passe uniquement depuis sa boîte mail.
+publicResellerRoutes.post('/setup-account', rateLimit(10, 60_000), async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = setupAccountSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: 'Données invalides. Le mot de passe doit faire au moins 8 caractères.' }, 400);
   const db = createServiceClient();
   const { data: merchant } = await db
     .from('reseller_merchants')
-    .select('merchant_id, merchant_email, subscription_status')
+    .select('id, merchant_id, merchant_email')
     .eq('stripe_checkout_session_id', parsed.data.session_id)
     .single();
   if (!merchant) return c.json({ error: 'Session introuvable.' }, 404);
@@ -72,6 +74,19 @@ publicResellerRoutes.post('/setup-account', async (c) => {
     .eq('id', merchant.merchant_id)
     .single();
   if (!commerce?.user_id) return c.json({ error: 'Compte introuvable.' }, 404);
+  const { data: { user } } = await db.auth.admin.getUserById(commerce.user_id);
+  if (
+    !user
+    || user.last_sign_in_at
+    || !['reseller', 'reseller_invitation'].includes(String(user.user_metadata?.source ?? ''))
+    || user.email?.toLowerCase() !== String(merchant.merchant_email ?? '').toLowerCase()
+  ) {
+    return c.json({ error: 'Ce compte est déjà activé. Connectez-vous, ou utilisez « Mot de passe oublié ».' }, 409);
+  }
+  const session = await getStripe().checkout.sessions.retrieve(parsed.data.session_id).catch(() => null);
+  if (session?.status !== 'complete' || session.metadata?.reseller_merchant_id !== merchant.id) {
+    return c.json({ error: 'Le paiement n’est pas encore confirmé.' }, 402);
+  }
   const { error } = await db.auth.admin.updateUserById(commerce.user_id, {
     password: parsed.data.password,
     email_confirm: true,
@@ -288,23 +303,30 @@ publicResellerRoutes.post('/:slug/start-signup', async (c) => {
   }
 });
 
-publicResellerRoutes.post('/:slug/checkout', async (c) => {
+publicResellerRoutes.post('/:slug/checkout', rateLimit(10, 60_000), async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = publicSignupSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: 'Informations invalides.' }, 400);
 
   const db = createServiceClient();
   try {
-    const reseller = await loadPublicReseller(db, c.req.param('slug'));
+    const reseller = await loadPublicReseller(db, c.req.param('slug') ?? '');
     if (!reseller || reseller.status !== 'approved' || !reseller.public_link_enabled || reseller.public_signup_enabled === false) {
       return c.json({ error: unavailableMessage() }, 403);
     }
+    // L'adresse saisie ne prouve rien : seul le propriétaire connecté peut lier son compte.
+    const token = c.req.header('Authorization')?.match(/^Bearer (.+)$/)?.[1]?.trim();
+    const { data: { user } } = token ? await db.auth.getUser(token) : { data: { user: null } };
+    if (!user?.email || !user.email_confirmed_at) {
+      return c.json({ error: 'Connectez-vous ou créez votre compte pour continuer.', code: 'AUTH_REQUIRED' }, 401);
+    }
+    const email = user.email;
     const publicPrice = await loadPublicPlanOrThrow(db, reseller.id, parsed.data.plan);
     const currency = normalizeCurrency(publicPrice.currency, reseller.currency);
     const { data: referral, error: referralError } = await db.from('reseller_referrals').insert({
       reseller_id: reseller.id,
       merchant_name: parsed.data.commerce_name,
-      merchant_email: parsed.data.email,
+      merchant_email: email,
       plan: parsed.data.plan,
       public_price_cents: publicPrice.public_price_cents,
       platform_fee_cents: publicPrice.platform_fee_cents,
@@ -320,7 +342,7 @@ publicResellerRoutes.post('/:slug/checkout', async (c) => {
       .insert({
         reseller_id: reseller.id,
         merchant_name: parsed.data.commerce_name,
-        merchant_email: parsed.data.email,
+        merchant_email: email,
         merchant_phone: parsed.data.phone ?? null,
         country: parsed.data.country ?? reseller.country ?? null,
         plan: parsed.data.plan,
@@ -336,23 +358,10 @@ publicResellerRoutes.post('/:slug/checkout', async (c) => {
       .single();
     if (merchantError || !resellerMerchant) throw new Error(merchantError?.message ?? 'Rattachement impossible.');
 
-    // Nouveau parcours : l'utilisateur est authentifié avant le checkout.
-    // Ancien parcours (compat) : on envoie une invitation email.
-    const authHeader = c.req.header('Authorization');
-    let preAuthUserId: string | null = null;
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      const { data: { user } } = await db.auth.getUser(token);
-      preAuthUserId = user?.id ?? null;
-    }
-
-    const account = preAuthUserId
-      ? { userId: preAuthUserId, created: false, invited: false }
-      : await createOrInviteMerchantUser(db, parsed.data.email, parsed.data.commerce_name, 'invite');
     const commerceId = await ensureMerchantCommerce(db, {
-      ownerUserId: account.userId,
+      ownerUserId: user.id,
       commerceName: parsed.data.commerce_name,
-      email: parsed.data.email,
+      email,
       phone: parsed.data.phone ?? null,
       country: parsed.data.country ?? reseller.country ?? null,
       resellerId: reseller.id,
@@ -366,7 +375,7 @@ publicResellerRoutes.post('/:slug/checkout', async (c) => {
 
     const stripe = getStripe();
     const customer = await stripe.customers.create({
-      email: parsed.data.email,
+      email,
       name: parsed.data.commerce_name,
       metadata: {
         reseller_id: reseller.id,
@@ -435,14 +444,14 @@ publicResellerRoutes.post('/:slug/checkout', async (c) => {
   }
 });
 
-publicResellerRoutes.post('/:slug/manual-request', async (c) => {
+publicResellerRoutes.post('/:slug/manual-request', rateLimit(10, 60_000), async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = publicSignupSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: 'Informations invalides.' }, 400);
 
   const db = createServiceClient();
   try {
-    const reseller = await loadPublicReseller(db, c.req.param('slug'));
+    const reseller = await loadPublicReseller(db, c.req.param('slug') ?? '');
     if (!reseller || reseller.status !== 'approved' || !reseller.public_link_enabled || reseller.public_signup_enabled === false) {
       return c.json({ error: unavailableMessage() }, 403);
     }

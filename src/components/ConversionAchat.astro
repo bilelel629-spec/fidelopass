@@ -32,7 +32,7 @@
       if (typeof window.gtag !== 'function') return;
       window.gtag('event', 'conversion', {
         send_to: 'AW-18226371029/WwjpCO_dwrwcENWzgfND',
-        transaction_id: sessionId,
+        transaction_id: sessionId.slice(-16),
       });
     } catch (e) {}
   })();

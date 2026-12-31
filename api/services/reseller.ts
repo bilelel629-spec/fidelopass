@@ -344,14 +344,17 @@ export async function findUserIdByEmail(
   return null;
 }
 
+export const EXISTING_ACCOUNT_MESSAGE =
+  'Un compte Fidelopass existe déjà avec cette adresse. Ce commerçant doit se connecter lui-même depuis votre lien public.';
+
+/** Un compte existant n'est jamais repris : seul son propriétaire connecté peut le rattacher à un revendeur. */
 export async function createOrInviteMerchantUser(
   db: ReturnType<typeof createServiceClient>,
   email: string,
   commerceName: string,
   mode: 'direct' | 'invite',
 ) {
-  const existingUserId = await findUserIdByEmail(db, email);
-  if (existingUserId) return { userId: existingUserId, created: false };
+  if (await findUserIdByEmail(db, email)) throw new Error(EXISTING_ACCOUNT_MESSAGE);
 
   if (mode === 'invite') {
     const redirectTo = `${(process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '')}/login`;
@@ -424,13 +427,25 @@ export async function ensureMerchantCommerce(
     platformFeeCents: number;
   },
 ) {
-  const { data: existing } = await db
+  const { data: existing, error: existingError } = await db
     .from('commerces')
-    .select('id, nom')
+    .select('id, nom, billing_status, reseller_id, partner_id, plan_override, trial_ends_at, billing_access_ends_at')
     .eq('user_id', params.ownerUserId)
     .maybeSingle();
+  if (existingError) throw new Error('Impossible de vérifier le commerce.');
 
   if (existing?.id) {
+    const future = (value: string | null) => Boolean(value) && new Date(value!).getTime() > Date.now();
+    if (
+      ['active', 'trialing', 'past_due'].includes(String(existing.billing_status ?? ''))
+      || (existing.reseller_id && existing.reseller_id !== params.resellerId)
+      || existing.partner_id
+      || existing.plan_override
+      || future(existing.trial_ends_at)
+      || future(existing.billing_access_ends_at)
+    ) {
+      throw new Error('Ce compte possède déjà un commerce actif sur Fidelopass. Contactez le support pour le rattacher à ce revendeur.');
+    }
     await db
       .from('commerces')
       .update({

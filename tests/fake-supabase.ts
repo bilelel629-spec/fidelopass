@@ -1,0 +1,58 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+
+export type Row = Record<string, any>;
+export type Write = { method: string; path: string; body: any };
+
+/** Supabase simulé : filtres « eq », comptes, et journal de toutes les écritures reçues. */
+export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], tokens: Record<string, string>) {
+  const writes: Write[] = [];
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url!, 'http://localhost');
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const body = raw ? JSON.parse(raw) : null;
+    const send = (status: number, value: unknown) =>
+      response.writeHead(status, { 'Content-Type': 'application/json' }).end(value === undefined ? '' : JSON.stringify(value));
+    const method = request.method!;
+    if (method !== 'GET' && method !== 'HEAD') writes.push({ method, path: url.pathname, body });
+
+    if (url.pathname === '/auth/v1/user') {
+      const user = users.find((item) => item.id === tokens[(request.headers.authorization ?? '').slice(7)]);
+      return user ? send(200, user) : send(401, { code: 401, msg: 'invalid' });
+    }
+    if (url.pathname === '/auth/v1/admin/users' && method === 'GET') return send(200, { users });
+    if (url.pathname.startsWith('/auth/v1/admin/users/')) {
+      const user = users.find((item) => url.pathname.endsWith(item.id));
+      return user ? send(200, user) : send(404, { code: 404, msg: 'not found' });
+    }
+    if (url.pathname.startsWith('/auth/')) return send(400, { code: 400, msg: 'refusé par la simulation' });
+
+    const table = url.pathname.replace('/rest/v1/', '');
+    let rows: Row[];
+    if (method === 'POST') {
+      rows = [body].flat().map((row: Row) => ({ id: `new-${table}`, ...row }));
+    } else {
+      rows = (tables[table] ?? []).filter((row) => [...url.searchParams].every(([key, value]) =>
+        !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
+      if (method === 'PATCH') rows = rows.map((row) => ({ ...row, ...body }));
+    }
+    if ((request.headers.accept ?? '').includes('pgrst.object')) {
+      return rows.length === 1 ? send(200, rows[0]) : send(406, { code: 'PGRST116', details: `${rows.length} rows`, message: 'not single' });
+    }
+    return send(200, rows);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address() as { port: number };
+  const base = `http://127.0.0.1:${address.port}`;
+  Object.assign(process.env, {
+    SUPABASE_URL: base, PUBLIC_SUPABASE_URL: base, SUPABASE_ANON_KEY: 'fixture', PUBLIC_SUPABASE_ANON_KEY: 'fixture',
+    SUPABASE_SERVICE_ROLE_KEY: 'fixture', STRIPE_SECRET_KEY: 'sk_test_fixture', BREVO_API_KEY: '', NODE_ENV: 'test',
+  });
+  return { writes, close: () => server.close() };
+}
+
+export const json = (body: unknown, headers: Record<string, string> = {}) => ({
+  method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+});

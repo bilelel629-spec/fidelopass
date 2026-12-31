@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto';
 import { createServiceClient } from '../../src/lib/supabase';
 import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
+import { allowAttempt, rateLimit, recordFailure } from '../middleware/rate-limit';
 import { getPlanLimits } from './commerces';
 import { pushApplePassUpdate } from '../services/apple-wallet';
 import { updateGooglePassObject } from '../services/google-wallet';
@@ -27,6 +28,16 @@ function generateWalletCode() {
   return `FID-${randomBytes(5).toString('hex').slice(0, 8).toUpperCase()}`;
 }
 
+/** Prénom comparable : sans accents, sans majuscules, premier mot seulement. */
+function firstNameKey(nom: unknown): string {
+  return String(nom ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase().split(/\s+/)[0] ?? '';
+}
+
+/** Ce que la page publique a le droit de recevoir : ni téléphone, ni e-mail, ni date de naissance, ni jeton. */
+function publicClient(client: { id: string; nom: string | null; wallet_code: string | null; push_enabled?: boolean | null }) {
+  return { id: client.id, nom: client.nom, wallet_code: client.wallet_code, push_enabled: Boolean(client.push_enabled) };
+}
+
 /** GET /api/clients/public/:id — État minimal du client pour la page carte publique */
 clientsRoutes.get('/public/:id', async (c) => {
   const clientId = c.req.param('id') ?? '';
@@ -40,8 +51,6 @@ clientsRoutes.get('/public/:id', async (c) => {
     .select(`
       id,
       nom,
-      telephone,
-      date_naissance,
       wallet_code,
       push_enabled,
       carte_id,
@@ -72,8 +81,6 @@ clientsRoutes.get('/public/:id', async (c) => {
     data: {
       id: data.id,
       nom: data.nom,
-      telephone: data.telephone,
-      date_naissance: data.date_naissance,
       wallet_code: data.wallet_code,
       push_enabled: Boolean(data.push_enabled),
       points_actuels: data.points_actuels,
@@ -217,7 +224,7 @@ clientsRoutes.get('/', authMiddleware, paidMiddleware, async (c) => {
 });
 
 /** POST /api/clients — Crée un client (lors de l'ajout au Wallet) */
-clientsRoutes.post('/', async (c) => {
+clientsRoutes.post('/', rateLimit(20, 60_000), async (c) => {
   const body = await c.req.json().catch(() => null);
 
   const schema = z.object({
@@ -278,54 +285,19 @@ clientsRoutes.post('/', async (c) => {
     return c.json({ error: 'Erreur lors de la vérification du client' }, 500);
   }
 
+  // Le numéro seul ne prouve pas l'identité : on ne montre rien et on ne modifie jamais la fiche existante.
   if (existingClient) {
-    const nextFcmToken = parsed.data.fcm_token ?? existingClient.fcm_token;
-    const pushEnabled = Boolean(nextFcmToken) && (parsed.data.push_consent || existingClient.push_enabled);
-
-    const { data: updatedClient, error: updateError } = await db
-      .from('clients')
-      .update({
-        nom: parsed.data.nom,
-        telephone: normalizedPhone,
-        telephone_e164: normalizedPhoneE164,
-        email: parsed.data.email ?? existingClient.email,
-        date_naissance: parsed.data.date_naissance ?? existingClient.date_naissance ?? null,
-        fcm_token: nextFcmToken,
-        push_enabled: pushEnabled,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', existingClient.id)
-      .select()
-      .single();
-
-    if (updateError && updateError.message?.includes('date_naissance')) {
-      const { data: fallbackUpdatedClient, error: fallbackUpdateError } = await db
-        .from('clients')
-        .update({
-          nom: parsed.data.nom,
-          telephone: normalizedPhone,
-          telephone_e164: normalizedPhoneE164,
-          email: parsed.data.email ?? existingClient.email,
-          fcm_token: nextFcmToken,
-          push_enabled: pushEnabled,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existingClient.id)
-        .select()
-        .single();
-
-      if (fallbackUpdateError || !fallbackUpdatedClient) {
-        return c.json({ error: 'Erreur lors de la mise à jour du client' }, 500);
-      }
-
-      return c.json({ data: fallbackUpdatedClient, existing: true });
+    const attemptKey = `client-recovery:${existingClient.id}`;
+    const sameName = firstNameKey(parsed.data.nom) !== '' && firstNameKey(parsed.data.nom) === firstNameKey(existingClient.nom);
+    const sameBirthdate = !existingClient.date_naissance || existingClient.date_naissance === parsed.data.date_naissance;
+    if (!allowAttempt(attemptKey, 5) || !sameName || !sameBirthdate) {
+      recordFailure(attemptKey, 60 * 60_000);
+      return c.json({
+        error: 'Ce numéro a déjà une carte ici. Pour la retrouver, indiquez le même prénom et la même date de naissance qu’à votre inscription, ou demandez au commerce.',
+        code: 'CLIENT_EXISTS',
+      }, 409);
     }
-
-    if (updateError || !updatedClient) {
-      return c.json({ error: 'Erreur lors de la mise à jour du client' }, 500);
-    }
-
-    return c.json({ data: updatedClient, existing: true });
+    return c.json({ data: publicClient(existingClient), existing: true });
   }
 
   // Vérification limite de cartes selon plan uniquement pour une nouvelle carte client.
@@ -398,7 +370,7 @@ clientsRoutes.post('/', async (c) => {
       .catch((err) => console.error('[clients] scheduleSMS bienvenue:', err));
   }
 
-  return c.json({ data }, 201);
+  return c.json({ data: publicClient(data) }, 201);
 });
 
 /** PATCH /api/clients/:id/adjust — Ajustement manuel du score (+ ou -) par le commerçant */

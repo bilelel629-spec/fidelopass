@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test';
+import { Hono } from 'hono';
+import { fakeSupabase, json, type Row } from './fake-supabase';
+
+const card = '00000000-0000-4000-8000-000000000001';
+const person = (id: string, telephone: string, extra: Row = {}) => ({
+  id, carte_id: card, commerce_id: 'shop', point_vente_id: 'point', nom: 'Zoé Martin', telephone, telephone_e164: `+33${telephone.slice(1)}`,
+  email: 'private@example.test', date_naissance: '1990-05-12', wallet_code: `FID-${id}`, apple_auth_token: 'jeton-secret', fcm_token: 'appareil', push_enabled: true,
+  cartes: { id: card, actif: true, type: 'tampons', tampons_total: 10 }, ...extra,
+});
+const tables = {
+  cartes: [{ id: card, commerce_id: 'shop', point_vente_id: 'point', actif: true, type: 'tampons' }],
+  commerces: [{ id: 'shop', plan: 'pro', nom: 'Boutique' }],
+  clients: [person('DATE', '0600000001'), person('NODATE', '0600000002', { date_naissance: null }), person('BRUTE', '0600000003')],
+};
+let app: Hono;
+let fake: Awaited<ReturnType<typeof fakeSupabase>>;
+before(async () => {
+  fake = await fakeSupabase(tables, [], {});
+  const { clientsRoutes } = await import('../api/routes/clients');
+  app = new Hono().route('/clients', clientsRoutes) as Hono;
+});
+after(() => fake.close());
+beforeEach(() => { fake.writes.length = 0; });
+
+const join = (telephone: string, nom: string, date_naissance?: string) => app.request('/clients',
+  json({ carte_id: card, telephone, nom, date_naissance, email: 'pirate@example.test', fcm_token: 'pirate' }, { 'x-forwarded-for': `${Math.random()}` }));
+const privateWords = /private@|jeton-secret|appareil|1990-05-12|0600000/;
+
+test('connaître un numéro ne montre pas la fiche et ne la modifie pas', async () => {
+  for (const [nom, date] of [['Pirate', undefined], ['Zoé', undefined], ['Pirate', '1990-05-12']] as const) {
+    const response = await join('0600000001', nom, date);
+    const text = await response.text();
+    assert.equal(response.status, 409);
+    assert.doesNotMatch(text, privateWords);
+    assert.doesNotMatch(text, /FID-|Martin/);
+  }
+  assert.deepEqual(fake.writes, []);
+});
+
+test('le vrai client retrouve sa carte, sans que sa fiche soit modifiée ni exposée', async () => {
+  for (const [telephone, nom, date, code] of [
+    ['06 00 00 00 01', ' zoe ', '1990-05-12', 'FID-DATE'], ['+33600000002', 'ZOÉ', undefined, 'FID-NODATE'],
+  ] as const) {
+    const response = await join(telephone, nom, date);
+    const text = await response.text();
+    assert.equal(response.status, 200, text);
+    assert.equal(JSON.parse(text).data.wallet_code, code);
+    assert.doesNotMatch(text, privateWords);
+  }
+  assert.deepEqual(fake.writes, []);
+});
+
+test('les essais répétés sur une même fiche sont bloqués, même en changeant de connexion', async () => {
+  for (let attempt = 0; attempt < 5; attempt += 1) assert.equal((await join('0600000003', 'Zoé', `1980-01-0${attempt + 1}`)).status, 409);
+  assert.equal((await join('0600000003', 'Zoé', '1990-05-12')).status, 409);
+});
+
+test('une nouvelle carte est créée normalement, sans renvoyer les données privées', async () => {
+  const response = await join('0600000009', 'Léo', '2000-01-01');
+  const { data } = await response.json();
+  assert.equal(response.status, 201);
+  assert.deepEqual(Object.keys(data).sort(), ['id', 'nom', 'push_enabled', 'wallet_code']);
+  assert.equal(fake.writes.filter((write) => write.path === '/rest/v1/clients').length, 1);
+});
+
+test('la carte publique ne donne ni téléphone ni date de naissance', async () => {
+  const response = await app.request(`/clients/public/DATE?carte_id=${card}`);
+  const text = await response.text();
+  assert.equal(response.status, 200, text);
+  assert.doesNotMatch(text, privateWords);
+});

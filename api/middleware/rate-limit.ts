@@ -13,7 +13,7 @@ setInterval(() => {
   for (const [key, entry] of store.entries()) {
     if (now > entry.resetAt) store.delete(key);
   }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 /**
  * Middleware de rate limiting par IP.
@@ -44,4 +44,16 @@ export function rateLimit(limit: number, windowMs: number) {
 
     await next();
   };
+}
+
+/** Compte les échecs par sujet (et non par adresse IP) : vrai tant que la limite n'est pas dépassée. */
+export function allowAttempt(key: string, limit: number): boolean {
+  const entry = store.get(key);
+  return !entry || Date.now() > entry.resetAt || entry.count < limit;
+}
+
+export function recordFailure(key: string, windowMs: number): void {
+  const entry = store.get(key);
+  if (!entry || Date.now() > entry.resetAt) store.set(key, { count: 1, resetAt: Date.now() + windowMs });
+  else entry.count += 1;
 }

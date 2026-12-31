@@ -10,6 +10,8 @@ import {
   calculatePublicResellerPricing,
   calculateResellerPricing,
   createOrInviteMerchantUser,
+  EXISTING_ACCOUNT_MESSAGE,
+  findUserIdByEmail,
   createResellerStripePrice,
   ensureDefaultResellerPublicPrices,
   ensureMerchantCommerce,
@@ -426,6 +428,7 @@ resellerRoutes.post('/merchants', async (c) => {
     return c.json({ error: parsed.error.errors[0]?.message ?? 'Données commerçant invalides.' }, 400);
   }
   const db = createServiceClient();
+  if (await findUserIdByEmail(db, parsed.data.email)) return c.json({ error: EXISTING_ACCOUNT_MESSAGE }, 409);
   const setting = await getResellerPlanSetting(db, reseller.id, parsed.data.plan);
   const pricing = calculateResellerPricing(parsed.data.plan, parsed.data.price_cents, setting);
   const isOnlinePayment = parsed.data.payment_mode === 'stripe_direct' || parsed.data.payment_mode === 'stripe_connect';

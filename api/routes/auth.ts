@@ -52,6 +52,17 @@ async function findUserByEmail(email: string) {
   }
 }
 
+/** Le compte possède-t-il déjà un commerce, un accès d'équipe, un espace revendeur ou partenaire ? */
+async function ownsData(userId: string): Promise<boolean> {
+  const found = await Promise.all(['commerces', 'commerce_members', 'resellers', 'partner_users'].map(async (table) => {
+    const { data, error } = await supabaseAdmin.from(table).select('user_id').eq('user_id', userId).limit(1);
+    // Une table absente de la base ne contient rien ; toute autre erreur bloque l'effacement.
+    if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
+    return (data?.length ?? 0) > 0;
+  }));
+  return found.includes(true);
+}
+
 async function generateRegistrationCode(email: string, password: string) {
   const publicSiteUrl = (getPublicSiteUrl() || 'https://www.fidelopass.com').replace(/\/$/, '');
   return supabaseAdmin.auth.admin.generateLink({
@@ -83,6 +94,17 @@ async function handleRegisterRequest(body: unknown) {
         payload: {
           error: 'Cette adresse email est déjà confirmée. Connectez-vous pour continuer.',
           code: 'EMAIL_ALREADY_CONFIRMED',
+        },
+      };
+    }
+
+    // Effacer un compte efface aussi ses commerces : seule une inscription encore vide peut repartir de zéro.
+    if (existingUser && await ownsData(existingUser.id)) {
+      return {
+        status: 409,
+        payload: {
+          error: 'Un compte existe déjà pour cette adresse. Utilisez « Mot de passe oublié » pour l’activer.',
+          code: 'ACCOUNT_NOT_ACTIVATED',
         },
       };
     }

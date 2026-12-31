@@ -139,3 +139,22 @@ export function applyScoreReset(
     rewardsEarned: 0,
   };
 }
+
+export type ScoreRemoval =
+  | { ok: true; newScore: number; rewards: number; takesRewardBack: boolean }
+  | { ok: false; score: number };
+
+/**
+ * Retrait à la main. Quand le dernier ajout a complété la carte, le solde est reparti de zéro
+ * et une récompense a été donnée : la corriger, c'est reprendre cette récompense.
+ */
+export function planScoreRemoval(carte: LoyaltyCarteLike, client: LoyaltyClientLike, amount: number): ScoreRemoval {
+  const score = getActiveScore(carte, client);
+  const rewards = asPositiveInteger(client.recompenses_obtenues);
+  if (amount <= score) return { ok: true, newScore: score - amount, rewards, takesRewardBack: false };
+  const reopened = score + getProgramThreshold(carte);
+  if (!usesMultiplePointRewards(carte) && rewards > 0 && amount <= reopened) {
+    return { ok: true, newScore: reopened - amount, rewards: rewards - 1, takesRewardBack: true };
+  }
+  return { ok: false, score };
+}

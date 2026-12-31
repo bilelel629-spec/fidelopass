@@ -447,6 +447,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   import { authFetch } from '../../lib/api';
   import { supabase } from '../../lib/supabase';
   import { isProPlan, planLabel } from '../../lib/dashboard-config';
+  import { movementRow, type Movement } from '../../lib/customer-activity';
   import { toDataURL } from 'qrcode';
 
   function escapeHtml(value: unknown) {
@@ -809,11 +810,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   }
 
-  const ACTIVITY_LABELS: Record<string, string> = {
-    ajout_tampon: 'Tampon ajouté', ajout_points: 'Points ajoutés', recompense: 'Récompense utilisée',
-    retrait_tampon: 'Tampon retiré', retrait_points: 'Points retirés', reset: 'Compteur remis à zéro',
-  };
-
   async function loadRecentTransactions() {
     try {
       const res = await authFetch('/api/transactions?limit=5');
@@ -828,18 +824,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         return;
       }
 
-      container.innerHTML = data.map((t: { type: string; valeur: number; created_at: string }) => `
-        <div class="flex items-center justify-between border-b border-slate-200 py-3 last:border-0">
-          <div class="flex items-center gap-3">
-            <span class="w-2 h-2 rounded-full ${t.type === 'ajout_tampon' ? 'bg-indigo-400' : t.type === 'ajout_points' ? 'bg-cyan-400' : 'bg-emerald-400'}"></span>
-            <span class="text-slate-700 text-sm">${escapeHtml(ACTIVITY_LABELS[t.type] ?? t.type.replaceAll('_', ' '))}</span>
-          </div>
-          <div class="flex items-center gap-4">
-            <span class="font-mono text-sm text-slate-900">${t.type.startsWith('ajout') ? '+' : t.type.startsWith('retrait') ? '−' : ''}${t.valeur}</span>
-            <span class="text-slate-500 text-xs">${new Date(t.created_at).toLocaleDateString('fr-FR')}</span>
-          </div>
-        </div>
-      `).join('');
+      container.innerHTML = `<ul>${data.map((row: Movement) => `<li class="flex items-center gap-3 border-b border-slate-200 py-3">${movementRow(row, true, true)}</li>`).join('')}</ul>
+        <a href="/dashboard/transactions" class="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-blue-700 underline underline-offset-4">Voir tout l’historique</a>`;
     } catch {
       // best effort
     }

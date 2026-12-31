@@ -3,185 +3,177 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
 <DashboardLayout title="Clients — Fidelopass" activeNav="clients">
-  <div class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-    <div class="min-w-0">
-      <p class="text-[0.68rem] font-semibold uppercase tracking-[0.26em] text-sky-700/70">Base client</p>
-      <h1 class="font-display text-3xl font-bold text-slate-900 mt-2">Clients</h1>
-      <p class="text-slate-600 text-sm mt-2">Gérez votre base de clients fidèles et ajustez leurs tampons ou points manuellement.</p>
-    </div>
-    <div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
-      <button id="refresh-wallets-btn" type="button" class="rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-100">
-        Rafraîchir les cartes
-      </button>
-      <button id="refresh-clients-btn" type="button" class="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 flex items-center gap-1.5">
-        <svg id="refresh-clients-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
-          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
-          <path d="M21 3v5h-5"></path>
-          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
-          <path d="M8 16H3v5"></path>
-        </svg>
-        <span class="hidden sm:inline">Rafraîchir</span>
-      </button>
-      <button id="export-csv-btn" class="btn-secondary px-4 py-2.5 text-sm font-medium">
-        Exporter en CSV
-      </button>
-    </div>
+  <div class="mb-6">
+    <h1 class="dashboard-title">Clients</h1>
+    <p id="clients-total" class="dashboard-subtitle">Touchez un client pour voir sa fiche, lui donner une récompense ou corriger son solde.</p>
   </div>
 
-  <!-- Barre de recherche -->
-  <div class="mb-6" data-tour="clients-search">
-    <input
-      id="search"
-      type="search"
-      class="input max-w-sm"
-      placeholder="Rechercher un client ou un code FID..."
-    />
+  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-tour="clients-search">
+    <label class="sr-only" for="search">Chercher un client</label>
+    <input id="search" type="search" class="input sm:max-w-sm" placeholder="Prénom, téléphone ou code FID" autocomplete="off" />
+    <button id="export-csv-btn" type="button" class="btn-secondary shrink-0 px-4 py-2.5 text-sm">Télécharger la liste (Excel)</button>
+  </div>
+  <p id="page-status" role="status" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm"></p>
+
+  <div class="card overflow-hidden" data-tour="clients-list">
+    <div id="clients-list"><p class="p-6 text-sm text-slate-600">Chargement...</p></div>
   </div>
 
-  <!-- Liste clients -->
-  <div class="card overflow-x-auto" data-tour="clients-list">
-    <div id="clients-list">
-      <p class="text-slate-500 text-sm p-6">Chargement...</p>
-    </div>
+  <div class="mt-6 text-sm text-slate-600">
+    <p>Une carte n’affiche pas le bon solde sur le téléphone d’un client ?</p>
+    <button id="refresh-wallets-btn" type="button" class="mt-1 min-h-11 font-bold text-blue-700 underline underline-offset-4 disabled:opacity-60">Renvoyer les soldes sur les téléphones</button>
   </div>
 
-  <!-- Modal client -->
-  <div id="client-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div id="client-modal-backdrop" class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-sm rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-[0_32px_80px_-24px_rgba(15,23,42,0.35)]">
-      <button id="modal-close-btn" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
-          <path d="M18 6 6 18M6 6l12 12"></path>
-        </svg>
-      </button>
-      <p class="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-sky-600/70 mb-1">Client sélectionné</p>
-      <h3 id="modal-nom" class="text-lg font-bold text-slate-900">—</h3>
-      <p id="modal-contact" class="text-slate-500 text-xs mt-0.5 mb-4">—</p>
-
-      <div class="rounded-2xl border border-sky-100 bg-sky-50/40 p-4 mb-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs text-slate-500 uppercase tracking-wide" id="modal-unit-label">Tampons actuels</span>
-          <span id="modal-score" class="font-mono text-2xl font-bold text-sky-700">—</span>
+  <dialog id="client-sheet" aria-labelledby="sheet-name" class="client-sheet">
+    <div class="p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="sheet-name" tabindex="-1" class="break-words font-display text-2xl font-bold text-slate-950 outline-none"></h2>
+          <p id="sheet-contact" class="mt-1 break-words text-sm text-slate-600"></p>
+          <p id="sheet-since" class="text-sm text-slate-600"></p>
         </div>
-        <div id="modal-recompenses-row" class="mt-2 text-xs text-emerald-600 font-medium hidden"></div>
+        <button id="sheet-close" type="button" aria-label="Fermer la fiche" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-700 hover:bg-slate-200">×</button>
       </div>
 
-      <div class="mb-4">
-        <label class="label mb-2 block" for="modal-valeur">Ajuster (<span id="modal-valeur-unit">tampons</span>)</label>
-        <div class="flex items-center gap-2">
-          <button type="button" id="modal-minus-btn" class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 text-lg font-bold">−</button>
-          <input type="number" id="modal-valeur" value="1" min="1" max="100" class="input text-center w-20" />
-          <button type="button" id="modal-plus-btn" class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 text-lg font-bold">+</button>
+      <div class="mt-5 rounded-2xl bg-sky-50 p-4">
+        <p id="sheet-balance" class="text-2xl font-extrabold text-slate-950"></p>
+        <div class="mt-2 h-2 overflow-hidden rounded-full bg-white"><div id="sheet-bar" class="h-full rounded-full bg-sky-600"></div></div>
+        <p id="sheet-next" class="mt-2 text-sm text-slate-700"></p>
+      </div>
+
+      <div id="sheet-rewards" class="mt-3 space-y-2"></div>
+
+      <div id="sheet-confirm" class="mt-3 hidden rounded-2xl border border-amber-300 bg-amber-50 p-4">
+        <p id="confirm-text" class="text-sm font-semibold text-slate-900"></p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button id="confirm-no" type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">Annuler</button>
+          <button id="confirm-yes" type="button" class="min-h-11 rounded-xl bg-slate-900 px-2 text-sm font-bold text-white disabled:opacity-60"></button>
         </div>
       </div>
+      <p id="sheet-status" role="status" class="mt-3 hidden rounded-xl border px-4 py-3 text-sm"></p>
 
-      <div id="modal-error" class="hidden text-red-400 text-xs bg-red-50 border border-red-100 rounded-xl px-3 py-2 mb-3"></div>
-      <div id="modal-success" class="hidden text-emerald-600 text-xs bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 mb-3"></div>
+      <details id="sheet-correct" class="mt-4 rounded-2xl border border-slate-200 px-4">
+        <summary class="flex min-h-12 cursor-pointer items-center text-sm font-bold text-slate-900">Corriger le solde</summary>
+        <div class="pb-4">
+          <label id="correct-label" for="correct-value" class="block text-sm text-slate-600"></label>
+          <div class="mt-2 grid grid-cols-[5rem_1fr_1fr] gap-2">
+            <input id="correct-value" type="number" inputmode="numeric" min="1" max="1000" value="1" class="input text-center" />
+            <button id="correct-remove" type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50">Retirer</button>
+            <button id="correct-add" type="button" class="min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50">Ajouter</button>
+          </div>
+        </div>
+      </details>
 
-      <div class="flex gap-2">
-        <button type="button" id="modal-remove-btn" class="flex-1 rounded-2xl border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-          Retirer
-        </button>
-        <button type="button" id="modal-add-btn" class="flex-1 rounded-2xl bg-sky-600 py-2.5 text-sm font-medium text-white transition hover:bg-sky-700">
-          Ajouter
-        </button>
-      </div>
-      <button type="button" id="modal-use-reward-btn" class="mt-3 w-full rounded-2xl border border-emerald-200 bg-emerald-50 py-2.5 text-sm font-bold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400">
-        Utiliser une récompense
-      </button>
-      <div id="modal-reward-actions" class="mt-3 hidden space-y-2"></div>
+      <h3 class="mt-6 font-display text-lg font-bold text-slate-950">Derniers passages</h3>
+      <div id="sheet-history" class="mt-1"></div>
+      <a id="sheet-all" class="mt-2 hidden min-h-11 items-center text-sm font-bold text-blue-700 underline underline-offset-4">Voir tout son historique</a>
     </div>
-  </div>
+  </dialog>
 </DashboardLayout>
+
+<style>
+  .client-sheet {
+    width: min(100%, 30rem);
+    max-width: none;
+    max-height: 92dvh;
+    margin: auto auto 0;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 1.6rem 1.6rem 0 0;
+    background: #fff;
+    padding: 0 0 env(safe-area-inset-bottom);
+    color: #0f172a;
+  }
+
+  .client-sheet::backdrop {
+    background: rgb(15 23 42 / 0.6);
+  }
+
+  @media (min-width: 640px) {
+    .client-sheet {
+      margin: auto;
+      border-radius: 1.6rem;
+    }
+  }
+</style>
 
 <script>
   import { authFetch } from '../../lib/api';
+  import { customerCard, escapeHtml, formatPhone, lastVisitLabel, movementRow, toCsv, type Customer, type Movement } from '../../lib/customer-activity';
+  import { availableRewards, countUnit, nextRewardText, progressText, type AvailableReward } from '../../lib/scan-progress';
 
-  interface Client {
-    id: string;
-    nom: string | null;
-    email: string | null;
-    telephone: string | null;
-    points_actuels: number;
-    tampons_actuels: number;
-    recompenses_obtenues: number;
-    carte_id: string | null;
-    derniere_visite: string | null;
-    wallet_code: string | null;
-    cartes?: {
-      type?: 'tampons' | 'points';
-      rewards_multi_enabled?: boolean | null;
-    } | Array<{
-      type?: 'tampons' | 'points';
-      rewards_multi_enabled?: boolean | null;
-    }> | null;
-    reward_state?: {
-      reward_catalog: Array<{
-        seuil: number;
-        recompense: string;
-        disponible: boolean;
-        points_manquants: number;
-      }>;
-      available_rewards: Array<{
-        seuil: number;
-        recompense: string;
-      }>;
-    };
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const PAGE_SIZE = 50;
+  const list = $('clients-list');
+  const search = $<HTMLInputElement>('search');
+  const sheet = $<HTMLDialogElement>('client-sheet');
+  let customers: Customer[] = [];
+  let selected: Customer | null = null;
+  let page = 0;
+  let busy = false;
+  let changed = false;
+  let listRequest = 0;
+  let confirmAction: (() => Promise<void>) | null = null;
+
+  const name = (customer: Customer) => customer.nom?.trim() || 'Client sans prénom';
+
+  function showStatus(element: HTMLElement, message: string, ok = true) {
+    element.textContent = message;
+    element.className = `${element.id === 'page-status' ? 'mb-4' : 'mt-3'} rounded-xl border px-4 py-3 text-sm font-semibold ${ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-800'}`;
   }
 
-  let currentClients: Client[] = [];
-  let selectedClient: Client | null = null;
-  let carteType: 'tampons' | 'points' = 'tampons';
-  let currentPage = 0;
-  let currentSearch = '';
-  let totalClients = 0;
-  const pageSize = 50;
-
-  function escapeHtml(value: unknown) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    }[char] ?? char));
+  // ── Liste ───────────────────────────────────────────────────────────
+  function rewardCount(customer: Customer) {
+    return availableRewards(customerCard(customer)).reduce((total, reward) => total + reward.count, 0);
   }
 
-  function multipleRewardState(client: Client | null) {
-    if (!client) return null;
-    const carte = Array.isArray(client.cartes) ? client.cartes[0] : client.cartes;
-    return carte?.type === 'points' && carte.rewards_multi_enabled === true
-      ? client.reward_state ?? null
-      : null;
+  function customerRow(customer: Customer) {
+    const card = customerCard(customer);
+    const rewards = rewardCount(customer);
+    const contact = formatPhone(customer.telephone) || customer.email || customer.wallet_code || '';
+    return `
+      <li class="border-b border-slate-200 last:border-0">
+        <button type="button" data-customer="${escapeHtml(customer.id)}" class="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-sky-50 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 sm:px-6">
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-bold text-slate-950">${escapeHtml(name(customer))}</span>
+            <span class="block truncate text-sm text-slate-600">${escapeHtml(contact)}</span>
+            ${rewards ? `<span class="mt-1 inline-block rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">🎁 ${rewards > 1 ? `${rewards} récompenses` : 'Récompense'} à donner</span>` : ''}
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="block text-sm font-bold text-slate-950">${escapeHtml(progressText(card))}</span>
+            <span class="block text-sm text-slate-600">${escapeHtml(lastVisitLabel(customer.derniere_visite))}</span>
+          </span>
+          <span aria-hidden="true" class="text-xl text-slate-400">›</span>
+        </button>
+      </li>`;
   }
 
-  function availableRewardCount(client: Client) {
-    return multipleRewardState(client)?.available_rewards.length ?? client.recompenses_obtenues ?? 0;
+  async function fetchCustomers(term: string, pageNumber: number, limit: number): Promise<{ data: Customer[]; total: number }> {
+    const params = new URLSearchParams({ limit: String(limit), page: String(pageNumber), ...(term ? { search: term } : {}) });
+    const res = await authFetch(`/api/clients?${params}`);
+    if (!res.ok) throw new Error('Liste indisponible');
+    const payload = await res.json();
+    return { data: payload.data ?? [], total: Number(payload.total ?? 0) };
   }
 
-  async function loadClients(search = currentSearch, page = 0) {
-    const container = document.getElementById('clients-list')!;
+  async function loadCustomers(nextPage = page): Promise<void> {
+    const request = ++listRequest;
+    const term = search.value.trim();
     try {
-      currentSearch = search;
-      currentPage = Math.max(0, page);
-      const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      params.set('limit', String(pageSize));
-      params.set('page', String(currentPage));
-      const res = await authFetch(`/api/clients?${params}`);
-      if (!res.ok) throw new Error();
-      const { data, total } = await res.json();
-      currentClients = data ?? [];
-      totalClients = Number(total ?? currentClients.length);
-
-      if (!data?.length && currentPage > 0) {
-        await loadClients(search, 0);
-        return;
+      const { data, total } = await fetchCustomers(term, nextPage, PAGE_SIZE);
+      // Une réponse plus lente à une ancienne recherche ne doit pas remplacer la bonne.
+      if (request !== listRequest) return;
+      if (!data.length && nextPage > 0) return loadCustomers(0);
+      page = nextPage;
+      customers = data;
+      if (!term) {
+        $('clients-total').textContent = total
+          ? `${total} client${total > 1 ? 's' : ''}. Touchez un nom pour voir sa fiche, donner une récompense ou corriger un solde.`
+          : 'La liste se remplit toute seule quand vos clients prennent votre carte.';
       }
-
-      if (!data?.length) {
-        container.innerHTML = search
-          ? '<p class="text-slate-500 text-sm p-6">Aucun client trouvé.</p>'
+      if (!data.length) {
+        list.innerHTML = term
+          ? '<p class="p-6 text-sm text-slate-600">Aucun client trouvé. Essayez avec le prénom seul ou les derniers chiffres du téléphone.</p>'
           : `<div class="p-6 sm:p-8">
               <p class="font-display text-lg font-bold text-slate-900">Pas encore de client</p>
               <p class="mt-1 text-sm text-slate-600">Ils apparaîtront ici dès qu’ils auront ajouté votre carte à leur téléphone.</p>
@@ -189,414 +181,252 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
             </div>`;
         return;
       }
-
-      const totalPages = Math.max(1, Math.ceil(totalClients / pageSize));
-      const firstItem = totalClients === 0 ? 0 : currentPage * pageSize + 1;
-      const lastItem = Math.min(totalClients, currentPage * pageSize + currentClients.length);
-      const pagination = `
-        <div class="flex flex-col gap-3 border-t border-slate-100 px-4 py-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>${firstItem}-${lastItem} sur ${totalClients} client(s)</span>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              class="rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
-              data-page-action="prev"
-              ${currentPage <= 0 ? 'disabled' : ''}
-            >Précédent</button>
-            <span class="min-w-16 text-center font-mono text-xs text-slate-500">${currentPage + 1}/${totalPages}</span>
-            <button
-              type="button"
-              class="rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
-              data-page-action="next"
-              ${currentPage >= totalPages - 1 ? 'disabled' : ''}
-            >Suivant</button>
-          </div>
-        </div>
-      `;
-
-      container.innerHTML = `
-        <div class="hidden md:block">
-        <table class="w-full">
-          <thead class="border-b border-slate-200">
-            <tr class="text-left">
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Client</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Code</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Points / Tampons</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Récompenses dispo</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Dernière visite</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${data.map((c: Client) => `
-              <tr
-                class="border-b border-slate-200 last:border-0 hover:bg-sky-50 transition-colors cursor-pointer"
-                data-client-id="${escapeHtml(c.id)}"
-              >
-                <td class="px-6 py-4">
-                  <div class="font-medium text-slate-900 text-sm">${escapeHtml(c.nom ?? 'Anonyme')}</div>
-                  <div class="text-slate-500 text-xs">${escapeHtml(c.email ?? c.telephone ?? '—')}</div>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="inline-flex rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 font-mono text-xs font-semibold text-sky-700">${escapeHtml(c.wallet_code ?? '—')}</span>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="font-mono text-sm text-sky-700">${c.points_actuels || c.tampons_actuels}</span>
-                </td>
-                <td class="px-6 py-4">
-                  <span class="font-mono text-sm ${availableRewardCount(c) > 0 ? 'text-emerald-600' : 'text-slate-500'}">${availableRewardCount(c)}</span>
-                </td>
-                <td class="px-6 py-4 text-slate-600 text-sm">
-                  ${c.derniere_visite ? new Date(c.derniere_visite).toLocaleDateString('fr-FR') : '—'}
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-        </div>
-        <div class="grid gap-3 p-3 md:hidden">
-          ${data.map((c: Client) => {
-            const score = c.points_actuels || c.tampons_actuels;
-            const rewardClass = availableRewardCount(c) > 0 ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : 'border-slate-100 bg-slate-50 text-slate-500';
-            return `
-              <button
-                type="button"
-                class="w-full rounded-[1.25rem] border border-slate-200 bg-white p-4 text-left shadow-[0_16px_40px_-34px_rgba(15,23,42,0.35)] transition active:scale-[0.99]"
-                data-client-id="${escapeHtml(c.id)}"
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="truncate text-base font-bold text-slate-950">${escapeHtml(c.nom ?? 'Anonyme')}</p>
-                    <p class="mt-1 truncate text-xs text-slate-500">${escapeHtml(c.email ?? c.telephone ?? 'Contact non renseigné')}</p>
-                  </div>
-                  <span class="shrink-0 rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 font-mono text-[0.68rem] font-bold text-sky-700">${escapeHtml(c.wallet_code ?? '—')}</span>
-                </div>
-                <div class="mt-4 grid grid-cols-3 gap-2">
-                  <span class="rounded-2xl border border-sky-100 bg-sky-50 px-3 py-2">
-                    <small class="block text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-slate-500">Solde</small>
-                    <strong class="mt-0.5 block font-mono text-lg text-sky-700">${escapeHtml(score)}</strong>
-                  </span>
-                  <span class="rounded-2xl border px-3 py-2 ${rewardClass}">
-                    <small class="block text-[0.62rem] font-semibold uppercase tracking-[0.12em] opacity-75">Dispo</small>
-                    <strong class="mt-0.5 block font-mono text-lg">${escapeHtml(availableRewardCount(c))}</strong>
-                  </span>
-                  <span class="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2">
-                    <small class="block text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-slate-500">Visite</small>
-                    <strong class="mt-1 block truncate text-xs text-slate-700">${c.derniere_visite ? new Date(c.derniere_visite).toLocaleDateString('fr-FR') : '—'}</strong>
-                  </span>
-                </div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-        ${pagination}
-      `;
-
-      // Attacher les listeners sur chaque ligne
-      container.querySelectorAll('[data-client-id]').forEach((row) => {
-        row.addEventListener('click', () => {
-          const id = (row as HTMLElement).dataset.clientId;
-          const client = currentClients.find((c) => c.id === id);
-          if (client) openModal(client);
-        });
-      });
-      container.querySelectorAll<HTMLButtonElement>('[data-page-action]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const action = button.dataset.pageAction;
-          if (action === 'prev') loadClients(currentSearch, Math.max(0, currentPage - 1));
-          if (action === 'next') loadClients(currentSearch, currentPage + 1);
-        });
-      });
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      list.innerHTML = `<ul>${data.map(customerRow).join('')}</ul>${pages > 1 ? `
+        <div class="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm sm:px-6">
+          <button type="button" data-page="${page - 1}" class="btn-secondary px-4 py-2.5 disabled:opacity-40" ${page <= 0 ? 'disabled' : ''}>Précédent</button>
+          <span class="text-slate-600">Page ${page + 1} sur ${pages}</span>
+          <button type="button" data-page="${page + 1}" class="btn-secondary px-4 py-2.5 disabled:opacity-40" ${page >= pages - 1 ? 'disabled' : ''}>Suivant</button>
+        </div>` : ''}`;
     } catch {
-      container.innerHTML = '<p class="text-red-400 text-sm p-6">Erreur lors du chargement.</p>';
+      if (request !== listRequest) return;
+      list.innerHTML = `<div class="p-6"><p class="text-sm text-slate-700">La liste ne s’est pas chargée. Vérifiez internet.</p><button type="button" data-page="${nextPage}" class="btn-secondary mt-3 px-4 py-2.5 text-sm">Réessayer</button></div>`;
     }
   }
 
-  // Chargement du type de carte pour savoir si c'est tampons ou points
-  async function loadCarteType() {
-    try {
-      const res = await authFetch('/api/cartes');
-      if (!res.ok) return;
-      const { data } = await res.json();
-      if (data?.type) carteType = data.type;
-    } catch { /* silencieux */ }
+  list.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>('[data-customer]');
+    const pager = target.closest<HTMLElement>('[data-page]');
+    if (pager) void loadCustomers(Number(pager.dataset.page));
+    const customer = row && customers.find((item) => item.id === row.dataset.customer);
+    if (customer) openSheet(customer);
+  });
+
+  let searchTimer = 0;
+  search.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => void loadCustomers(0), 300);
+  });
+
+  // ── Fiche ───────────────────────────────────────────────────────────
+  function closeConfirm() {
+    confirmAction = null;
+    $('sheet-confirm').classList.add('hidden');
   }
 
-  // ── Modal ──────────────────────────────────────────────────────────
-  function renderRewardControls(client: Client) {
-    const recRow = document.getElementById('modal-recompenses-row')!;
-    const useRewardBtn = document.getElementById('modal-use-reward-btn') as HTMLButtonElement;
-    const actions = document.getElementById('modal-reward-actions')!;
-    const rewardState = multipleRewardState(client);
+  function askConfirm(text: string, button: string, action: () => Promise<void>) {
+    $('sheet-status').classList.add('hidden');
+    $('confirm-text').textContent = text;
+    $('confirm-yes').textContent = button;
+    confirmAction = action;
+    $('sheet-confirm').classList.remove('hidden');
+    $('sheet-confirm').scrollIntoView({ block: 'nearest' });
+    $('confirm-yes').focus({ preventScroll: true });
+  }
 
-    actions.innerHTML = '';
-    if (rewardState) {
-      useRewardBtn.classList.add('hidden');
-      const catalog = rewardState.reward_catalog ?? [];
-      recRow.textContent = catalog.length
-        ? catalog.map((reward) => reward.disponible
-          ? `${reward.recompense} : disponible`
-          : `${reward.recompense} : encore ${reward.points_manquants} pt(s)`).join(' • ')
-        : 'Aucune récompense configurée.';
-      recRow.classList.remove('hidden');
+  function renderSheet(customer: Customer) {
+    const card = customerCard(customer);
+    $('sheet-name').textContent = name(customer);
+    $('sheet-contact').textContent = [formatPhone(customer.telephone), customer.email, customer.wallet_code].filter(Boolean).join(' · ');
+    const since = customer.created_at ? new Date(customer.created_at) : null;
+    $('sheet-since').textContent = [
+      since && !Number.isNaN(since.getTime()) ? `Client depuis le ${since.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
+    ].join('');
+    $('sheet-balance').textContent = progressText(card);
+    $('sheet-bar').style.width = `${Math.min(100, Math.round((card.progress.current / Math.max(1, card.progress.goal)) * 100))}%`;
+    $('sheet-next').textContent = nextRewardText(card);
+    $('correct-label').textContent = card.carte.type === 'points' ? 'Nombre de points' : 'Nombre de tampons';
 
-      for (const reward of rewardState.available_rewards ?? []) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'w-full rounded-2xl border border-emerald-200 bg-emerald-50 py-2.5 text-sm font-bold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100';
-        button.textContent = `Utiliser : ${reward.recompense} (${reward.seuil} pts)`;
-        button.addEventListener('click', () => useSelectedReward(reward.seuil, reward.recompense));
-        actions.appendChild(button);
+    $('sheet-rewards').replaceChildren(...availableRewards(card).map((reward) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800';
+      button.textContent = `🎁 Donner : ${reward.label}${reward.count > 1 ? ` (${reward.count} disponibles)` : ''}`;
+      button.addEventListener('click', () => askConfirm(`Donner « ${reward.label} » à ${name(customer)} ?`, 'Oui, donner', () => giveReward(reward)));
+      return button;
+    }));
+  }
+
+  async function loadHistory(customer: Customer) {
+    const box = $('sheet-history');
+    const all = $<HTMLAnchorElement>('sheet-all');
+    try {
+      const res = await authFetch(`/api/transactions?client_id=${customer.id}&limit=6`);
+      if (!res.ok) throw new Error();
+      const payload: { data?: Movement[]; has_more?: boolean } = await res.json();
+      if (selected?.id !== customer.id) return;
+      const rows = payload.data ?? [];
+      box.innerHTML = rows.length
+        ? `<ul>${rows.map((row) => `<li class="flex items-center gap-3 border-b border-slate-200 py-3 last:border-0">${movementRow(row, false)}</li>`).join('')}</ul>`
+        : '<p class="py-3 text-sm text-slate-600">Aucun passage pour le moment.</p>';
+      all.href = `/dashboard/transactions?client=${customer.id}`;
+      all.classList.toggle('hidden', !payload.has_more);
+      all.classList.toggle('inline-flex', Boolean(payload.has_more));
+    } catch {
+      if (selected?.id === customer.id) box.innerHTML = '<p class="py-3 text-sm text-slate-600">L’historique ne s’est pas chargé. Fermez puis rouvrez la fiche.</p>';
+    }
+  }
+
+  function openSheet(customer: Customer) {
+    selected = customer;
+    changed = false;
+    closeConfirm();
+    $('sheet-status').classList.add('hidden');
+    $('sheet-all').classList.add('hidden');
+    $<HTMLDetailsElement>('sheet-correct').open = false;
+    $<HTMLInputElement>('correct-value').value = '1';
+    $('sheet-history').innerHTML = '<p class="py-3 text-sm text-slate-600">Chargement...</p>';
+    renderSheet(customer);
+    sheet.showModal();
+    sheet.scrollTop = 0;
+    $('sheet-name').focus();
+    void loadHistory(customer);
+  }
+
+  sheet.addEventListener('close', () => {
+    selected = null;
+    if (changed) void loadCustomers();
+  });
+  sheet.addEventListener('click', (event) => { if (event.target === sheet) sheet.close(); });
+  $('sheet-close').addEventListener('click', () => sheet.close());
+  $('confirm-no').addEventListener('click', closeConfirm);
+
+  type Balance = Pick<Customer, 'points_actuels' | 'tampons_actuels' | 'recompenses_obtenues' | 'reward_state'>;
+
+  /** Un seul envoi à la fois ; sans réponse, on ne propose pas de recommencer à l'aveugle. */
+  async function send(path: string, method: string, body: Record<string, unknown>, done: (balance: Customer) => string) {
+    const customer = selected;
+    if (!customer || busy) return;
+    busy = true;
+    let answered = false;
+    try {
+      const res = await authFetch(path, { method, body: JSON.stringify(body) });
+      const payload = await res.json().catch(() => null);
+      answered = Boolean(payload);
+      if (payload?.code === 'REWARD_TAKEN_BACK') {
+        if (selected?.id !== customer.id) return;
+        const type = customerCard(customer).carte.type;
+        askConfirm(
+          `Ce retrait reprend aussi la récompense « ${payload.recompense || 'gagnée'} », pas encore donnée. ${name(customer)} revient à ${payload.solde} / ${payload.objectif} ${type}.`,
+          'Oui, corriger',
+          () => send(path, method, { ...body, reprendre_recompense: true }, done),
+        );
+        return;
       }
-      actions.classList.toggle('hidden', actions.childElementCount === 0);
+      if (!res.ok || !payload?.client) throw new Error(payload?.error ?? 'Rien n’a été modifié. Réessayez.');
+      const balance = payload.client as Balance;
+      Object.assign(customer, {
+        points_actuels: balance.points_actuels, tampons_actuels: balance.tampons_actuels, recompenses_obtenues: balance.recompenses_obtenues,
+        ...(balance.reward_state ? { reward_state: balance.reward_state } : {}),
+      });
+      changed = true;
+      if (selected?.id !== customer.id) return;
+      closeConfirm();
+      renderSheet(customer);
+      showStatus($('sheet-status'), done(customer));
+      void loadHistory(customer);
+    } catch (error) {
+      changed = true;
+      if (selected?.id !== customer.id) return;
+      closeConfirm();
+      showStatus($('sheet-status'), answered && error instanceof Error
+        ? error.message
+        : 'Pas de réponse. Fermez puis rouvrez la fiche pour voir le vrai solde avant de recommencer.', false);
+    } finally {
+      busy = false;
+    }
+  }
+
+  $('confirm-yes').addEventListener('click', async () => {
+    const action = confirmAction;
+    if (!action || busy) return;
+    const button = $<HTMLButtonElement>('confirm-yes');
+    button.disabled = true;
+    await action();
+    button.disabled = false;
+  });
+
+  function giveReward(reward: AvailableReward) {
+    return send('/api/transactions', 'POST', {
+      client_id: selected?.id,
+      type: 'recompense',
+      valeur: 1,
+      ...(reward.threshold ? { reward_threshold: reward.threshold } : { note: 'Récompense utilisée depuis l’onglet Clients' }),
+    }, () => `Récompense donnée : ${reward.label}.`);
+  }
+
+  function correct(direction: 1 | -1) {
+    if (!selected || busy) return;
+    const input = $<HTMLInputElement>('correct-value');
+    const value = Number(input.value);
+    if (!Number.isInteger(value) || value < 1 || value > 1000) {
+      closeConfirm();
+      showStatus($('sheet-status'), 'Indiquez un nombre entier entre 1 et 1000.', false);
+      input.focus();
       return;
     }
-
-    actions.classList.add('hidden');
-    useRewardBtn.classList.remove('hidden');
-    if (client.recompenses_obtenues > 0) {
-      recRow.textContent = `${client.recompenses_obtenues} récompense(s) obtenue(s)`;
-      recRow.classList.remove('hidden');
-      useRewardBtn.disabled = false;
-    } else {
-      recRow.classList.add('hidden');
-      useRewardBtn.disabled = true;
-    }
+    const amount = countUnit(value, customerCard(selected).carte.type);
+    const plural = value > 1 ? 's' : '';
+    const id = selected.id;
+    askConfirm(
+      direction > 0 ? `Ajouter ${amount} à ${name(selected)} ?` : `Retirer ${amount} à ${name(selected)} ?`,
+      direction > 0 ? 'Oui, ajouter' : 'Oui, retirer',
+      () => send(`/api/clients/${id}/adjust`, 'PATCH', { delta: direction * value }, (customer) =>
+        `${amount} ${direction > 0 ? 'ajouté' : 'retiré'}${plural}. Nouveau solde : ${progressText(customerCard(customer))}.`),
+    );
   }
+  $('correct-add').addEventListener('click', () => correct(1));
+  $('correct-remove').addEventListener('click', () => correct(-1));
 
-  function openModal(client: Client) {
-    selectedClient = client;
-    const score = carteType === 'points' ? client.points_actuels : client.tampons_actuels;
-    const unit = carteType === 'points' ? 'Points actuels' : 'Tampons actuels';
-    const unitShort = carteType === 'points' ? 'point(s)' : 'tampon(s)';
-
-    (document.getElementById('modal-nom') as HTMLElement).textContent = client.nom ?? 'Anonyme';
-    (document.getElementById('modal-contact') as HTMLElement).textContent = client.email ?? client.telephone ?? '—';
-    (document.getElementById('modal-unit-label') as HTMLElement).textContent = unit;
-    (document.getElementById('modal-score') as HTMLElement).textContent = String(score);
-    (document.getElementById('modal-valeur-unit') as HTMLElement).textContent = unitShort;
-    (document.getElementById('modal-valeur') as HTMLInputElement).value = '1';
-
-    renderRewardControls(client);
-
-    (document.getElementById('modal-error') as HTMLElement).classList.add('hidden');
-    (document.getElementById('modal-success') as HTMLElement).classList.add('hidden');
-
-    document.getElementById('client-modal')!.classList.remove('hidden');
-  }
-
-  function closeModal() {
-    document.getElementById('client-modal')!.classList.add('hidden');
-    selectedClient = null;
-  }
-
-  document.getElementById('modal-close-btn')!.addEventListener('click', closeModal);
-  document.getElementById('client-modal-backdrop')!.addEventListener('click', closeModal);
-
-  document.getElementById('modal-minus-btn')!.addEventListener('click', () => {
-    const input = document.getElementById('modal-valeur') as HTMLInputElement;
-    input.value = String(Math.max(1, parseInt(input.value || '1') - 1));
-  });
-  document.getElementById('modal-plus-btn')!.addEventListener('click', () => {
-    const input = document.getElementById('modal-valeur') as HTMLInputElement;
-    input.value = String(Math.min(100, parseInt(input.value || '1') + 1));
-  });
-
-  function confirmManualAdjustment(direction: 'add' | 'remove', valeur: number) {
-    if (!selectedClient) return false;
-    const action = direction === 'add' ? 'ajouter' : 'retirer';
-    const unit = carteType === 'points' ? 'point(s)' : 'tampon(s)';
-    const clientName = selectedClient.nom ?? 'ce client';
-    return window.confirm(`Confirmer : ${action} ${valeur} ${unit} pour ${clientName} ?`);
-  }
-
-  async function applyTransaction(direction: 'add' | 'remove') {
-    if (!selectedClient) return;
-
-    const valeur = parseInt((document.getElementById('modal-valeur') as HTMLInputElement).value) || 1;
-    if (!confirmManualAdjustment(direction, valeur)) return;
-
-    const errEl = document.getElementById('modal-error')!;
-    const okEl = document.getElementById('modal-success')!;
-    errEl.classList.add('hidden');
-    okEl.classList.add('hidden');
-
-    const addBtn = document.getElementById('modal-add-btn') as HTMLButtonElement;
-    const removeBtn = document.getElementById('modal-remove-btn') as HTMLButtonElement;
-    addBtn.disabled = true;
-    removeBtn.disabled = true;
-
-    const delta = direction === 'add' ? valeur : -valeur;
-
-    try {
-      const res = await authFetch(`/api/clients/${selectedClient.id}/adjust`, {
-        method: 'PATCH',
-        body: JSON.stringify({ delta }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Erreur');
-
-      const newScore = carteType === 'points' ? data.client.points_actuels : data.client.tampons_actuels;
-      (document.getElementById('modal-score') as HTMLElement).textContent = String(newScore);
-
-      const idx = currentClients.findIndex((c) => c.id === selectedClient!.id);
-      if (idx !== -1) {
-        if (carteType === 'points') currentClients[idx].points_actuels = data.client.points_actuels;
-        else currentClients[idx].tampons_actuels = data.client.tampons_actuels;
-        currentClients[idx].recompenses_obtenues = data.client.recompenses_obtenues;
-        if (data.client.reward_state) currentClients[idx].reward_state = data.client.reward_state;
-        selectedClient = currentClients[idx];
-      }
-
-      const sign = direction === 'add' ? '+' : '−';
-      const unit = carteType === 'points' ? 'point(s)' : 'tampon(s)';
-      okEl.textContent = `${sign}${valeur} ${unit}. Score : ${newScore}`;
-      okEl.classList.remove('hidden');
-
-      if (selectedClient) renderRewardControls(selectedClient);
-    } catch (err: unknown) {
-      errEl.textContent = err instanceof Error ? err.message : 'Erreur lors de la transaction.';
-      errEl.classList.remove('hidden');
-    } finally {
-      addBtn.disabled = false;
-      removeBtn.disabled = false;
-    }
-  }
-
-  document.getElementById('modal-add-btn')!.addEventListener('click', () => applyTransaction('add'));
-  document.getElementById('modal-remove-btn')!.addEventListener('click', () => applyTransaction('remove'));
-
-  async function useSelectedReward(rewardThreshold?: number, rewardLabel?: string) {
-    if (!selectedClient) return;
-    const rewardState = multipleRewardState(selectedClient);
-    if (rewardState && !rewardThreshold) return;
-    if (!rewardState && selectedClient.recompenses_obtenues <= 0) return;
-    const rewardName = rewardLabel ? ` « ${rewardLabel} »` : '';
-    if (!window.confirm(`Confirmer l’utilisation de la récompense${rewardName} pour ${selectedClient.nom ?? 'ce client'} ?`)) return;
-
-    const errEl = document.getElementById('modal-error')!;
-    const okEl = document.getElementById('modal-success')!;
-    const useBtn = document.getElementById('modal-use-reward-btn') as HTMLButtonElement;
-    const addBtn = document.getElementById('modal-add-btn') as HTMLButtonElement;
-    const removeBtn = document.getElementById('modal-remove-btn') as HTMLButtonElement;
-    errEl.classList.add('hidden');
-    okEl.classList.add('hidden');
-    useBtn.disabled = true;
-    addBtn.disabled = true;
-    removeBtn.disabled = true;
-
-    try {
-      const res = await authFetch('/api/transactions', {
-        method: 'POST',
-        body: JSON.stringify({
-          client_id: selectedClient.id,
-          type: 'recompense',
-          valeur: 1,
-          ...(rewardThreshold ? { reward_threshold: rewardThreshold } : {}),
-          note: 'Récompense utilisée depuis l’onglet Clients',
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error ?? 'Impossible d’utiliser la récompense.');
-
-      const idx = currentClients.findIndex((c) => c.id === selectedClient!.id);
-      if (idx !== -1) {
-        currentClients[idx].points_actuels = data.client.points_actuels;
-        currentClients[idx].tampons_actuels = data.client.tampons_actuels;
-        currentClients[idx].recompenses_obtenues = data.client.recompenses_obtenues;
-        if (data.client.reward_state) currentClients[idx].reward_state = data.client.reward_state;
-        selectedClient = currentClients[idx];
-      }
-
-      const score = carteType === 'points' ? data.client.points_actuels : data.client.tampons_actuels;
-      (document.getElementById('modal-score') as HTMLElement).textContent = String(score);
-      if (selectedClient) renderRewardControls(selectedClient);
-      okEl.textContent = 'Récompense utilisée. La carte Wallet du client est mise à jour.';
-      okEl.classList.remove('hidden');
-      await loadClients((document.getElementById('search') as HTMLInputElement).value, currentPage);
-    } catch (err: unknown) {
-      errEl.textContent = err instanceof Error ? err.message : 'Erreur lors de l’utilisation de la récompense.';
-      errEl.classList.remove('hidden');
-      useBtn.disabled = false;
-    } finally {
-      addBtn.disabled = false;
-      removeBtn.disabled = false;
-    }
-  }
-
-  document.getElementById('modal-use-reward-btn')!.addEventListener('click', () => useSelectedReward());
-
-  // ── Rafraîchir ──────────────────────────────────────────────────────
-  document.getElementById('refresh-clients-btn')!.addEventListener('click', async () => {
-    const icon = document.getElementById('refresh-clients-icon')!;
-    const btn = document.getElementById('refresh-clients-btn') as HTMLButtonElement;
-    btn.disabled = true;
-    icon.style.animation = 'spin 0.8s linear infinite';
-    const search = (document.getElementById('search') as HTMLInputElement).value;
-    await Promise.all([loadClients(search, currentPage), loadCarteType()]);
-    icon.style.animation = '';
-    btn.disabled = false;
-  });
-
-  document.getElementById('refresh-wallets-btn')!.addEventListener('click', async () => {
-    const btn = document.getElementById('refresh-wallets-btn') as HTMLButtonElement;
-    const previous = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Mise à jour...';
+  // ── Soldes sur les téléphones, fichier Excel ────────────────────────
+  $('refresh-wallets-btn').addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    showStatus($('page-status'), 'Envoi en cours...');
     try {
       const res = await authFetch('/api/commerces/me/wallet-sync', { method: 'POST' });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(payload?.error ?? 'Mise à jour impossible.');
-      const data = payload?.data ?? {};
-      btn.textContent = `${data.clients ?? 0} carte(s) rafraîchie(s)`;
-      window.setTimeout(() => { btn.textContent = previous ?? 'Rafraîchir les cartes'; }, 2400);
-    } catch (err: unknown) {
-      btn.textContent = err instanceof Error ? err.message : 'Erreur';
-      window.setTimeout(() => { btn.textContent = previous ?? 'Rafraîchir les cartes'; }, 2800);
+      if (!res.ok) throw new Error('Envoi refusé');
+      showStatus($('page-status'), 'C’est envoyé. Les cartes se mettent à jour dans les prochaines minutes.');
+    } catch {
+      showStatus($('page-status'), 'L’envoi n’a pas abouti. Réessayez dans un instant.', false);
     } finally {
-      btn.disabled = false;
+      button.disabled = false;
     }
   });
 
-  const _style = document.createElement('style');
-  _style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
-  document.head.appendChild(_style);
-
-  // ── Export CSV ──────────────────────────────────────────────────────
-  loadClients();
-  loadCarteType();
-
-  let searchTimeout: ReturnType<typeof setTimeout>;
-  document.getElementById('search')!.addEventListener('input', (e) => {
-    clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => {
-      loadClients((e.target as HTMLInputElement).value, 0);
-    }, 300);
+  $('export-csv-btn').addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    showStatus($('page-status'), 'Préparation du fichier...');
+    try {
+      const all = new Map<string, Customer>();
+      for (let index = 0; ; index += 1) {
+        const { data, total } = await fetchCustomers('', index, 500);
+        data.forEach((customer) => all.set(customer.id, customer));
+        if (data.length < 500 || (index + 1) * 500 >= total) break;
+      }
+      const date = (value?: string | null) => (value ? new Date(value).toLocaleDateString('fr-FR') : '');
+      const csv = toCsv([
+        ['Prénom', 'Téléphone', 'E-mail', 'Code', 'Solde', 'Unité', 'Récompenses à donner', 'Dernière visite', 'Client depuis'],
+        ...[...all.values()].map((customer) => {
+          const { progress } = customerCard(customer);
+          return [customer.nom ?? '', formatPhone(customer.telephone), customer.email ?? '', customer.wallet_code ?? '', progress.current, progress.label, rewardCount(customer), date(customer.derniere_visite), date(customer.created_at)];
+        }),
+      ]);
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `clients-fidelopass-${new Date().toLocaleDateString('sv-SE')}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStatus($('page-status'), `Fichier téléchargé : ${all.size} client${all.size > 1 ? 's' : ''}.`);
+    } catch {
+      showStatus($('page-status'), 'Le fichier n’a pas pu être préparé. Vérifiez internet puis réessayez.', false);
+    } finally {
+      button.disabled = false;
+    }
   });
 
-  document.getElementById('export-csv-btn')!.addEventListener('click', () => {
-    const rows = [
-      ['Nom', 'Code FideloPass', 'Email', 'Téléphone', 'Points ou tampons', 'Récompenses disponibles', 'Dernière visite'],
-      ...currentClients.map((client) => [
-        client.nom ?? 'Anonyme',
-        client.wallet_code ?? '',
-        client.email ?? '',
-        client.telephone ?? '',
-        String(client.points_actuels || client.tampons_actuels || 0),
-        String(client.recompenses_obtenues ?? 0),
-        client.derniere_visite ? new Date(client.derniere_visite).toLocaleDateString('fr-FR') : '',
-      ]),
-    ];
-    const csv = rows.map((row) =>
-      row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(';')
-    ).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `clients-fidelopass-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  });
+  void loadCustomers(0);
 </script>

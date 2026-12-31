@@ -3,159 +3,124 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
 <DashboardLayout title="Historique — Fidelopass" activeNav="transactions">
-  <div class="mb-8">
-    <p class="dashboard-kicker">Historique</p>
-    <h1 class="dashboard-title">Historique</h1>
-    <p class="dashboard-subtitle">Historique de tous les scans et ajouts de points.</p>
+  <div class="mb-6">
+    <h1 id="history-title" class="dashboard-title">Historique</h1>
+    <p id="history-subtitle" class="dashboard-subtitle">Qui est passé, quand, et ce qui a été ajouté ou donné.</p>
+    <a id="history-back" href="/dashboard/transactions" class="mt-2 hidden min-h-11 items-center text-sm font-bold text-blue-700 underline underline-offset-4">Voir tous les clients</a>
   </div>
 
-  <div class="mb-4 flex flex-wrap gap-2">
-    <button data-filter="all" class="filter-btn rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Tous</button>
-    <button data-filter="ajout_points" class="filter-btn rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">Points</button>
-    <button data-filter="ajout_tampon" class="filter-btn rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">Tampons</button>
-    <button data-filter="recompense" class="filter-btn rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">Récompenses</button>
+  <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Choisir ce qui est affiché">
+    <button type="button" data-family="" aria-pressed="true" class="history-filter">Tout</button>
+    <button type="button" data-family="ajouts" aria-pressed="false" class="history-filter">Passages</button>
+    <button type="button" data-family="recompenses" aria-pressed="false" class="history-filter">Récompenses</button>
+    <button type="button" data-family="corrections" aria-pressed="false" class="history-filter">Corrections</button>
   </div>
 
-  <div class="card dashboard-panel overflow-x-auto">
-    <div id="transactions-list">
-      <p class="text-slate-500 text-sm p-6">Chargement...</p>
-    </div>
+  <div class="card overflow-hidden">
+    <div id="history-list" aria-live="polite"><p class="p-6 text-sm text-slate-600">Chargement...</p></div>
+    <button id="history-more" type="button" class="hidden min-h-12 w-full border-t border-slate-200 text-sm font-bold text-blue-700 hover:bg-sky-50 disabled:opacity-60">Voir les passages plus anciens</button>
   </div>
 </DashboardLayout>
 
+<style>
+  .history-filter {
+    min-height: 2.75rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 999px;
+    background: #fff;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .history-filter[aria-pressed='true'] {
+    border-color: #0f172a;
+    background: #0f172a;
+    color: #fff;
+  }
+</style>
+
 <script>
   import { authFetch } from '../../lib/api';
+  import { dayLabel, escapeHtml, movementRow, type Movement } from '../../lib/customer-activity';
 
-  function escapeHtml(value: unknown) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    }[char] ?? char));
+  const PAGE_SIZE = 50;
+  const list = document.getElementById('history-list')!;
+  const more = document.getElementById('history-more') as HTMLButtonElement;
+  const filters = Array.from(document.querySelectorAll<HTMLButtonElement>('.history-filter'));
+  const customerId = new URLSearchParams(window.location.search).get('client') ?? '';
+  let family = '';
+  let rows: Movement[] = [];
+  let request = 0;
+
+  const EMPTY: Record<string, string> = {
+    '': 'Aucun passage pour le moment. Ils s’afficheront ici dès votre premier scan.',
+    ajouts: 'Aucun passage pour le moment.',
+    recompenses: 'Aucune récompense donnée pour le moment.',
+    corrections: 'Aucune correction. Vous pouvez corriger un solde depuis la page Clients.',
+  };
+
+  function render() {
+    if (!rows.length) {
+      list.innerHTML = `<p class="p-6 text-sm text-slate-600">${EMPTY[family]}</p>`;
+      return;
+    }
+    const days: Array<{ label: string; items: Movement[] }> = [];
+    for (const row of rows) {
+      const label = dayLabel(row.created_at);
+      if (days.at(-1)?.label !== label) days.push({ label, items: [] });
+      days.at(-1)!.items.push(row);
+    }
+    list.innerHTML = days.map((day) => `
+      <section>
+        <h2 class="bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 first-letter:uppercase sm:px-6">${escapeHtml(day.label)}</h2>
+        <ul>${day.items.map((row) => `<li class="flex items-center gap-3 border-b border-slate-200 px-4 py-3 last:border-0 sm:px-6">${movementRow(row, true)}</li>`).join('')}</ul>
+      </section>`).join('');
   }
 
-  function toFiniteNumber(value: unknown) {
-    const numberValue = Number(value ?? 0);
-    return Number.isFinite(numberValue) ? numberValue : 0;
-  }
-
-  function formatDate(value: unknown) {
-    const date = new Date(String(value ?? ''));
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
-  }
-
-  async function loadTransactions() {
-    const container = document.getElementById('transactions-list')!;
+  async function load(reset: boolean) {
+    const current = ++request;
+    more.disabled = true;
     try {
-      const res = await authFetch('/api/transactions?limit=50');
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(reset ? 0 : rows.length) });
+      if (family) params.set('famille', family);
+      if (customerId) params.set('client_id', customerId);
+      const res = await authFetch(`/api/transactions?${params}`);
       if (!res.ok) throw new Error();
-      const { data } = await res.json();
-      const rows = Array.isArray(data) ? data : [];
-
-      if (!rows.length) {
-        container.innerHTML = '<p class="text-slate-500 text-sm p-6">Aucune transaction pour le moment.</p>';
-        return;
-      }
-
-      const typeLabel: Record<string, string> = {
-        ajout_points: 'Points ajoutés',
-        ajout_tampon: 'Tampon ajouté',
-        recompense: 'Récompense',
-        reset: 'Reset',
-      };
-      const typeBadge: Record<string, string> = {
-        ajout_points: 'badge-info',
-        ajout_tampon: 'badge-info',
-        recompense: 'badge-success',
-        reset: 'badge-warning',
-      };
-
-      container.innerHTML = `
-        <div class="hidden md:block">
-        <table class="w-full">
-          <thead class="border-b border-slate-200">
-            <tr class="text-left">
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Type</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Valeur</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Avant / Après</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Note</th>
-              <th class="px-6 py-3 text-slate-500 text-xs uppercase tracking-wide font-medium">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((t: { type?: string; valeur?: number; points_avant?: number | null; points_apres?: number | null; note?: string | null; created_at?: string }) => {
-              const type = String(t.type ?? '');
-              const valeur = toFiniteNumber(t.valeur);
-              const pointsAvant = t.points_avant === null || t.points_avant === undefined ? '—' : String(toFiniteNumber(t.points_avant));
-              const pointsApres = t.points_apres === null || t.points_apres === undefined ? '—' : String(toFiniteNumber(t.points_apres));
-              return `
-                <tr class="border-b border-slate-200 last:border-0 hover:bg-sky-50 transition-colors" data-type="${escapeHtml(type)}">
-                  <td class="px-6 py-4">
-                    <span class="badge ${typeBadge[type] ?? 'badge-info'}">${escapeHtml(typeLabel[type] ?? type)}</span>
-                  </td>
-                  <td class="px-6 py-4 font-mono text-slate-900 text-sm">${valeur >= 0 ? '+' : ''}${escapeHtml(valeur)}</td>
-                  <td class="px-6 py-4 font-mono text-slate-600 text-sm">
-                    ${escapeHtml(pointsAvant)} → ${escapeHtml(pointsApres)}
-                  </td>
-                  <td class="px-6 py-4 text-slate-600 text-sm">${escapeHtml(t.note ?? '—')}</td>
-                  <td class="px-6 py-4 text-slate-600 text-sm">
-                    ${escapeHtml(formatDate(t.created_at))}
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-        </div>
-        <div class="grid gap-3 p-3 md:hidden">
-          ${rows.map((t: { type?: string; valeur?: number; points_avant?: number | null; points_apres?: number | null; note?: string | null; created_at?: string }) => {
-            const type = String(t.type ?? '');
-            const valeur = toFiniteNumber(t.valeur);
-            const pointsAvant = t.points_avant === null || t.points_avant === undefined ? '—' : String(toFiniteNumber(t.points_avant));
-            const pointsApres = t.points_apres === null || t.points_apres === undefined ? '—' : String(toFiniteNumber(t.points_apres));
-            const positive = valeur >= 0;
-            return `
-              <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.35)]">
-                <div class="flex items-start justify-between gap-3">
-                  <span class="badge ${typeBadge[type] ?? 'badge-info'}">${escapeHtml(typeLabel[type] ?? type)}</span>
-                  <span class="font-mono text-lg font-bold ${positive ? 'text-sky-700' : 'text-rose-600'}">${positive ? '+' : ''}${escapeHtml(valeur)}</span>
-                </div>
-                <div class="mt-3 grid grid-cols-2 gap-2">
-                  <div class="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p class="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-slate-500">Avant / après</p>
-                    <p class="mt-1 font-mono text-sm text-slate-800">${escapeHtml(pointsAvant)} → ${escapeHtml(pointsApres)}</p>
-                  </div>
-                  <div class="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p class="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-slate-500">Date</p>
-                    <p class="mt-1 text-xs font-semibold text-slate-700">${escapeHtml(formatDate(t.created_at))}</p>
-                  </div>
-                </div>
-                <p class="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm text-slate-600">${escapeHtml(t.note ?? '—')}</p>
-              </article>
-            `;
-          }).join('')}
-        </div>
-      `;
+      const payload: { data?: Movement[]; has_more?: boolean } = await res.json();
+      if (current !== request) return;
+      // Un passage ajouté entre-temps décale la liste : on n'affiche jamais deux fois la même ligne.
+      const known = new Set(reset ? [] : rows.map((row) => row.id));
+      rows = [...(reset ? [] : rows), ...(payload.data ?? []).filter((row) => !known.has(row.id))];
+      const customer = customerId ? rows[0]?.clients?.nom : '';
+      if (customer) document.getElementById('history-title')!.textContent = `Historique de ${customer}`;
+      render();
+      more.classList.toggle('hidden', !payload.has_more);
+      more.textContent = 'Voir les passages plus anciens';
     } catch {
-      container.innerHTML = '<p class="text-red-400 text-sm p-6">Erreur lors du chargement.</p>';
+      if (current !== request) return;
+      if (reset) {
+        rows = [];
+        list.innerHTML = '<p class="p-6 text-sm text-slate-700">L’historique ne s’est pas chargé. Vérifiez internet.</p>';
+      }
+      more.classList.remove('hidden');
+      more.textContent = 'Réessayer';
+    } finally {
+      if (current === request) more.disabled = false;
     }
   }
 
-  loadTransactions();
-
-  document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const filter = btn.dataset.filter ?? 'all';
-      document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((b) => {
-        b.className = b === btn
-          ? 'filter-btn rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white'
-          : 'filter-btn rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors';
-      });
-      document.querySelectorAll<HTMLTableRowElement>('tr[data-type]').forEach((row) => {
-        row.style.display = filter === 'all' || row.dataset.type === filter ? '' : 'none';
-      });
-    });
-  });
+  if (customerId) {
+    const back = document.getElementById('history-back')!;
+    back.classList.replace('hidden', 'inline-flex');
+    document.getElementById('history-subtitle')!.textContent = 'Tous les passages de ce client, du plus récent au plus ancien.';
+  }
+  filters.forEach((button) => button.addEventListener('click', () => {
+    family = button.dataset.family ?? '';
+    filters.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    void load(true);
+  }));
+  more.addEventListener('click', () => void load(rows.length === 0));
+  void load(true);
 </script>

@@ -13,6 +13,10 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     persist: false,
     /** Renvoie une erreur de base pour refuser cette écriture. */
     refuse: (_write: Write): { code: string; message: string } | null => null,
+    /** Fonctions de la base appelées par leur nom. */
+    rpc: {} as Record<string, (args: Row) => unknown>,
+    /** Lectures demandées, filtres compris. */
+    reads: [] as { table: string; query: URLSearchParams }[],
     close: () => { server.close(); } };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
@@ -38,13 +42,21 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     const table = url.pathname.replace('/rest/v1/', '');
     const refused = method === 'GET' || method === 'HEAD' ? null : state.refuse({ method, path: table, body });
     if (refused) return send(refused.code === '23505' ? 409 : 400, refused);
+    if (table.startsWith('rpc/') && state.rpc[table.slice(4)]) return send(200, state.rpc[table.slice(4)]!(body));
+    if (method === 'GET') state.reads.push({ table, query: url.searchParams });
     let rows: Row[];
     if (method === 'POST') {
       rows = [body].flat().map((row: Row) => ({ id: `new-${table}-${writes.length}`, ...row }));
       (tables[table] ??= []).push(...rows);
     } else {
       rows = (tables[table] ?? []).filter((row) => [...url.searchParams].every(([key, value]) =>
-        value === 'is.null' ? row[key] == null : !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
+        value === 'is.null' ? row[key] == null
+          : value.startsWith('in.(') ? value.slice(4, -1).split(',').includes(String(row[key]))
+          : !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
+      if (method === 'GET' && url.searchParams.has('limit')) {
+        const start = Number(url.searchParams.get('offset') ?? 0);
+        rows = rows.slice(start, start + Number(url.searchParams.get('limit')));
+      }
       if (method === 'PATCH') rows = rows.map((row) => (state.persist ? Object.assign(row, body) : { ...row, ...body }));
       if (method === 'DELETE' && state.persist) tables[table] = tables[table]!.filter((row) => !rows.includes(row));
     }

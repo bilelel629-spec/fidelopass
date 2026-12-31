@@ -9,7 +9,7 @@ import { allowAttempt, clientIp, rateLimit, recordFailure } from '../middleware/
 import { getPlanLimits } from './commerces';
 import { pushApplePassUpdate } from '../services/apple-wallet';
 import { updateGooglePassObject } from '../services/google-wallet';
-import { applyProgressIncrement, usesMultiplePointRewards } from '../services/loyalty-progress';
+import { applyProgressIncrement, getProgramThreshold, planScoreRemoval, usesMultiplePointRewards } from '../services/loyalty-progress';
 import { getPointRewardState } from '../services/point-rewards';
 import { scheduleSMS, personnaliserMessage } from '../../src/lib/brevo-sms';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
@@ -22,6 +22,17 @@ export const clientsRoutes = new Hono<ApiEnv>();
 
 function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, '');
+}
+
+/** Recherche du commerçant : prénom, e-mail, code ou téléphone, avec ou sans espaces et indicatif. */
+function clientSearchFilter(raw: string): string | null {
+  // Ces signes ont un sens dans le filtre de la base : « Dupont, Marie » le rendait invalide.
+  const text = raw.replace(/[,()"\\%*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!text) return null;
+  const filters = ['nom', 'email', 'wallet_code'].map((column) => `${column}.ilike.%${text}%`);
+  const digits = /^[\d\s.+-]+$/.test(raw.trim()) ? raw.replace(/\D/g, '').replace(/^(33|0)/, '') : '';
+  if (digits.length >= 2) filters.push(`telephone.ilike.%${digits}%`);
+  return filters.join(',');
 }
 
 function generateWalletCode() {
@@ -193,8 +204,8 @@ clientsRoutes.get('/:id', authMiddleware, paidMiddleware, async (c) => {
 clientsRoutes.get('/', authMiddleware, paidMiddleware, async (c) => {
   const userId = c.get('userId') as string;
   const search = c.req.query('search') ?? '';
-  const page = Math.max(0, parseInt(c.req.query('page') ?? '0'));
-  const pageSize = Math.min(Math.max(1, parseInt(c.req.query('limit') ?? '100')), 500);
+  const page = Math.max(0, parseInt(c.req.query('page') ?? '0') || 0);
+  const pageSize = Math.min(Math.max(1, parseInt(c.req.query('limit') ?? '100') || 100), 500);
   const db = createServiceClient();
   const requestedPointVenteId = readRequestedPointVenteId(c);
   const { commerce, pointVente } = await resolveCommerceAndPointVente(db, userId, requestedPointVenteId, 'id, plan');
@@ -203,14 +214,15 @@ clientsRoutes.get('/', authMiddleware, paidMiddleware, async (c) => {
 
   let query = db
     .from('clients')
-    .select('*, cartes(type, points_recompense, recompense_description, rewards_multi_enabled, rewards_config)', { count: 'exact' })
+    .select('*, cartes(nom, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config)', { count: 'exact' })
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)
-    .order('derniere_visite', { ascending: false, nullsFirst: false });
+    .order('derniere_visite', { ascending: false, nullsFirst: false })
+    // Sans second critère, un même client peut apparaître sur deux pages.
+    .order('id');
 
-  if (search) {
-    query = query.or(`nom.ilike.%${search}%,email.ilike.%${search}%,telephone.ilike.%${search}%,wallet_code.ilike.%${search}%`);
-  }
+  const searchFilter = clientSearchFilter(search);
+  if (searchFilter) query = query.or(searchFilter);
 
   const { data, error, count } = await query.range(page * pageSize, (page + 1) * pageSize - 1);
   if (error) return c.json({ error: 'Erreur lors de la récupération' }, 500);
@@ -393,6 +405,8 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
 
   const schema = z.object({
     delta: z.number().int().min(-1000).max(1000).refine((n) => n !== 0, 'Delta ne peut pas être 0'),
+    // Accord explicite du commerçant : ce retrait annule une récompense pas encore donnée.
+    reprendre_recompense: z.boolean().optional(),
   });
   const parsed = schema.safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.errors[0]?.message ?? 'Données invalides' }, 400);
@@ -403,7 +417,8 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
 
   const { data: client } = await db
     .from('clients')
-    .select('*, cartes(type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config)')
+    // Google reçoit la carte entière : un champ oublié ici effacerait l'apparence de la carte de tous les clients.
+    .select('*, cartes(id, commerce_id, nom, type, tampons_total, points_recompense, recompense_description, couleur_fond, logo_url, strip_url, barcode_type, label_client, rewards_multi_enabled, rewards_config, vip_tiers, branding_powered_by_enabled)')
     .eq('id', clientId)
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)
@@ -419,8 +434,42 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
     ? (isPoints ? 'ajout_points' : 'ajout_tampon')
     : (isPoints ? 'retrait_points' : 'retrait_tampon');
 
+  const removal = parsed.data.delta < 0 ? planScoreRemoval(carte ?? {}, client, -parsed.data.delta) : null;
+  if (removal && !removal.ok) {
+    const unit = `${isPoints ? 'point' : 'tampon'}${removal.score > 1 ? 's' : ''}`;
+    return c.json({ error: removal.score > 0 ? `Ce client n’a que ${removal.score} ${unit}.` : `Ce client n’a aucun ${unit} à retirer.` }, 400);
+  }
+  if (removal?.ok && removal.takesRewardBack && !parsed.data.reprendre_recompense) {
+    return c.json({
+      code: 'REWARD_TAKEN_BACK',
+      error: 'Ce retrait reprend aussi une récompense que le client n’a pas encore utilisée.',
+      solde: removal.newScore,
+      objectif: getProgramThreshold(carte ?? {}),
+      recompense: carte?.recompense_description ?? null,
+    }, 409);
+  }
+
   let updated: { points_actuels: number; tampons_actuels: number; recompenses_obtenues: number };
-  if (usesMultiplePointRewards(carte ?? {})) {
+  if (removal?.ok && removal.takesRewardBack) {
+    const { data: updateData, error: updateError } = await db
+      .from('clients')
+      .update({
+        [isPoints ? 'points_actuels' : 'tampons_actuels']: removal.newScore,
+        recompenses_obtenues: removal.rewards,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', clientId)
+      .eq('commerce_id', commerce.id)
+      .eq('point_vente_id', pointVente.id)
+      .eq('points_actuels', client.points_actuels ?? 0)
+      .eq('tampons_actuels', client.tampons_actuels ?? 0)
+      .eq('recompenses_obtenues', client.recompenses_obtenues ?? 0)
+      .select('points_actuels, tampons_actuels, recompenses_obtenues')
+      .maybeSingle();
+    if (updateError) return c.json({ error: 'Erreur lors de la mise à jour' }, 500);
+    if (!updateData) return c.json({ error: 'La fiche client vient déjà d’être modifiée. Rechargez le client.' }, 409);
+    updated = updateData;
+  } else if (usesMultiplePointRewards(carte ?? {})) {
     const nextPoints = Math.max(0, (client.points_actuels ?? 0) + parsed.data.delta);
     const { data: updateData, error: updateError } = await db
       .from('clients')
@@ -452,7 +501,7 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
   }
   const finalScore = isPoints ? updated.points_actuels : updated.tampons_actuels;
 
-  await db.from('transactions').insert({
+  const { error: historyError } = await db.from('transactions').insert({
     client_id: clientId,
     commerce_id: commerce.id,
     point_vente_id: pointVente.id,
@@ -460,8 +509,9 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
     valeur: Math.abs(parsed.data.delta),
     points_avant: current,
     points_apres: finalScore,
-    note: 'Ajustement manuel',
+    note: removal?.ok && removal.takesRewardBack ? 'Ajustement manuel : récompense reprise' : 'Ajustement manuel',
   });
+  if (historyError) console.error('[adjust history]', historyError.message);
 
   // Mise à jour Wallet en fire-and-forget (ne bloque pas la réponse)
   const { data: clientFull } = await db
@@ -487,8 +537,6 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
 
       const carteForWallet = {
         ...carte,
-        id: client.carte_id ?? '',
-        nom: (client.cartes as { nom?: string } | null)?.nom ?? '',
         commerces: {
           nom: commerceData?.nom ?? '',
           logo_url: commerceData?.logo_url ?? null,
@@ -558,7 +606,7 @@ clientsRoutes.post('/:id/claim-review', async (c) => {
 
   const { data: carte } = await db
     .from('cartes')
-    .select('id, commerce_id, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, review_reward_enabled, review_reward_value, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url, plan, plan_override)')
+    .select('id, commerce_id, nom, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, vip_tiers, branding_powered_by_enabled, review_reward_enabled, review_reward_value, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url, plan, plan_override)')
     .eq('id', parsed.data.carte_id)
     .eq('commerce_id', client.commerce_id)
     .eq('actif', true)

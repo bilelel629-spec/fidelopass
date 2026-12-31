@@ -93,10 +93,20 @@ async function markSuccessfulClientWebPushSubscriptions(
     .eq('commerce_id', commerceId);
 }
 
-/** GET /api/transactions — Liste les transactions du commerce */
+const HISTORY_FAMILIES: Record<string, string[]> = {
+  ajouts: ['ajout_points', 'ajout_tampon'],
+  recompenses: ['recompense'],
+  corrections: ['retrait_points', 'retrait_tampon', 'reset'],
+};
+
+/** GET /api/transactions — Passages du point de vente, avec le client ; filtres : famille, client_id, offset */
 transactionsRoutes.get('/', async (c) => {
   const userId = c.get('userId') as string;
-  const limit = Math.min(parseInt(c.req.query('limit') ?? '50'), 200);
+  const limit = Math.min(Math.max(1, parseInt(c.req.query('limit') ?? '50') || 50), 200);
+  const offset = Math.max(0, parseInt(c.req.query('offset') ?? '0') || 0);
+  const types = HISTORY_FAMILIES[c.req.query('famille') ?? ''];
+  const clientId = c.req.query('client_id');
+  if (clientId && !z.string().uuid().safeParse(clientId).success) return c.json({ error: 'Client invalide' }, 400);
   const db = createServiceClient();
   const requestedPointVenteId = readRequestedPointVenteId(c);
 
@@ -109,17 +119,23 @@ transactionsRoutes.get('/', async (c) => {
 
   if (!commerce || !pointVente) return c.json({ data: [] });
 
-  const { data, error } = await db
+  let query = db
     .from('transactions')
-    .select('*')
+    .select('*, clients(nom, wallet_code)')
     .eq('commerce_id', commerce.id)
-    .eq('point_vente_id', pointVente.id)
+    .eq('point_vente_id', pointVente.id);
+  if (types) query = query.in('type', types);
+  if (clientId) query = query.eq('client_id', clientId);
+
+  // Une ligne de plus que demandé dit s'il reste des passages plus anciens.
+  const { data, error } = await query
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .order('id')
+    .range(offset, offset + limit);
 
   if (error) return c.json({ error: 'Erreur lors de la récupération' }, 500);
 
-  return c.json({ data });
+  return c.json({ data: (data ?? []).slice(0, limit), has_more: (data ?? []).length > limit });
 });
 
 /** POST /api/transactions — Ajoute points ou tampons (via scanner) */
@@ -147,7 +163,7 @@ transactionsRoutes.post('/', async (c) => {
 
   const { data: client, error: clientError } = await db
     .from('clients')
-    .select('*, cartes(id, nom, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url))')
+    .select('*, cartes(id, commerce_id, nom, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, vip_tiers, branding_powered_by_enabled, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url, plan))')
     .eq('id', parsed.data.client_id)
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)

@@ -86,7 +86,7 @@ reviewRoutes.post('/:carteId/claim', async (c) => {
   // Vérifie la carte
   const { data: carte } = await db
     .from('cartes')
-    .select('id, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, review_reward_enabled, review_reward_value, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url, plan, plan_override)')
+    .select('id, commerce_id, nom, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config, vip_tiers, branding_powered_by_enabled, review_reward_enabled, review_reward_value, couleur_fond, logo_url, strip_url, barcode_type, label_client, commerces(nom, logo_url, plan, plan_override)')
     .eq('id', carteId)
     .eq('actif', true)
     .single();

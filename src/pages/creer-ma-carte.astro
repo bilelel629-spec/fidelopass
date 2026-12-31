@@ -1,9 +1,14 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { ABSTRACT_STYLES, MOTIF_STYLES, MOTIF_THEMES } from '../lib/card-motifs';
 import { BANNERS, CARD_PRESETS, COLOR_CHOICES } from '../lib/card-presets';
-import { NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS } from '../lib/first-card';
+import { MAX_VEIL, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS } from '../lib/first-card';
 
 const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hover:border-blue-500 focus-visible:border-blue-600 focus-visible:outline-none aria-pressed:border-blue-600 aria-pressed:bg-blue-50';
+const onglet = 'rounded-xl px-1 py-2.5 text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-white aria-pressed:text-blue-700 aria-pressed:shadow-sm';
+const envoi = 'flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white px-4 py-3 text-center text-sm font-semibold text-blue-700 focus-within:border-blue-600 hover:bg-blue-50';
+const pipette = 'flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-sm font-semibold text-slate-800 focus-within:border-blue-600';
+const pipetteCouleur = 'h-9 w-11 shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0';
 ---
 
 <BaseLayout
@@ -32,82 +37,144 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
       </section>
 
       <section id="etape-carte" class="mt-5 hidden sm:mt-10">
-        <div class="grid gap-6 lg:grid-cols-2 lg:gap-12">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-12">
           <div id="haut" class="sticky top-0 z-10 -mx-4 bg-[#f8fbff]/95 px-4 pb-3 pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0">
             <div class="lg:sticky lg:top-8">
               <div id="apercu" class="mx-auto max-w-[19rem] sm:max-w-sm" role="img" aria-label="Aperçu de votre carte de fidélité"></div>
               <p class="mt-3 hidden text-center text-xs text-slate-500 lg:block">Ce que vos clients auront dans leur téléphone, sans application.</p>
             </div>
           </div>
-          <form id="form-carte" novalidate>
+          <form id="form-carte" class="min-w-0" novalidate>
             <h1 class="hidden font-display text-3xl font-extrabold text-slate-950 lg:block">Voici votre carte</h1>
-            <div id="onglets" class="z-10 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200 p-1 text-sm font-bold max-lg:[@media(min-height:700px)]:sticky lg:mt-5" role="group" aria-label="Que voulez-vous changer ?">
-              {[['texte', 'Texte'], ['image', 'Image'], ['couleurs', 'Couleurs']].map(([id, label], index) => (
-                <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class="rounded-xl py-2.5 text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-white aria-pressed:text-blue-700 aria-pressed:shadow-sm">{label}</button>
+            <div id="onglets" class="z-10 grid grid-cols-4 gap-1 rounded-2xl bg-slate-200 p-1 text-sm font-bold max-lg:[@media(min-height:700px)]:sticky lg:mt-5" role="group" aria-label="Que voulez-vous changer ?">
+              {[['infos', 'Infos'], ['couleurs', 'Couleurs'], ['banniere', 'Bannière'], ['tampons', 'Tampons']].map(([id, label], index) => (
+                <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
               ))}
             </div>
 
-            <div data-panneau="texte" class="mt-5">
+            <div data-panneau="infos" class="mt-5">
               <label class="label" for="carte-nom">Nom du commerce</label>
               <input id="carte-nom" class="input" type="text" maxlength="60" autocomplete="organization" placeholder="Ex : Chez Léo" />
-              <div class="mt-4 grid grid-cols-[1fr_7rem] gap-3">
-                <div>
-                  <label class="label" for="carte-recompense">Cadeau offert</label>
-                  <input id="carte-recompense" class="input" type="text" maxlength="80" />
-                </div>
-                <div>
-                  <label class="label" for="carte-total">Au bout de</label>
-                  <select id="carte-total" class="input">
-                    {STAMP_CHOICES.map((total) => <option value={total}>{total} fois</option>)}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div data-panneau="image" class="mt-5 hidden">
-              <span class="label">Votre logo</span>
+              <label class="label mt-4" for="carte-recompense">Cadeau offert</label>
+              <input id="carte-recompense" class="input" type="text" maxlength="80" />
+              <span class="label mt-4 block">Votre logo</span>
               <div class="flex gap-2">
-                <label class="flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white px-4 py-3 text-sm font-semibold text-blue-700 focus-within:border-blue-600 hover:bg-blue-50">
+                <label class={envoi}>
                   <span id="logo-texte">Ajouter mon logo</span>
                   <input id="carte-logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
                 </label>
                 <button id="logo-retirer" type="button" class="btn-secondary hidden px-4 text-sm">Retirer</button>
               </div>
-              <span class="label mt-5 block">Image de fond</span>
-              <label class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white px-4 py-3 text-sm font-semibold text-blue-700 focus-within:border-blue-600 hover:bg-blue-50">
-                <span id="photo-texte">Mettre ma photo</span>
-                <input id="carte-photo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
-              </label>
-              <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <button type="button" data-banniere={NO_BANNER} class={choix} aria-pressed="false">
-                  <span class="grid aspect-[750/246] w-full place-items-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600">Sans image</span>
+              <button id="logo-couleurs" type="button" class="mt-2 hidden text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">Voir les couleurs assorties à mon logo</button>
+            </div>
+
+            <div data-panneau="couleurs" class="mt-5 hidden">
+              <span class="label">Choisissez chaque couleur</span>
+              <div class="grid grid-cols-3 gap-2">
+                {[['fond', 'Fond', 'La carte'], ['texte', 'Texte', 'Nom, cadeau'], ['accent', 'Secondaire', 'Tampons, titres']].map(([id, label, aide]) => (
+                  <label class="cursor-pointer rounded-xl border border-slate-200 bg-white p-2 text-center text-sm font-semibold text-slate-800 focus-within:border-blue-600">
+                    <input data-couleur={id} type="color" class="h-11 w-full cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+                    <span class="block">{label}</span><span class="block text-[11px] font-normal text-slate-600">{aide}</span>
+                  </label>
+                ))}
+              </div>
+              <div id="lisible" class="mt-2 hidden items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
+                <span id="lisible-texte"></span>
+                <button id="lisible-corriger" type="button" class="shrink-0 font-bold underline underline-offset-4">Corriger</button>
+              </div>
+              <div id="palettes-logo" class="hidden">
+                <span class="label mt-5 block">Assorties à votre logo</span>
+                <div id="palettes-logo-liste" class="grid grid-cols-3 gap-2 sm:grid-cols-5"></div>
+              </div>
+              <span class="label mt-5 block">Palettes prêtes</span>
+              <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                <button type="button" id="couleurs-auto" class={choix} aria-pressed="true">
+                  <span id="couleurs-auto-apercu"></span>
+                  <span class="mt-1 block text-xs font-semibold text-slate-700">D’origine</span>
                 </button>
-                {BANNERS.map(({ src, name }) => (
-                  <button type="button" data-banniere={src} class={choix} aria-pressed="false">
-                    <img src={src} alt={name} loading="lazy" width="750" height="246" class="aspect-[750/246] w-full rounded-lg object-cover" />
+                {COLOR_CHOICES.map(({ name, fond, texte, accent }) => (
+                  <button type="button" data-palette={[fond, texte, accent].join()} class={choix} aria-pressed="false">
+                    <span class="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-extrabold" style={`background:${fond};color:${texte}`}>Aa<span class="h-4 w-4 rounded-full" style={`background:${accent}`}></span></span>
+                    <span class="mt-1 block text-xs font-semibold text-slate-700">{name}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div data-panneau="couleurs" class="mt-5 hidden">
-              <span class="label">Couleurs de la carte</span>
-              <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                <button type="button" id="couleurs-auto" class={choix} aria-pressed="true">
-                  <span id="couleurs-auto-apercu" class="block h-9 rounded-lg border border-slate-200"></span>
-                  <span class="mt-1 block text-xs font-semibold text-slate-700">Assorties</span>
-                </button>
-                {COLOR_CHOICES.map(({ name, fond, texte, accent }) => (
-                  <button type="button" data-fond={fond} data-texte={texte} data-accent={accent} class={choix} aria-pressed="false">
-                    <span class="flex h-9 items-center justify-center rounded-lg border border-slate-200" style={`background:${fond}`}><span class="h-4 w-4 rounded-full" style={`background:${accent}`}></span></span>
-                    <span class="mt-1 block text-xs font-semibold text-slate-700">{name}</span>
+            <div data-panneau="banniere" class="mt-5 hidden">
+              <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-bold" role="group" aria-label="Type de bannière">
+                {[['motifs', 'À mes couleurs'], ['images', 'Images'], ['photo', 'Ma photo']].map(([id, label], index) => (
+                  <button type="button" data-source={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
+                ))}
+              </div>
+
+              <div data-choix-source="motifs">
+                <span class="label mt-4 block">Dessin</span>
+                <div id="themes" class="-mx-4 grid auto-cols-[4.9rem] grid-flow-col grid-rows-2 gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+                  {MOTIF_THEMES.map(({ id, name, draw }) => (
+                    <button type="button" data-theme={id} class={`${choix} flex flex-col items-center py-2 text-slate-700`} aria-pressed="false">
+                      <svg viewBox="0 0 48 48" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={draw} />
+                      <span class="mt-1 block w-full truncate text-center text-[11px] font-semibold">{name}</span>
+                    </button>
+                  ))}
+                </div>
+                <span class="label mt-3 block">Style</span>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {MOTIF_STYLES.map((style, index) => (
+                    <button type="button" data-style={style} class={choix} aria-pressed="false"><img alt={`Style ${index + 1}`} width="750" height="246" class="aspect-[750/246] w-full rounded-lg" /></button>
+                  ))}
+                </div>
+                <span class="label mt-4 block">Sans dessin</span>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <button type="button" data-banniere={NO_BANNER} class={choix} aria-pressed="false">
+                    <span class="grid aspect-[750/246] w-full place-items-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600">Fond uni</span>
+                  </button>
+                  {ABSTRACT_STYLES.map((style, index) => (
+                    <button type="button" data-banniere={`motif:abstrait:${style}`} data-motif class={choix} aria-pressed="false"><img alt={`Motif ${index + 1}`} width="750" height="246" class="aspect-[750/246] w-full rounded-lg" /></button>
+                  ))}
+                </div>
+              </div>
+
+              <div data-choix-source="images" class="mt-4 hidden grid-cols-2 gap-2 sm:grid-cols-3">
+                {BANNERS.map(({ src, name }) => (
+                  <button type="button" data-banniere={src} class={choix} aria-pressed="false">
+                    <img src={src} alt="" loading="lazy" width="750" height="246" class="aspect-[750/246] w-full rounded-lg object-cover" />
+                    <span class="mt-1 block truncate text-xs font-semibold text-slate-700">{name}</span>
                   </button>
                 ))}
               </div>
-              <label class="mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-sm font-semibold text-slate-800 focus-within:border-blue-600">
-                <input id="couleur-libre" type="color" value="#2563eb" class="h-9 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
-                <span>Ma couleur<span class="block text-xs font-normal text-slate-600">Le texte s’adapte pour rester lisible.</span></span>
-              </label>
+
+              <div data-choix-source="photo" class="mt-4 hidden">
+                <label class={`${envoi} py-6`}>
+                  <span id="photo-texte">Mettre ma photo</span>
+                  <input id="carte-photo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+                </label>
+                <p class="mt-2 text-sm text-slate-600">Votre plat, votre vitrine, votre équipe… Une photo prise en largeur rend mieux.</p>
+              </div>
+
+              <div id="reglages-motif" class="mt-5 hidden">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="label">Couleurs de la bannière</span>
+                  <button id="motif-auto" type="button" class="hidden text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">Comme la carte</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  {[['fond', 'Fond'], ['dessin', 'Motif']].map(([id, label]) => (
+                    <label class={pipette}><input data-motif-couleur={id} type="color" class={pipetteCouleur} /><span>{label}</span></label>
+                  ))}
+                </div>
+              </div>
+              <div id="reglages-voile" class="mt-5 hidden">
+                <label class="label" for="voile">Assombrir la bannière</label>
+                <input id="voile" type="range" min="0" max={MAX_VEIL} step="5" class="h-8 w-full cursor-pointer accent-blue-600" />
+                <p class="text-xs text-slate-600">Utile si on voit mal les tampons vides.</p>
+              </div>
+            </div>
+
+            <div data-panneau="tampons" class="mt-5 hidden">
+              <span class="label">Cadeau offert au bout de</span>
+              <div class="grid grid-cols-5 gap-2 sm:grid-cols-9">
+                {STAMP_CHOICES.map((total) => <button type="button" data-total={total} aria-label={`${total} passages`} class={`${choix} py-2.5 text-base font-bold text-slate-900`} aria-pressed="false">{total}</button>)}
+              </div>
               <span class="label mt-5 block">Symbole du tampon</span>
               <div class="grid grid-cols-6 gap-2 sm:grid-cols-9">
                 {STAMP_SYMBOLS.map((symbole) => (
@@ -134,21 +201,24 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
 
 <script>
   import {
-    cardPreviewHtml, designOf, EMPTY_FIRST_CARD, isPhoto, loadFirstCard, previewOf, readBanner, readLogo, saveFirstCard, withMetier, type FirstCard,
+    cardPreviewHtml, designOf, EMPTY_FIRST_CARD, isPhoto, loadFirstCard, logoColors, motifOf, previewOf, readBanner, readLogo, saveFirstCard, svgUrl, withMetier, type FirstCard,
   } from '../lib/first-card';
-  import { colorsFrom } from '../lib/card-presets';
+  import { isMotif, MOTIF_THEMES, THEME_FOR_METIER } from '../lib/card-motifs';
+  import { colorsFrom, contrast, logoPalettes, type CardColors } from '../lib/card-presets';
   import { startTrial } from '../lib/trial-card';
 
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const nom = byId<HTMLInputElement>('carte-nom');
   const recompense = byId<HTMLInputElement>('carte-recompense');
-  const total = byId<HTMLSelectElement>('carte-total');
   const logo = byId<HTMLInputElement>('carte-logo');
   const photo = byId<HTMLInputElement>('carte-photo');
-  const libre = byId<HTMLInputElement>('couleur-libre');
+  const voile = byId<HTMLInputElement>('voile');
   const erreur = byId<HTMLParagraphElement>('carte-erreur');
   const saved = loadFirstCard();
   let carte: FirstCard = saved ?? { ...EMPTY_FIRST_CARD };
+  let theme = '';
+  let motifsAffiches = '';
+  let logoLu: string | null = null;
 
   function showError(message = '') {
     erreur.textContent = message;
@@ -162,16 +232,78 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
     byId('logo-retirer').classList.toggle('hidden', !carte.logo);
     byId('photo-texte').textContent = isPhoto(carte.banniere) ? 'Changer ma photo' : 'Mettre ma photo';
     const design = designOf(carte);
+    const { banner, motif } = design;
     const press = (selector: string, chosen: (button: HTMLElement) => boolean) => document.querySelectorAll<HTMLElement>(selector)
       .forEach((button) => button.setAttribute('aria-pressed', String(chosen(button))));
-    press('[data-banniere]', (button) => button.dataset.banniere === (design.banner ?? carte.banniere));
+    press('[data-banniere]', (button) => button.dataset.banniere === (banner ?? carte.banniere));
+    press('[data-theme]', (button) => button.dataset.theme === theme);
+    press('[data-style]', (button) => banner === `motif:${theme}:${button.dataset.style}`);
     press('[data-tampon]', (button) => button.dataset.tampon === design.stamp);
-    press('[data-fond]', (button) => carte.couleurs?.fond === button.dataset.fond && carte.couleurs?.accent === button.dataset.accent);
+    press('[data-total]', (button) => Number(button.dataset.total) === carte.total);
+    press('[data-palette]', (button) => Boolean(carte.couleurs) && button.dataset.palette === paletteKey(design));
     press('#couleurs-auto', () => !carte.couleurs);
-    byId('couleurs-auto-apercu').style.background = designOf({ ...carte, couleurs: null }).fond;
-    libre.value = design.fond;
+    byId('couleurs-auto-apercu').replaceWith(paletteSwatch(designOf({ ...carte, couleurs: null }), 'couleurs-auto-apercu'));
+    document.querySelectorAll<HTMLInputElement>('[data-couleur]').forEach((input) => { input.value = design[input.dataset.couleur as keyof CardColors]; });
+    document.querySelectorAll<HTMLInputElement>('[data-motif-couleur]').forEach((input) => { input.value = motif[input.dataset.motifCouleur as keyof typeof motif]; });
+    byId('reglages-motif').classList.toggle('hidden', !isMotif(banner));
+    byId('motif-auto').classList.toggle('hidden', !carte.motif);
+    byId('reglages-voile').classList.toggle('hidden', !banner);
+    voile.value = String(design.voile);
+    const flou = contrast(design.fond, design.texte) < 3 ? 'Le texte se lit mal sur ce fond.'
+      : contrast(design.fond, design.accent) < 2 ? 'La couleur secondaire se voit mal sur ce fond.' : '';
+    byId('lisible-texte').textContent = flou;
+    byId('lisible').classList.toggle('hidden', !flou);
+    byId('lisible').classList.toggle('flex', Boolean(flou));
+    renderMotifs();
+    renderLogoColors();
     // Sur téléphone, les onglets restent accrochés sous la carte.
     byId('onglets').style.top = `${byId('haut').offsetHeight}px`;
+  }
+
+  const paletteKey = ({ fond, texte, accent }: CardColors) => [fond, texte, accent].join();
+  function paletteSwatch({ fond, texte, accent }: CardColors, id = '') {
+    const swatch = document.createElement('span');
+    swatch.id = id;
+    swatch.className = 'flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-extrabold';
+    swatch.style.cssText = `background:${fond};color:${texte}`;
+    swatch.append('Aa');
+    const dot = document.createElement('span');
+    dot.className = 'h-4 w-4 rounded-full';
+    dot.style.background = accent;
+    swatch.append(dot);
+    return swatch;
+  }
+
+  /** Redessine les vignettes de bannière avec les couleurs du moment. */
+  function renderMotifs() {
+    const { motif } = designOf(carte);
+    const key = [theme, motif.fond, motif.dessin].join();
+    if (key === motifsAffiches || byId('etape-carte').classList.contains('hidden')) return;
+    motifsAffiches = key;
+    document.querySelectorAll<HTMLElement>('[data-style], [data-motif]').forEach((button) => {
+      const banniere = button.dataset.banniere ?? `motif:${theme}:${button.dataset.style}`;
+      button.querySelector('img')!.src = svgUrl(motifOf({ ...carte, banniere })!);
+    });
+  }
+
+  /** Palettes tirées du logo, recalculées seulement quand il change. */
+  async function renderLogoColors() {
+    if (carte.logo === logoLu) return;
+    const lu = carte.logo;
+    logoLu = lu;
+    const palettes = lu ? logoPalettes(await logoColors(lu).catch(() => [])) : [];
+    if (logoLu !== lu) return;
+    byId('palettes-logo').classList.toggle('hidden', !palettes.length);
+    byId('logo-couleurs').classList.toggle('hidden', !palettes.length);
+    byId('palettes-logo-liste').replaceChildren(...palettes.map((couleurs) => {
+      const button = byId('couleurs-auto').cloneNode() as HTMLButtonElement;
+      button.removeAttribute('id');
+      button.dataset.palette = paletteKey(couleurs);
+      button.setAttribute('aria-label', 'Couleurs de votre logo');
+      button.setAttribute('aria-pressed', String(Boolean(carte.couleurs) && paletteKey(designOf(carte)) === paletteKey(couleurs)));
+      button.append(paletteSwatch(couleurs));
+      return button;
+    }));
   }
 
   function update(change: Partial<FirstCard>) {
@@ -190,7 +322,10 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
     if (surCarte) {
       nom.value = carte.nom;
       recompense.value = carte.recompense;
-      total.value = String(carte.total);
+      const { banner } = designOf(carte);
+      const dessin = isMotif(banner) ? banner.split(':')[1] : '';
+      theme = MOTIF_THEMES.some(({ id }) => id === dessin) ? dessin : THEME_FOR_METIER[carte.metier] ?? 'boutique';
+      openSource(isPhoto(carte.banniere) ? 'photo' : isMotif(banner) || !banner ? 'motifs' : 'images');
       render();
     }
     window.scrollTo(0, 0);
@@ -203,7 +338,6 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
 
   nom.addEventListener('input', () => update({ nom: nom.value }));
   recompense.addEventListener('input', () => update({ recompense: recompense.value }));
-  total.addEventListener('change', () => update({ total: Number(total.value) }));
   logo.addEventListener('change', async () => {
     const file = logo.files?.[0];
     logo.value = '';
@@ -233,18 +367,54 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
     document.querySelectorAll<HTMLElement>('[data-onglet]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.onglet === id)));
     document.querySelectorAll<HTMLElement>('[data-panneau]').forEach((panel) => panel.classList.toggle('hidden', panel.dataset.panneau !== id));
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-banniere]').forEach((button) => button.addEventListener('click', () => {
-    update({ banniere: button.dataset.banniere!, voile: 0 });
-  }));
-  document.querySelectorAll<HTMLButtonElement>('[data-tampon]').forEach((button) => button.addEventListener('click', () => {
-    update({ tampon: button.dataset.tampon! });
-  }));
-  document.querySelectorAll<HTMLButtonElement>('[data-fond]').forEach((button) => button.addEventListener('click', () => {
-    const { fond, texte, accent } = button.dataset;
-    update({ couleurs: { fond: fond!, texte: texte!, accent: accent! } });
-  }));
+  function openSource(id: string) {
+    document.querySelectorAll<HTMLElement>('[data-source]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.source === id)));
+    document.querySelectorAll<HTMLElement>('[data-choix-source]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.choixSource !== id);
+      if (panel.dataset.choixSource === 'images') panel.classList.toggle('grid', id === 'images');
+    });
+  }
+  const onClick = (selector: string, action: (data: DOMStringMap) => void) => document.querySelectorAll<HTMLElement>(selector)
+    .forEach((button) => button.addEventListener('click', () => action(button.dataset)));
+  onClick('[data-source]', ({ source }) => {
+    openSource(source!);
+    if (source === 'motifs') document.querySelector('[data-theme][aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+  onClick('[data-banniere]', ({ banniere }) => update({ banniere: banniere!, voile: null }));
+  onClick('[data-theme]', (data) => {
+    theme = data.theme!;
+    const { banner } = designOf(carte);
+    const [, actuel, style] = isMotif(banner) ? banner.split(':') : [];
+    update({ banniere: `motif:${theme}:${actuel && actuel !== 'abstrait' ? style : 'grands'}`, voile: null });
+  });
+  onClick('[data-style]', ({ style }) => update({ banniere: `motif:${theme}:${style}`, voile: null }));
+  onClick('[data-tampon]', ({ tampon }) => update({ tampon: tampon! }));
+  onClick('[data-total]', (data) => update({ total: Number(data.total) }));
+  byId('form-carte').addEventListener('click', (event) => {
+    const palette = (event.target as HTMLElement).closest<HTMLElement>('[data-palette]')?.dataset.palette;
+    if (!palette) return;
+    const [fond, texte, accent] = palette.split(',');
+    update({ couleurs: { fond, texte, accent } });
+  });
   byId('couleurs-auto').addEventListener('click', () => update({ couleurs: null }));
-  libre.addEventListener('input', () => update({ couleurs: colorsFrom(libre.value) }));
+  document.querySelectorAll<HTMLInputElement>('[data-couleur]').forEach((input) => input.addEventListener('input', () => {
+    const { fond, texte, accent } = designOf(carte);
+    update({ couleurs: { fond, texte, accent, [input.dataset.couleur!]: input.value } });
+  }));
+  function fixColors() {
+    const { fond, texte, accent } = designOf(carte);
+    const lisibles = colorsFrom(fond);
+    update({ couleurs: { fond, texte: contrast(fond, texte) < 3 ? lisibles.texte : texte, accent: contrast(fond, accent) < 2 ? lisibles.accent : accent } });
+  }
+  byId('lisible-corriger').addEventListener('click', fixColors);
+  // Une fois le fond choisi, le reste s'adapte seulement s'il ne se lit plus.
+  document.querySelector('[data-couleur=fond]')!.addEventListener('change', fixColors);
+  document.querySelectorAll<HTMLInputElement>('[data-motif-couleur]').forEach((input) => input.addEventListener('input', () => {
+    update({ motif: { ...designOf(carte).motif, [input.dataset.motifCouleur!]: input.value } });
+  }));
+  byId('motif-auto').addEventListener('click', () => update({ motif: null }));
+  voile.addEventListener('input', () => update({ voile: Number(voile.value) }));
+  byId('logo-couleurs').addEventListener('click', () => openPanel('couleurs'));
   byId('changer-metier').addEventListener('click', () => { window.location.hash = ''; });
 
   /** Vérifie la carte et la garde sur l'appareil. */
@@ -253,13 +423,13 @@ const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hove
     const name = nom.value.trim();
     const reward = recompense.value.trim();
     if (name.length < 2) {
-      openPanel('texte');
+      openPanel('infos');
       showError('Indiquez le nom de votre commerce.');
       nom.focus();
       return false;
     }
     if (!designer && !reward) {
-      openPanel('texte');
+      openPanel('infos');
       showError('Indiquez le cadeau offert à vos clients.');
       recompense.focus();
       return false;

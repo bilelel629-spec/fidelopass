@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { designOf, firstCardPayload, isPhoto, parseFirstCard, type FirstCard } from '../../src/lib/first-card';
+import { designOf, firstCardPayload, isPhoto, motifOf, parseFirstCard, type FirstCard } from '../../src/lib/first-card';
 import { getPublicSiteUrl } from '../utils/public-site-url';
 import { generateApplePass, getPublicApiUrl, pushApplePassUpdate } from './apple-wallet';
 import { googleTrialSaveUrl, updateGoogleTrialCard, type GoogleTrialCard } from './google-wallet';
@@ -18,6 +18,7 @@ export type TrialCard = {
   carte: FirstCard;
   /** Logo affiché : le sien, ou les initiales de son commerce. */
   logo: Buffer;
+  /** Sa photo, ou le motif dessiné à ses couleurs. */
   photo: Buffer | null;
   tampons: number;
   recompenses: number;
@@ -108,7 +109,9 @@ function makeRoom(visiteur: string) {
 /** Renvoie null si une image est illisible. `logoPerso` : ce logo est le sien, pas ses initiales. */
 export async function createTrial(carte: FirstCard, rawLogo: unknown, logoPerso: boolean, visiteur: string): Promise<TrialCard | null> {
   const logo = await readImage(rawLogo, 'png');
-  const photo = isPhoto(carte.banniere) ? await readImage(carte.banniere, 'jpeg') : null;
+  const motif = motifOf(carte);
+  const photo = isPhoto(carte.banniere) ? await readImage(carte.banniere, 'jpeg')
+    : motif ? await sharp(Buffer.from(motif)).jpeg({ quality: 90 }).toBuffer() : null;
   if (!logo || (isPhoto(carte.banniere) && !photo)) return null;
 
   makeRoom(visiteur);
@@ -117,7 +120,7 @@ export async function createTrial(carte: FirstCard, rawLogo: unknown, logoPerso:
     // Aussi sûr qu'un UUID, mais plus court : il figure trois fois dans le lien Google.
     id: randomBytes(16).toString('base64url'),
     token: randomUUID(),
-    carte: { ...carte, logo: logoPerso ? dataUrl(logo, 'png') : null, banniere: photo ? dataUrl(photo, 'jpeg') : carte.banniere },
+    carte: { ...carte, logo: logoPerso ? dataUrl(logo, 'png') : null, banniere: photo && !motif ? dataUrl(photo, 'jpeg') : carte.banniere },
     logo, photo,
     tampons: 0, recompenses: 0, ajouts: 0,
     appareils: new Map(), google: { demandee: false, ajoutee: false, notifications: 0 }, visiteur,

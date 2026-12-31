@@ -2,7 +2,10 @@
  * Première carte, préparée sans compte puis créée quand l'abonnement est actif.
  * Elle reste sur l'appareil du commerçant. Seul l'essai sur téléphone, qu'il demande, l'envoie au serveur pour 24 h.
  */
-import { BANNERS, CARD_PRESETS, SUCCESS_MESSAGE, WELCOME_MESSAGE, colorsFrom, type CardColors, type CardPreset } from './card-presets';
+import { MOTIF_IDS, isMotif, motifSvg } from './card-motifs';
+import { BANNERS, CARD_PRESETS, SUCCESS_MESSAGE, WELCOME_MESSAGE, colorsFrom, contrast, mainColors, type CardColors, type CardPreset } from './card-presets';
+
+export type MotifColors = { fond: string; dessin: string };
 
 export type FirstCard = {
   metier: string;
@@ -13,10 +16,12 @@ export type FirstCard = {
   logo: string | null;
   /** Couleurs choisies par le commerçant ; sinon, celles qui vont avec l'image. */
   couleurs: CardColors | null;
-  /** Image du modèle (null), une autre de la liste, sa photo (data URL) ou NO_BANNER. */
+  /** Image du modèle (null), une autre de la liste, un motif à ses couleurs, sa photo (data URL) ou NO_BANNER. */
   banniere: string | null;
-  /** Assombrit sa photo quand elle est trop claire pour voir les tampons. */
-  voile: number;
+  /** Couleurs du motif ; null : celles de la carte. */
+  motif: MotifColors | null;
+  /** Assombrit l'image, en % ; null : juste ce qu'il faut pour voir les tampons. */
+  voile: number | null;
   /** Symbole du tampon ; null : celui du modèle. */
   tampon: string | null;
   /** Le commerçant a confirmé sa carte (sinon, simple saisie en cours). */
@@ -27,16 +32,18 @@ export type FirstCard = {
 
 const STORAGE_KEY = 'fidelopass_first_card';
 const MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
-export const STAMP_CHOICES = [5, 6, 8, 10, 12];
+export const MAX_VEIL = 60;
+export const STAMP_CHOICES = [4, 5, 6, 7, 8, 9, 10, 11, 12];
 export const NO_BANNER = 'aucune';
-export const STAMP_SYMBOLS = [...new Set([...CARD_PRESETS.map((preset) => preset.stamp), '❤️', '🎁', '🐾', '🍦', '🥐', '👕'])];
+export const STAMP_SYMBOLS = [...new Set([...CARD_PRESETS.map((preset) => preset.stamp), '❤️', '🎁', '🐾', '🍦', '🥐', '👕',
+  '🍣', '🍜', '🌮', '🥗', '🍗', '🐟', '🍎', '🍷', '🍺', '🍹', '🍰', '🍪', '💇', '💆', '💄', '💎', '👗', '👟', '👓', '📚', '🎮', '🚗', '🔧', '🏠', '⚽', '💪', '🔥', '👑'])];
 export const BRIEF_PREFILL_KEY = 'fidelopass_brief_prefill';
 
 export function presetFor(metier: string): CardPreset {
   return CARD_PRESETS.find((preset) => preset.id === metier) ?? CARD_PRESETS[CARD_PRESETS.length - 1];
 }
 
-export const EMPTY_FIRST_CARD: FirstCard = { metier: '', nom: '', total: 10, recompense: '', logo: null, couleurs: null, banniere: null, voile: 0, tampon: null, pret: false, designer: false };
+export const EMPTY_FIRST_CARD: FirstCard = { metier: '', nom: '', total: 10, recompense: '', logo: null, couleurs: null, banniere: null, motif: null, voile: null, tampon: null, pret: false, designer: false };
 
 /** Applique un modèle. Le cadeau personnalisé et la photo du commerçant sont gardés ; le reste suit le nouveau métier. */
 export function withMetier(carte: FirstCard, metier: string): FirstCard {
@@ -48,7 +55,8 @@ export function withMetier(carte: FirstCard, metier: string): FirstCard {
     metier: preset.id,
     recompense: personnalise ? carte.recompense : preset.reward,
     total: personnalise ? carte.total : preset.total,
-    banniere: isPhoto(carte.banniere) ? carte.banniere : null,
+    ...(isPhoto(carte.banniere) ? {} : { banniere: null, voile: null }),
+    motif: null,
     couleurs: null,
     tampon: null,
   };
@@ -71,9 +79,19 @@ export function designOf(carte: FirstCard) {
     fond, texte, accent,
     stamp: carte.tampon ?? preset.stamp,
     banner: src === NO_BANNER ? null : src,
-    voile: isPhoto(src) ? carte.voile : listed?.voile ?? 0,
+    motif: carte.motif ?? { fond, dessin: accent },
+    voile: carte.voile ?? listed?.voile ?? 0,
   };
 }
+
+/** Bannière dessinée aux couleurs choisies. Null pour une image ordinaire. */
+export function motifOf(carte: FirstCard): string | null {
+  const { banner, motif } = designOf(carte);
+  // Les tampons vides sont blancs : ils se perdent sur un fond clair.
+  return isMotif(banner) ? motifSvg(banner, motif.fond, motif.dessin, contrast(motif.fond, '#ffffff') < 3) : null;
+}
+
+export const svgUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
 export function parseFirstCard(raw: string | null, now = Date.now()): FirstCard | null {
   try {
@@ -86,7 +104,9 @@ export function parseFirstCard(raw: string | null, now = Date.now()): FirstCard 
     const recompense = String(carte.recompense ?? '').trim().slice(0, 80);
     const colors = carte.couleurs;
     const hex = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-    const banniere = carte.banniere;
+    const { banniere, motif } = carte;
+    // Avant les réglages de bannière, 0 voulait dire « automatique » pour les images de la liste.
+    const reglee = motif !== undefined || isPhoto(banniere);
     return {
       metier: preset.id,
       nom,
@@ -94,8 +114,9 @@ export function parseFirstCard(raw: string | null, now = Date.now()): FirstCard 
       logo,
       couleurs: colors && hex(colors.fond) && hex(colors.texte) && hex(colors.accent)
         ? { fond: colors.fond, texte: colors.texte, accent: colors.accent } : null,
-      banniere: banniere === NO_BANNER || isPhoto(banniere) || BANNERS.some((banner) => banner.src === banniere) ? banniere : null,
-      voile: Number.isInteger(carte.voile) ? Math.min(60, Math.max(0, carte.voile)) : 0,
+      banniere: banniere === NO_BANNER || isPhoto(banniere) || BANNERS.some((banner) => banner.src === banniere) || MOTIF_IDS.includes(banniere) ? banniere : null,
+      motif: motif && hex(motif.fond) && hex(motif.dessin) ? { fond: motif.fond, dessin: motif.dessin } : null,
+      voile: reglee && Number.isInteger(carte.voile) ? Math.min(MAX_VEIL, Math.max(0, carte.voile)) : null,
       tampon: STAMP_SYMBOLS.includes(carte.tampon) ? carte.tampon : null,
       total: STAMP_CHOICES.includes(carte.total) ? carte.total : preset.total,
       pret: carte.pret === true && nom.length >= 2 && (recompense.length > 0 || carte.designer === true),
@@ -136,7 +157,7 @@ export function readableOn(hex: string): string {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#ffffff';
 }
 
-/** `photoUrl` : adresse de sa photo une fois envoyée ; les images de la liste sont déjà sur le site. */
+/** `photoUrl` : adresse de sa photo ou de son motif une fois envoyés ; les images de la liste sont déjà sur le site. */
 export function firstCardPayload(carte: FirstCard, origin: string, logoUrl: string | null, photoUrl: string | null = null) {
   const preset = presetFor(carte.metier);
   const { fond, texte, accent, stamp, banner, voile } = designOf(carte);
@@ -151,7 +172,7 @@ export function firstCardPayload(carte: FirstCard, origin: string, logoUrl: stri
     couleur_texte: texte,
     couleur_accent: accent,
     logo_url: logoUrl,
-    strip_url: isPhoto(banner) ? photoUrl : banner && new URL(banner, origin).toString(),
+    strip_url: isPhoto(banner) || isMotif(banner) ? photoUrl : banner && new URL(banner, origin).toString(),
     banner_overlay_opacity: voile,
     strip_position: '50:50',
     barcode_type: 'QR',
@@ -174,7 +195,9 @@ type PreviewCard = {
 };
 
 export function previewOf(carte: FirstCard): PreviewCard {
-  return { nom: carte.nom, recompense: carte.recompense, total: carte.total, logo: carte.logo, ...designOf(carte) };
+  const design = designOf(carte);
+  const motif = motifOf(carte);
+  return { nom: carte.nom, recompense: carte.recompense, total: carte.total, logo: carte.logo, ...design, banner: motif ? svgUrl(motif) : design.banner };
 }
 
 /** Aperçu de la carte. Les tampons suivent la même grille que la vraie image Wallet (api/services/strip-generator.ts). */
@@ -216,6 +239,32 @@ export function dataUrlBlob(url: string): Blob {
   return new Blob([bytes], { type: url.slice(5, url.indexOf(';')) });
 }
 
+/** Bannière à envoyer avec la vraie carte : sa photo ou son motif. Null si elle est déjà sur le site. */
+export async function firstCardBanner(carte: FirstCard): Promise<Blob | null> {
+  if (isPhoto(carte.banniere)) return dataUrlBlob(carte.banniere);
+  const svg = motifOf(carte);
+  if (!svg) return null;
+  const image = new Image();
+  image.src = svgUrl(svg);
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = 1500;
+  canvas.height = 492;
+  canvas.getContext('2d')!.drawImage(image, 0, 0, 1500, 492);
+  return dataUrlBlob(canvas.toDataURL('image/jpeg', 0.92));
+}
+
+/** Couleurs principales de son logo. */
+export async function logoColors(logo: string): Promise<string[]> {
+  return drawImage(dataUrlBlob(logo), (image) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0, 64, 64);
+    return mainColors(context.getImageData(0, 0, 64, 64).data);
+  });
+}
+
 /** Sans logo, la carte porte les initiales du commerce plutôt qu'une image par défaut. */
 export async function firstCardLogo(carte: FirstCard): Promise<Blob> {
   if (carte.logo) return dataUrlBlob(carte.logo);
@@ -233,7 +282,7 @@ export async function firstCardLogo(carte: FirstCard): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Logo indisponible.'))), 'image/png'));
 }
 
-async function drawImage<T>(file: File, draw: (image: HTMLImageElement) => T): Promise<T> {
+async function drawImage<T>(file: Blob, draw: (image: HTMLImageElement) => T): Promise<T> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

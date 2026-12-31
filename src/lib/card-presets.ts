@@ -48,6 +48,10 @@ export const BANNERS: Array<{ src: string; name: string; fond: string; accent: s
   { src: '/banner-templates/template-09.png', name: 'Football', fond: '#16240d', accent: '#8ee04e' },
   { src: '/banner-templates/template-07.png', name: 'Ski', fond: '#1f2937', accent: '#7dd3fc' },
   { src: '/banner-templates/template-08.png', name: 'Montagne', fond: '#1e3a52', accent: '#8fd0ff' },
+  { src: '/banner-templates/restaurant.png', name: 'Tapas', fond: '#0b5563', accent: '#a5e65a', voile: 30 },
+  { src: '/banner-templates/nail-art.png', name: 'Manucure', fond: '#fdeee0', accent: '#b4502a', voile: 25 },
+  { src: '/banner-templates/template-02.png', name: 'Lavande', fond: '#fbf3f0', accent: '#7c4fa3', voile: 25 },
+  { src: '/banner-templates/template-18.png', name: 'Spa', fond: '#f9e5d8', accent: '#a34a35', voile: 25 },
 ];
 
 export const COLOR_CHOICES: Array<CardColors & { name: string }> = [
@@ -61,6 +65,24 @@ export const COLOR_CHOICES: Array<CardColors & { name: string }> = [
   { name: 'Rose', fond: '#fce7f3', texte: '#701a42', accent: '#be185d' },
   { name: 'Crème', fond: '#f3e4d3', texte: '#4a250c', accent: '#7a451d' },
   { name: 'Blanc', fond: '#ffffff', texte: '#0f172a', accent: '#2563eb' },
+  { name: 'Argent', fond: '#0a0a0a', texte: '#ffffff', accent: '#d4d4d4' },
+  { name: 'Braise', fond: '#141414', texte: '#ffffff', accent: '#ff5a4f' },
+  { name: 'Anthracite', fond: '#2b2f36', texte: '#ffffff', accent: '#ffb547' },
+  { name: 'Turquoise', fond: '#0b5563', texte: '#ffffff', accent: '#5eead4' },
+  { name: 'Océan', fond: '#0c3b66', texte: '#ffffff', accent: '#ff9f7a' },
+  { name: 'Olive', fond: '#3f4a23', texte: '#ffffff', accent: '#e3d26f' },
+  { name: 'Sapin', fond: '#12372a', texte: '#fbfada', accent: '#e0a96d' },
+  { name: 'Chocolat', fond: '#3b2218', texte: '#fff4e6', accent: '#e8a87c' },
+  { name: 'Terracotta', fond: '#9a3b21', texte: '#ffffff', accent: '#ffd9a0' },
+  { name: 'Prune', fond: '#4a1942', texte: '#ffffff', accent: '#f4a6d7' },
+  { name: 'Fuchsia', fond: '#a3125f', texte: '#ffffff', accent: '#ffd1e8' },
+  { name: 'Jaune', fond: '#fcd34d', texte: '#1f2937', accent: '#9a3412' },
+  { name: 'Menthe', fond: '#d5f5e6', texte: '#0b3b2c', accent: '#0f7a55' },
+  { name: 'Ciel', fond: '#dceefe', texte: '#0c2f55', accent: '#1d64c4' },
+  { name: 'Lavande', fond: '#ece9fe', texte: '#2e1f5e', accent: '#7c5bd6' },
+  { name: 'Pêche', fond: '#ffe5d4', texte: '#6b2410', accent: '#c2491d' },
+  { name: 'Sable', fond: '#ede6d8', texte: '#3a3226', accent: '#8a6a35' },
+  { name: 'Gris clair', fond: '#eef0f3', texte: '#1f2937', accent: '#c2410c' },
 ];
 
 function luminance(hex: string): number {
@@ -85,6 +107,44 @@ export function colorsFrom(fond: string): CardColors {
   let part = 0.5;
   while (part < 1 && contrast(fond, mix(part)) < 3.2) part += 0.05;
   return { fond, texte, accent: mix(Math.min(1, part)) };
+}
+
+/** Couleurs principales d'un logo, de la plus présente à la moins présente. `data` : pixels RVBA. */
+export function mainColors(data: ArrayLike<number>, max = 3): string[] {
+  const groups = new Map<number, { n: number; sum: number[] }>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    const rgb = [data[i], data[i + 1], data[i + 2]];
+    const key = rgb.reduce((total, value) => total * 6 + Math.min(5, Math.floor(value / 43)), 0);
+    const group = groups.get(key) ?? { n: 0, sum: [0, 0, 0] };
+    group.n += 1;
+    group.sum = group.sum.map((value, j) => value + rgb[j]);
+    groups.set(key, group);
+  }
+  const colors = [...groups.values()].sort((a, b) => b.n - a.n).map(({ n, sum }) => {
+    const rgb = sum.map((value) => Math.round(value / n));
+    return { n, rgb, gris: Math.max(...rgb) - Math.min(...rgb) < 40, blanc: Math.min(...rgb) > 225 };
+  });
+  const total = colors.reduce((sum, { n }) => sum + n, 0);
+  const visible = colors.filter(({ n, blanc }) => !blanc && n > total * 0.01);
+  const kept: number[][] = [];
+  // Les vraies couleurs passent avant le noir et les gris.
+  for (const { rgb } of [...visible.filter(({ gris }) => !gris), ...visible.filter(({ gris }) => gris)]) {
+    if (kept.length < max && kept.every((other) => other.reduce((sum, value, i) => sum + Math.abs(value - rgb[i]), 0) > 110)) kept.push(rgb);
+  }
+  return kept.map((rgb) => `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`);
+}
+
+/** Palettes proposées à partir des couleurs d'un logo : en fond, puis en petites touches sur fond clair. */
+export function logoPalettes(colors: string[]): CardColors[] {
+  return colors.flatMap((color, index) => {
+    const partner = colors.find((other) => other !== color && contrast(color, other) >= 3);
+    const plain = colorsFrom(color);
+    return [
+      partner ? { ...plain, accent: partner } : plain,
+      ...(index < 2 && contrast('#ffffff', color) >= 3 ? [{ fond: '#ffffff', texte: '#111827', accent: color }] : []),
+    ];
+  });
 }
 
 export const WELCOME_MESSAGE = 'Bienvenue, créez votre carte fidélité en 10 secondes.';

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { carteSchema } from '../api/routes/cartes';
-import { BANNERS, CARD_PRESETS, COLOR_CHOICES, colorsFrom, contrast } from '../src/lib/card-presets';
-import { EMPTY_FIRST_CARD, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS, designOf, withMetier, cardPreviewHtml, firstCardPayload, initials, parseFirstCard, previewOf, readableOn, type FirstCard } from '../src/lib/first-card';
+import sharp from 'sharp';
+import { MOTIF_IDS, MOTIF_THEMES, THEME_FOR_METIER } from '../src/lib/card-motifs';
+import { BANNERS, CARD_PRESETS, COLOR_CHOICES, colorsFrom, contrast, logoPalettes, mainColors } from '../src/lib/card-presets';
+import { EMPTY_FIRST_CARD, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS, designOf, withMetier, cardPreviewHtml, firstCardPayload, initials, motifOf, parseFirstCard, previewOf, readableOn, type FirstCard } from '../src/lib/first-card';
 
 const base: FirstCard = { ...EMPTY_FIRST_CARD, metier: 'restaurant', nom: 'Chez Léo', total: 8, recompense: '1 dessert offert', logo: null, pret: true, designer: false };
 const stored = (carte: unknown, date = Date.now()) => JSON.stringify({ date, carte });
@@ -84,7 +86,7 @@ test('un choix abîmé revient au modèle', () => {
   const carte = parseFirstCard(stored({ ...base, couleurs: { fond: 'red;}', texte: '#fff', accent: 1 }, banniere: 'https://pirate.test/a.png', tampon: '<b>', voile: 900 }))!;
   assert.deepEqual([carte.couleurs, carte.banniere, carte.tampon, carte.voile], [null, null, null, 60]);
   // Une carte gardée avant l'arrivée de ces choix reste valable.
-  const { couleurs: _c, banniere: _b, voile: _v, tampon: _t, ...ancienne } = base;
+  const { couleurs: _c, banniere: _b, motif: _m, voile: _v, tampon: _t, ...ancienne } = base;
   assert.deepEqual(parseFirstCard(stored(ancienne)), base);
 });
 
@@ -95,4 +97,50 @@ test('changer de métier change le style, mais garde sa photo et son cadeau', ()
   const autre = withMetier(carte, 'cafe');
   assert.deepEqual([autre.banniere, autre.couleurs, autre.tampon, autre.recompense], [photo, null, null, 'Un apéro']);
   assert.equal(withMetier({ ...carte, banniere: NO_BANNER }, 'cafe').banniere, null);
+});
+
+test('chaque motif se dessine aux couleurs choisies', async () => {
+  assert.equal(new Set(MOTIF_IDS).size, MOTIF_IDS.length);
+  for (const { id } of CARD_PRESETS) assert.ok(MOTIF_THEMES.some((theme) => theme.id === THEME_FOR_METIER[id]), id);
+  for (const banniere of MOTIF_IDS) {
+    for (const motif of [{ fond: '#0c4a6e', dessin: '#fde047' }, { fond: '#fce7f3', dessin: '#be185d' }]) {
+      const svg = motifOf(parseFirstCard(stored({ ...base, banniere, motif }))!)!;
+      assert.ok(svg.includes(motif.fond) && svg.includes(motif.dessin) && !/undefined|NaN/.test(svg), banniere);
+      const { width, height } = await sharp(Buffer.from(svg)).metadata();
+      assert.deepEqual([width, height], [750, 246]);
+      // Une image unie voudrait dire que le dessin manque.
+      assert.ok((await sharp(Buffer.from(svg)).stats()).channels.some(({ stdev }) => stdev > 3), banniere);
+    }
+  }
+});
+
+test('un motif suit les couleurs de la carte, sauf si le commerçant en choisit d’autres', () => {
+  const carte = parseFirstCard(stored({ ...base, banniere: MOTIF_IDS[0], couleurs: COLOR_CHOICES[2] }))!;
+  assert.deepEqual(designOf(carte).motif, { fond: COLOR_CHOICES[2].fond, dessin: COLOR_CHOICES[2].accent });
+  assert.match(previewOf(carte).banner!, /^data:image\/svg\+xml,/);
+  assert.equal(firstCardPayload(carte, 'https://x.test', null, 'https://img.test/motif.jpg').strip_url, 'https://img.test/motif.jpg');
+  for (const [banniere, motif] of [['motif:pirate:grands', null], [MOTIF_IDS[0], { fond: '#fff"/><script>', dessin: '#000000' }]] as const) {
+    const lue = parseFirstCard(stored({ ...base, banniere, motif }))!;
+    assert.equal(lue.motif, null);
+    assert.ok(!(motifOf(lue) ?? '').includes('script'));
+  }
+});
+
+test('le voile réglé est gardé, celui des anciennes cartes reste automatique', () => {
+  const banniere = '/banner-templates/template-19.png';
+  const { motif: _m, ...ancienne } = { ...base, banniere, voile: 0 };
+  assert.equal(designOf(parseFirstCard(stored(ancienne))!).voile, 30);
+  assert.equal(designOf(parseFirstCard(stored({ ...base, banniere, voile: 0 }))!).voile, 0);
+  assert.equal(designOf(parseFirstCard(stored({ ...base, banniere, voile: 900 }))!).voile, 60);
+});
+
+test('les couleurs du logo donnent des palettes lisibles', () => {
+  const pixels = (...parts: [number[], number][]) => parts.flatMap(([rgb, n]) => Array.from({ length: n }, () => [...rgb, 255]).flat());
+  assert.deepEqual(mainColors(pixels([[255, 255, 255], 500], [[20, 20, 20], 300], [[200, 30, 40], 100], [[10, 60, 160], 60])), ['#c81e28', '#0a3ca0', '#141414']);
+  assert.deepEqual(mainColors([200, 0, 0, 0]), []);
+  for (const colors of [['#c81e28', '#0a3ca0'], ['#ffd400'], ['#141414'], ['#fff2b0', '#101010']]) {
+    const palettes = logoPalettes(colors);
+    assert.ok(palettes.length);
+    for (const { fond, texte, accent } of palettes) assert.ok(contrast(fond, texte) >= 4.4 && contrast(fond, accent) >= 3, `${fond} ${texte} ${accent}`);
+  }
 });

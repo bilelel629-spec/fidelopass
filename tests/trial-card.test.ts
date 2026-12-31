@@ -257,3 +257,14 @@ test('un visiteur ne peut pas effacer les essais des autres', async () => {
   assert.equal(getTrial(abandoned!.id), null);
   assert.ok(getTrial(other!.id));
 });
+
+test('un motif est dessiné par le serveur aux couleurs choisies', async () => {
+  const { getTrial, trialApplePass } = await import('../api/services/trial-card');
+  visitor += 1;
+  const response = await post('/', { carte: { ...carte(), logo: null, banniere: 'motif:pizza:pan', motif: { fond: '#0c4a6e', dessin: '#d7f23c' }, voile: null }, logo: png });
+  const trial = getTrial((await response.json()).id)!;
+  assert.equal(trial.carte.banniere, 'motif:pizza:pan');
+  const { data } = await sharp(trial.photo!).extract({ left: 4, top: 4, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
+  assert.ok(Math.abs(data[0] - 0xd7) < 12 && Math.abs(data[1] - 0xf2) < 12, [...data].join());
+  assert.ok((await trialApplePass(trial)).length > 1000);
+});

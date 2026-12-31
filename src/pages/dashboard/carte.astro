@@ -25,7 +25,7 @@ const lien = 'flex min-h-14 items-center justify-between gap-3 rounded-2xl borde
             <div id="apercu" class="mx-auto max-w-[19rem] sm:max-w-sm" role="img" aria-label="Aperçu de votre carte de fidélité"></div>
           </div>
         </div>
-        <form id="form-carte" class="min-w-0" novalidate>
+        <form id="form-carte" class="min-w-0" novalidate autocomplete="off">
           <p id="apercu-partiel" class="mb-4 hidden rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">L’aperçu est simplifié : le motif et la disposition choisis dans les réglages avancés sont bien gardés sur votre carte.</p>
           <CardEditor>
             <p slot="cadeau" id="cadeau-paliers" class="hidden rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">Votre carte propose plusieurs cadeaux. Ils se règlent dans les <a href="/dashboard/carte-avancee?step=3" class="font-semibold text-blue-700 underline underline-offset-4">réglages avancés</a>.</p>

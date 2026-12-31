@@ -4,9 +4,11 @@ import { z } from 'zod';
 import { createServiceClient } from '../../src/lib/supabase';
 import { generateApplePass } from '../services/apple-wallet';
 import { generateGooglePass } from '../services/google-wallet';
+import { latestMessageFor } from '../services/wallet-message';
 import { withEffectiveCommerceLogo } from '../utils/commerce-logo';
 
 export const walletRoutes = new Hono<ApiEnv>();
+
 const RECENT_WALLET_MESSAGE_WINDOW_DAYS = 7;
 
 const bodySchema = z.object({
@@ -47,17 +49,16 @@ async function loadWalletContext(
     .single();
 
   const carteData = carte as any;
-  const { data: latestNotification } = await db
+  const { data: recentMessages } = await db
     .from('notifications')
-    .select('titre, message, created_at')
+    .select('titre, message, type, created_at')
     .eq('commerce_id', carteData.commerce_id)
     .eq('point_vente_id', (carteData as { point_vente_id?: string | null }).point_vente_id ?? '')
     .gte('created_at', new Date(Date.now() - RECENT_WALLET_MESSAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(200);
 
-  return { db, carte: withEffectiveCommerceLogo(carteData), client, latestNotification } as const;
+  return { db, carte: withEffectiveCommerceLogo(carteData), client, latestNotification: latestMessageFor(recentMessages, client) } as const;
 }
 
 async function isValidApplePassAuth(c: Context, serialNumber: string): Promise<boolean> {
@@ -95,16 +96,15 @@ async function loadApplePassByClient(serialNumber: string) {
 
   if (!client?.cartes) return { db, client: null, carte: null, latestNotification: null } as const;
   const { cartes, ...clientData } = client as typeof client & { cartes: unknown };
-  const { data: latestNotification } = await db
+  const { data: recentMessages } = await db
     .from('notifications')
-    .select('titre, message, created_at')
+    .select('titre, message, type, created_at')
     .eq('commerce_id', clientData.commerce_id)
     .eq('point_vente_id', (clientData as { point_vente_id?: string | null }).point_vente_id ?? '')
     .gte('created_at', new Date(Date.now() - RECENT_WALLET_MESSAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return { db, client: clientData, carte: withEffectiveCommerceLogo(cartes), latestNotification } as const;
+    .limit(200);
+  return { db, client: clientData, carte: withEffectiveCommerceLogo(cartes), latestNotification: latestMessageFor(recentMessages, clientData) } as const;
 }
 
 walletRoutes.post('/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber', async (c) => {

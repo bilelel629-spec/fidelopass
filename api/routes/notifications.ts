@@ -12,6 +12,9 @@ import { sendSMS, personnaliserMessage } from '../../src/lib/brevo-sms';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
 import { rateLimit } from '../middleware/rate-limit';
+import { loadAudience, type AppleRegistration, type WebPushSubscriptionRow } from '../services/message-audience';
+import { runLimited } from '../utils/run-limited';
+import { googleReviewLink } from '../../src/lib/google-review';
 
 const PUBLIC_SITE_URL_NOTIF = (process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '');
 const BIRTHDAY_TIMEZONE = 'Europe/Paris';
@@ -19,6 +22,7 @@ const BIRTHDAY_SEND_HOUR = 10;
 const DEFAULT_BIRTHDAY_PUSH_TITLE = 'Joyeux anniversaire 🎉';
 const DEFAULT_BIRTHDAY_PUSH_MESSAGE = 'Votre bonus anniversaire est disponible sur votre carte Fidelopass.';
 const WALLET_ICON_PREFRESH_DELAY_MS = 2500;
+const EXTERNAL_CONCURRENCY = 25;
 
 export const notificationsRoutes = new Hono<ApiEnv>();
 
@@ -37,14 +41,6 @@ type BirthdaySettingsRow = {
   birthday_reward_value?: number | null;
   birthday_push_title?: string | null;
   birthday_push_message?: string | null;
-};
-
-type WebPushSubscriptionRow = {
-  client_id: string;
-  carte_id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
 };
 
 function webPushTargets(rows: WebPushSubscriptionRow[], clickUrlForRow: (row: WebPushSubscriptionRow) => string) {
@@ -91,46 +87,21 @@ async function markSuccessfulWebPushSubscriptions(
     .eq('commerce_id', commerceId);
 }
 
-type AppleWalletClient = {
-  id: string;
-  apple_pass_serial?: string | null;
-};
-
-async function pushAppleWalletRefreshForClients(
-  db: ReturnType<typeof createServiceClient>,
-  clients: AppleWalletClient[],
-  logScope: string,
-): Promise<number> {
-  if (clients.length === 0) return 0;
-  const appleClientIds = clients.map((client) => client.id);
-  const { data: registrations, error: registrationsError } = await db
-    .from('apple_pass_registrations')
-    .select('client_id, push_token, pass_type_identifier')
-    .in('client_id', appleClientIds);
-
-  if (registrationsError) {
-    console.error(`[${logScope} registrations]`, registrationsError);
-    return 0;
-  }
-
+/** Réveille les cartes iPhone. Renvoie les clients dont le téléphone a accepté le message. */
+async function pushAppleRegistrations(registrations: AppleRegistration[], logScope: string): Promise<Set<string>> {
   const passTypeId = process.env.APPLE_PASS_TYPE_ID ?? '';
-  const uniqueRegistrations = Array.from(
-    new Map((registrations ?? []).map((registration) => [registration.push_token, registration])).values(),
-  );
-
-  const results = await Promise.allSettled(
-    uniqueRegistrations.map((registration) =>
-      pushApplePassUpdate(registration.push_token, passTypeId || registration.pass_type_identifier),
-    ),
-  );
-
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      console.error(`[${logScope}]`, result.reason);
+  const delivered = new Set<string>();
+  const byPhone = new Map<string, AppleRegistration[]>();
+  for (const row of registrations) byPhone.set(row.push_token, [...(byPhone.get(row.push_token) ?? []), row]);
+  await runLimited([...byPhone.values()], EXTERNAL_CONCURRENCY, async (rows) => {
+    try {
+      await pushApplePassUpdate(rows[0].push_token, passTypeId || rows[0].pass_type_identifier);
+      rows.forEach((row) => delivered.add(row.client_id));
+    } catch (error) {
+      console.error(`[${logScope}]`, error);
     }
-  }
-
-  return results.filter((result) => result.status === 'fulfilled').length;
+  });
+  return delivered;
 }
 
 function wait(ms: number): Promise<void> {
@@ -191,27 +162,43 @@ function getBirthdayDefaultMessage(carteName?: string | null): string {
   return `Votre bonus anniversaire est disponible sur ${carteName}.`;
 }
 
+async function readReviewCard(db: ReturnType<typeof createServiceClient>, commerceId: string, pointVenteId: string) {
+  const { data } = await db
+    .from('cartes')
+    .select('id, google_maps_url')
+    .eq('commerce_id', commerceId)
+    .eq('point_vente_id', pointVenteId)
+    .eq('actif', true)
+    .maybeSingle();
+  return data as { id: string; google_maps_url: string | null } | null;
+}
+
 /** GET /api/notifications/review-reminder-settings — Réglage push auto avis Google (+1h) */
 notificationsRoutes.get('/review-reminder-settings', async (c) => {
   const userId = c.get('userId') as string;
   const db = createServiceClient();
   const requestedPointVenteId = readRequestedPointVenteId(c);
-  const { commerce } = await resolveCommerceAndPointVente(
+  const { commerce, pointVente } = await resolveCommerceAndPointVente(
     db,
     userId,
     requestedPointVenteId,
     'id, plan, plan_override',
   );
 
-  if (!commerce) return c.json({ error: 'Commerce introuvable' }, 404);
+  if (!commerce || !pointVente) return c.json({ error: 'Commerce introuvable' }, 404);
 
-  const flags = await loadCommerceFlags(db, commerce.id);
+  const [flags, carte] = await Promise.all([
+    loadCommerceFlags(db, commerce.id),
+    readReviewCard(db, commerce.id, pointVente.id),
+  ]);
   const effectivePlan = getEffectivePlanRaw(commerce);
   const planLimits = getPlanLimits(effectivePlan);
   const normalizedPlan = normalizePlan(effectivePlan);
   return c.json({
     data: {
       enabled: getReviewAutoEnabled(flags),
+      has_active_card: Boolean(carte),
+      google_maps_url: carte?.google_maps_url ?? null,
       plan: normalizedPlan,
       raw_plan: commerce.plan ?? 'starter',
       plan_override: commerce.plan_override ?? null,
@@ -225,7 +212,10 @@ notificationsRoutes.get('/review-reminder-settings', async (c) => {
 notificationsRoutes.patch('/review-reminder-settings', async (c) => {
   const userId = c.get('userId') as string;
   const body = await c.req.json().catch(() => null);
-  const parsed = z.object({ enabled: z.boolean() }).safeParse(body);
+  const parsed = z.object({
+    enabled: z.boolean().optional(),
+    google_maps_url: z.string().max(500).optional(),
+  }).refine((data) => Object.keys(data).length > 0, { message: 'Aucune donnée à mettre à jour.' }).safeParse(body);
   const requestedPointVenteId = readRequestedPointVenteId(c);
 
   if (!parsed.success) {
@@ -233,23 +223,45 @@ notificationsRoutes.patch('/review-reminder-settings', async (c) => {
   }
 
   const db = createServiceClient();
-  const { commerce } = await resolveCommerceAndPointVente(db, userId, requestedPointVenteId, 'id, plan, plan_override');
+  const { commerce, pointVente } = await resolveCommerceAndPointVente(db, userId, requestedPointVenteId, 'id, plan, plan_override');
 
-  if (!commerce) return c.json({ error: 'Commerce introuvable' }, 404);
+  if (!commerce || !pointVente) return c.json({ error: 'Commerce introuvable' }, 404);
 
   const planLimits = getPlanLimits(getEffectivePlanRaw(commerce));
   if (!planLimits.avisGoogle) {
     return c.json({ error: 'Cette automatisation est réservée au plan Pro.' }, 403);
   }
 
-  const writeResult = await persistReviewAutoEnabled(db, commerce.id, parsed.data.enabled);
-  if (!writeResult.ok) {
-    return c.json({
-      error: `Impossible de mettre à jour le réglage (${writeResult.message}). Vérifiez que les migrations Supabase sont bien à jour.`,
-    }, 500);
+  const carte = await readReviewCard(db, commerce.id, pointVente.id);
+  if (!carte) return c.json({ error: 'Créez d’abord la carte de ce point de vente.' }, 404);
+
+  let link = carte.google_maps_url;
+  if (parsed.data.google_maps_url !== undefined) {
+    link = googleReviewLink(parsed.data.google_maps_url);
+    if (!link) return c.json({ error: 'Ce lien ne mène pas à Google. Copiez-le depuis votre fiche Google.' }, 400);
+  }
+  if (parsed.data.enabled && !link) return c.json({ error: 'Ajoutez d’abord le lien de votre fiche Google.' }, 400);
+
+  if (link !== carte.google_maps_url) {
+    const { error } = await db
+      .from('cartes')
+      .update({ google_maps_url: link, updated_at: new Date().toISOString() })
+      .eq('id', carte.id)
+      .eq('commerce_id', commerce.id);
+    if (error) {
+      console.error('[review settings]', error);
+      return c.json({ error: 'Le lien n’a pas été enregistré. Réessayez.' }, 500);
+    }
+  }
+  if (parsed.data.enabled !== undefined) {
+    const writeResult = await persistReviewAutoEnabled(db, commerce.id, parsed.data.enabled);
+    if (!writeResult.ok) {
+      console.error('[review settings]', writeResult.message);
+      return c.json({ error: 'Le réglage n’a pas été enregistré. Réessayez.' }, 500);
+    }
   }
 
-  return c.json({ ok: true, data: { enabled: parsed.data.enabled, delay_minutes: 60 } });
+  return c.json({ ok: true, data: { ...parsed.data, google_maps_url: link, delay_minutes: 60 } });
 });
 
 /** GET /api/notifications/birthday-settings — Réglage auto anniversaire (jour J à 10h) */
@@ -273,7 +285,7 @@ notificationsRoutes.get('/birthday-settings', async (c) => {
   let carte: Record<string, unknown> | null = null;
   const birthdaySelect = await db
     .from('cartes')
-    .select('id, nom, birthday_auto_enabled, birthday_reward_value, birthday_push_title, birthday_push_message')
+    .select('id, nom, type, birthday_auto_enabled, birthday_reward_value, birthday_push_title, birthday_push_message')
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)
     .eq('actif', true)
@@ -298,6 +310,7 @@ notificationsRoutes.get('/birthday-settings', async (c) => {
   return c.json({
     data: {
       enabled: Boolean(row?.birthday_auto_enabled ?? false),
+      type: (carte as { type?: string } | null)?.type ?? 'tampons',
       reward_value: Number(row?.birthday_reward_value ?? 1),
       push_title: row?.birthday_push_title ?? DEFAULT_BIRTHDAY_PUSH_TITLE,
       push_message: row?.birthday_push_message ?? defaultMessage,
@@ -570,34 +583,27 @@ notificationsRoutes.get('/summary', async (c) => {
   if (!commerce || !pointVente) {
     return c.json({
       data: {
+        reachable: 0,
         web_push_ready: 0,
         wallet_ready: 0,
       },
     });
   }
 
-  const [{ count: webPushReady }, { data: clients }] = await Promise.all([
-    db
-      .from('web_push_subscriptions')
-      .select('id', { count: 'exact', head: true })
-      .eq('commerce_id', commerce.id)
-      .eq('point_vente_id', pointVente.id)
-      .eq('enabled', true),
-    db
-      .from('clients')
-      .select('id, apple_pass_serial, google_pass_id')
-      .eq('commerce_id', commerce.id)
-      .eq('point_vente_id', pointVente.id),
-  ]);
-
-  const walletReady = (clients ?? []).filter((client) => client.apple_pass_serial || client.google_pass_id).length;
-
-  return c.json({
-    data: {
-      web_push_ready: webPushReady ?? 0,
-      wallet_ready: walletReady,
-    },
-  });
+  try {
+    const audience = await loadAudience(db, commerce.id, pointVente.id);
+    const webClients = new Set(audience.web.map((row) => row.client_id)).size;
+    return c.json({
+      data: {
+        reachable: audience.clientIds.size,
+        web_push_ready: webClients,
+        wallet_ready: audience.clientIds.size - webClients,
+      },
+    });
+  } catch (error) {
+    console.error('[notifications summary]', error);
+    return c.json({ error: 'Vos clients ne peuvent pas être comptés pour le moment.' }, 500);
+  }
 });
 
 /** GET /api/notifications — Historique des notifications */
@@ -644,75 +650,44 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
 
   if (!commerce || !pointVente) return c.json({ error: 'Commerce introuvable' }, 404);
 
-  if (Object.prototype.hasOwnProperty.call(parsed.data, 'push_icon_bg_color')) {
-    const { error: colorError } = await db
-      .from('cartes')
-      .update({
-        push_icon_bg_color: parsed.data.push_icon_bg_color,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('commerce_id', commerce.id)
-      .eq('point_vente_id', pointVente.id);
-
-    if (colorError) {
-      console.error('[notifications push icon color]', colorError);
-      return c.json({ error: 'Impossible d’appliquer la couleur de notification avant l’envoi.' }, 500);
-    }
-  }
-
   // Logo de la carte active pour l'icône Web Push.
   const { data: carteActive } = await db
     .from('cartes')
-    .select('logo_url')
+    .select('logo_url, push_icon_bg_color')
     .eq('commerce_id', commerce.id)
     .eq('point_vente_id', pointVente.id)
     .eq('actif', true)
     .maybeSingle();
-  const notifIconUrl = (carteActive as { logo_url?: string | null } | null)?.logo_url ?? undefined;
+  const notifIconUrl = carteActive?.logo_url ?? undefined;
 
-  // Récupère les clients joignables par web push natif ou Wallet.
-  const [{ data: clients }, { data: webSubscriptions }] = await Promise.all([
-    db
-      .from('clients')
-      .select('id, google_pass_id, apple_pass_serial')
-      .eq('commerce_id', commerce.id)
-      .eq('point_vente_id', pointVente.id)
-      .order('created_at', { ascending: false }),
-    db
-      .from('web_push_subscriptions')
-      .select('client_id, carte_id, endpoint, p256dh, auth')
-      .eq('commerce_id', commerce.id)
-      .eq('point_vente_id', pointVente.id)
-      .eq('enabled', true),
-  ]);
-
-  const activeWebSubscriptions = (webSubscriptions ?? []) as WebPushSubscriptionRow[];
-  const webPushClientIds = new Set(activeWebSubscriptions.map((subscription) => subscription.client_id));
+  let audience: Awaited<ReturnType<typeof loadAudience>>;
+  try {
+    audience = await loadAudience(db, commerce.id, pointVente.id);
+  } catch (error) {
+    console.error('[notifications audience]', error);
+    return c.json({ error: 'Vos clients n’ont pas pu être lus. Aucun message n’est parti, réessayez.' }, 500);
+  }
   const webPushRecipients = webPushTargets(
-    activeWebSubscriptions,
+    audience.web,
     (subscription) => `${PUBLIC_SITE_URL_NOTIF}/carte/${subscription.carte_id}/web?client=${subscription.client_id}`,
   );
 
-  const googleWalletClients = (clients ?? []).filter((client) => !!client.google_pass_id && !webPushClientIds.has(client.id));
-  const appleWalletClients = (clients ?? []).filter((client) => !!client.apple_pass_serial);
-  let appleIconPreRefreshSent = 0;
-
-  if (Object.prototype.hasOwnProperty.call(parsed.data, 'push_icon_bg_color') && appleWalletClients.length > 0) {
-    appleIconPreRefreshSent = await pushAppleWalletRefreshForClients(
-      db,
-      appleWalletClients,
-      'notifications wallet apple icon-prefresh',
-    );
-    if (appleIconPreRefreshSent > 0) {
+  // Seule une nouvelle couleur oblige les iPhone à recharger l'icône avant le message.
+  const iconColor = parsed.data.push_icon_bg_color;
+  if (iconColor !== undefined && iconColor !== (carteActive?.push_icon_bg_color ?? null)) {
+    const { error: colorError } = await db
+      .from('cartes')
+      .update({ push_icon_bg_color: iconColor, updated_at: new Date().toISOString() })
+      .eq('commerce_id', commerce.id)
+      .eq('point_vente_id', pointVente.id);
+    if (colorError) {
+      console.error('[notifications push icon color]', colorError);
+      return c.json({ error: 'Impossible d’appliquer la couleur de notification avant l’envoi.' }, 500);
+    }
+    if (audience.apple.length > 0 && (await pushAppleRegistrations(audience.apple, 'notifications wallet apple icon-prefresh')).size > 0) {
       await wait(WALLET_ICON_PREFRESH_DELAY_MS);
     }
   }
-
-  const targetedClientIds = new Set<string>([
-    ...activeWebSubscriptions.map((subscription) => subscription.client_id),
-    ...googleWalletClients.map((client) => client.id),
-    ...appleWalletClients.map((client) => client.id),
-  ]);
 
   const { data: notif, error: notifInsertError } = await db
     .from('notifications')
@@ -722,7 +697,7 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
       titre: parsed.data.titre,
       message: parsed.data.message,
       type: parsed.data.type,
-      nb_destinataires: targetedClientIds.size,
+      nb_destinataires: audience.clientIds.size,
       nb_delivrees: 0,
     })
     .select()
@@ -749,37 +724,20 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
     }
   }
 
-  if (googleWalletClients.length > 0) {
-    const results = await Promise.allSettled(
-      googleWalletClients.map(async (client) => {
-        await sendGoogleWalletMessage(
-          client.google_pass_id as string,
-          parsed.data.titre,
-          parsed.data.message,
-          notif.id,
-        );
-        walletDeliveredClientIds.add(client.id);
-      }),
-    );
-
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        console.error('[notifications wallet google]', result.reason);
-      }
+  await runLimited(audience.google, EXTERNAL_CONCURRENCY, async (client) => {
+    try {
+      await sendGoogleWalletMessage(client.google_pass_id, parsed.data.titre, parsed.data.message, notif.id);
+      walletDeliveredClientIds.add(client.id);
+    } catch (error) {
+      console.error('[notifications wallet google]', error);
     }
-  }
-
-  if (appleWalletClients.length > 0) {
-    const appleUpdated = await pushAppleWalletRefreshForClients(db, appleWalletClients, 'notifications wallet apple');
-    if (appleUpdated > 0) {
-      appleWalletClients.forEach((client) => walletDeliveredClientIds.add(client.id));
-    }
-  }
+  });
+  (await pushAppleRegistrations(audience.apple, 'notifications wallet apple')).forEach((id) => walletDeliveredClientIds.add(id));
 
   const deliveredClientIds = new Set<string>();
   if (successfulEndpoints.length > 0) {
     const deliveredEndpointSet = new Set(successfulEndpoints);
-    activeWebSubscriptions
+    audience.web
       .filter((subscription) => deliveredEndpointSet.has(subscription.endpoint))
       .forEach((subscription) => deliveredClientIds.add(subscription.client_id));
   }
@@ -792,7 +750,7 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
     await markSuccessfulWebPushSubscriptions(db, successfulEndpoints, commerce.id);
   }
 
-  const nbDestinataires = targetedClientIds.size;
+  const nbDestinataires = audience.clientIds.size;
   const nbDelivrees = deliveredClientIds.size;
 
   const { data: updatedNotif } = await db
@@ -811,7 +769,6 @@ notificationsRoutes.post('/', rateLimit(5, 60_000), async (c) => {
     nb_delivrees: nbDelivrees,
     nb_wallet: walletDeliveredClientIds.size,
     nb_web_push: nbDelivreesWeb,
-    apple_icon_prefresh: appleIconPreRefreshSent,
   }, 201);
 });
 

@@ -9,6 +9,8 @@ import { getPlanLimits } from './commerces';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
 import { withEffectiveCommerceLogo } from '../utils/commerce-logo';
 import { applyProgressIncrement } from '../services/loyalty-progress';
+import { PERSONAL_MESSAGE_TYPES } from '../services/wallet-message';
+import { runLimited } from '../utils/run-limited';
 
 export const cronRoutes = new Hono<ApiEnv>();
 const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '');
@@ -132,22 +134,6 @@ async function disableInvalidWebPushSubscriptions(
     .in('endpoint', endpoints);
 }
 
-async function runLimited<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-) {
-  if (items.length === 0) return;
-  const concurrency = Math.max(1, Math.min(limit, items.length));
-  await Promise.all(
-    Array.from({ length: concurrency }, async (_, workerIndex) => {
-      for (let index = workerIndex; index < items.length; index += concurrency) {
-        await worker(items[index]);
-      }
-    }),
-  );
-}
-
 function getParisDateParts(now: Date): { year: number; month: number; day: number; hour: number; minute: number; monthDay: string } {
   const formatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: BIRTHDAY_TIMEZONE,
@@ -250,6 +236,8 @@ async function loadWalletRefreshCandidateIds(
   const { data: recentNotifications, error: notificationsError } = await db
     .from('notifications')
     .select('point_vente_id')
+    // Un anniversaire ne concerne qu'un client : inutile de réveiller toutes les cartes.
+    .or(`type.is.null,type.not.in.(${PERSONAL_MESSAGE_TYPES.join(',')})`)
     .gte('created_at', sinceIso)
     .limit(WALLET_REFRESH_LIMIT);
 
@@ -481,9 +469,9 @@ async function sendScheduledReviewPushes(db: ReturnType<typeof createServiceClie
       const clients = clientsByCarteId.get(carte.id) ?? [];
       if (!clients.length) continue;
 
-      const reviewUrl = carte.google_maps_url?.trim()
-        ? carte.google_maps_url.trim()
-        : `${PUBLIC_SITE_URL}/carte/${carte.id}`;
+      // Sans lien Google, le client n'aurait nulle part où laisser son avis.
+      const reviewUrl = carte.google_maps_url?.trim();
+      if (!reviewUrl) continue;
 
       const messageTitle = `Votre avis compte pour ${carte.nom}`;
       const messageBody = `Merci d'avoir ajouté votre carte ${carte.nom}. Donnez-nous votre avis Google en 30 secondes.`;

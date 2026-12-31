@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { adminMiddleware } from '../middleware/admin';
 import { z } from 'zod';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
+import { sendCardReadyEmail } from '../services/card-ready-email';
 import { appendAdminAuditLog, listAdminAuditLogs } from '../services/admin-audit';
 import { getStripe } from '../services/stripe-billing';
 import { getPublicSiteUrl } from '../utils/public-site-url';
@@ -642,6 +643,27 @@ adminRoutes.patch('/assistant-card/briefs/:id', async (c) => {
   if (parsed.data.admin_note !== undefined) updates.admin_note = parsed.data.admin_note;
 
   const db = createServiceClient();
+  let notifyMerchant = false;
+  if (parsed.data.status === 'ready_for_review') {
+    const { data: current, error: currentError } = await db
+      .from('assistant_card_briefs')
+      .select('status, commerce_id, point_vente_id')
+      .eq('id', briefId)
+      .maybeSingle();
+    if (currentError) return c.json({ error: 'Impossible de charger la demande.' }, 500);
+    if (!current) return c.json({ error: 'Demande introuvable.' }, 404);
+    // Le commerçant va recevoir un e-mail : il doit y avoir une carte à regarder.
+    const { data: card, error: cardError } = await db
+      .from('cartes')
+      .select('id')
+      .eq('commerce_id', current.commerce_id)
+      .eq('point_vente_id', current.point_vente_id)
+      .maybeSingle();
+    if (cardError) return c.json({ error: 'Impossible de vérifier la carte.' }, 500);
+    if (!card) return c.json({ error: 'Créez d’abord la carte de ce commerce, puis marquez-la « Prête à valider ».' }, 409);
+    notifyMerchant = current.status !== 'ready_for_review';
+  }
+
   const { data, error } = await db
     .from('assistant_card_briefs')
     .update(updates)
@@ -668,7 +690,15 @@ adminRoutes.patch('/assistant-card/briefs/:id', async (c) => {
     },
   });
 
-  return c.json({ data });
+  if (!notifyMerchant) return c.json({ data });
+  const { data: commerce } = await db.from('commerces').select('nom, email').eq('id', data.commerce_id).maybeSingle();
+  const email = commerce?.email
+    ? await sendCardReadyEmail({ toEmail: commerce.email, commerceName: commerce.nom ?? data.business_name ?? 'votre commerce' }).catch((emailError) => {
+      console.error('[admin] card ready email failed:', emailError);
+      return { ok: false };
+    })
+    : { ok: false };
+  return c.json({ data, merchant_email_sent: email.ok });
 });
 
 const adminCardAssistanceSchema = z.object({

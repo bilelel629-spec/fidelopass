@@ -384,6 +384,8 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error ?? 'Impossible de mettre à jour le brief.');
     await loadAssistantBriefs();
+    if (payload?.merchant_email_sent === true) setFeedback('success', 'Carte prête : le commerçant vient de recevoir un e-mail pour la valider.');
+    if (payload?.merchant_email_sent === false) setFeedback('error', 'Carte marquée prête, mais l’e-mail n’est pas parti. Prévenez le commerçant vous-même.');
   }
 
   async function selectBriefCommerce(commerceId: string, pointId: string) {

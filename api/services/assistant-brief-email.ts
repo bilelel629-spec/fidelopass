@@ -7,8 +7,8 @@ type AssistantBriefFile = {
 };
 
 type AssistantBriefEmailInput = {
-  /** Réponse du commerçant à la proposition ; absent pour une première demande. */
-  decision?: 'approved' | 'changes_requested';
+  /** Demande complétée ou réponse à la proposition ; absent pour une première demande. */
+  event?: 'updated' | 'approved' | 'changes_requested';
   commerceName: string;
   commerceEmail?: string | null;
   pointVenteName?: string | null;
@@ -139,8 +139,9 @@ function buildFilesHtml(files: AssistantBriefFile[] | null | undefined) {
 }
 
 function emailTitle(input: AssistantBriefEmailInput) {
-  if (input.decision === 'approved') return 'Carte validée par le commerçant';
-  if (input.decision === 'changes_requested') return 'Modification demandée';
+  if (input.event === 'updated') return 'Demande complétée';
+  if (input.event === 'approved') return 'Carte validée par le commerçant';
+  if (input.event === 'changes_requested') return 'Modification demandée';
   return 'Nouveau brief design';
 }
 
@@ -162,7 +163,7 @@ function buildHtml(input: AssistantBriefEmailInput) {
         </div>
         <div style="padding:24px 28px;">
           <p style="margin:0 0 18px;color:#334155;font-size:15px;line-height:1.7;">
-            ${input.decision ? 'Un commerçant vient de répondre à la proposition de carte.' : 'Un commerçant vient d’envoyer son brief d’accompagnement carte.'} Voici les informations à reprendre côté admin.
+            ${input.event === 'updated' ? 'Un commerçant vient de compléter sa demande.' : input.event ? 'Un commerçant vient de répondre à la proposition de carte.' : 'Un commerçant vient d’envoyer son brief d’accompagnement carte.'} Voici les informations à reprendre côté admin.
           </p>
           <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
             ${field('Commerce compte', input.commerceName)}

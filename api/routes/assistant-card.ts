@@ -161,13 +161,22 @@ assistantCardRoutes.post('/brief', async (c) => {
       return c.json({ error: 'L’accompagnement doit être activé avant d’envoyer le brief.' }, 403);
     }
 
+    const { data: current, error: currentError } = await db
+      .from('assistant_card_briefs')
+      .select('status')
+      .eq('commerce_id', commerce.id)
+      .eq('point_vente_id', pointVente.id)
+      .maybeSingle();
+    if (currentError && !isMissingAssistantTable(currentError)) return c.json({ error: 'Impossible de charger votre demande.' }, 500);
+    const alreadySent = Boolean(current?.status && current.status !== 'not_started');
+
     const nowIso = new Date().toISOString();
     const payload = {
       commerce_id: commerce.id,
       point_vente_id: pointVente.id,
       ...parsed.data,
-      status: 'brief_received',
-      submitted_at: nowIso,
+      // Compléter une demande ne la renvoie pas au début : une carte prête reste à valider.
+      ...(alreadySent ? {} : { status: 'brief_received', submitted_at: nowIso }),
       updated_at: nowIso,
     };
 
@@ -186,6 +195,7 @@ assistantCardRoutes.post('/brief', async (c) => {
     if (error) return c.json({ error: error.message }, 500);
 
     const emailResult = await sendAssistantBriefEmail({
+      ...(alreadySent ? { event: 'updated' as const } : {}),
       commerceName: commerce.nom ?? parsed.data.business_name,
       commerceEmail: commerce.email ?? null,
       pointVenteName: pointVente.nom ?? null,
@@ -255,7 +265,7 @@ assistantCardRoutes.patch('/brief/decision', async (c) => {
     if (error) return c.json({ error: error.message }, 500);
 
     const email = await sendAssistantBriefEmail({
-      decision: nextStatus,
+      event: nextStatus,
       commerceName: commerce.nom ?? data.business_name,
       commerceEmail: commerce.email ?? null,
       pointVenteName: pointVente.nom ?? null,

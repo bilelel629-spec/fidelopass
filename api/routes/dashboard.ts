@@ -6,6 +6,7 @@ import { paidMiddleware } from '../middleware/paid';
 import { getPlanLimits, normalizePlan } from './commerces';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
+import { CUSTOMER_GROUPS, customerGroupFilter, safeTimeZone, summarizeVisits, type InsightCarte, type InsightMovement } from '../services/customer-insights';
 
 export const dashboardRoutes = new Hono<ApiEnv>();
 
@@ -72,6 +73,61 @@ dashboardRoutes.get('/stats', async (c) => {
     notificationsEnvoyees: notificationsRes.count ?? 0,
     webCardOpens30d: webCardOpensRes.error ? 0 : (webCardOpensRes.count ?? 0),
   });
+});
+
+/** GET /api/dashboard/overview — Tout l'accueil du commerçant en une seule lecture */
+dashboardRoutes.get('/overview', async (c) => {
+  const db = createServiceClient();
+  const { commerce, pointVente } = await resolveCommerceAndPointVente(db, c.get('userId') as string, readRequestedPointVenteId(c), 'id, plan');
+  if (!commerce || !pointVente) return c.json({ error: 'Commerce introuvable' }, 404);
+
+  const now = new Date();
+  const since = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const customers = () => db.from('clients').select('id', { count: 'exact', head: true })
+    .eq('commerce_id', commerce.id)
+    .eq('point_vente_id', pointVente.id);
+  const count = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
+    const { count: total, error } = await query;
+    if (error) throw error;
+    return total ?? 0;
+  };
+  // La base rend 1 000 lignes au plus : sans pagination, les derniers jours d'un gros commerce manqueraient.
+  const readMovements = async () => {
+    const rows: InsightMovement[] = [];
+    for (let page = 0; page < 40; page += 1) {
+      const { data, error } = await db.from('transactions').select('client_id, type, note, created_at')
+        .eq('commerce_id', commerce.id)
+        .eq('point_vente_id', pointVente.id)
+        .gte('created_at', since(30))
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(page * 1000, page * 1000 + 999);
+      if (error) throw error;
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
+    return rows;
+  };
+  const readGroups = async () => {
+    const { data, error } = await db.from('cartes')
+      .select('id, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config')
+      .eq('commerce_id', commerce.id);
+    if (error) throw error;
+    return Promise.all(CUSTOMER_GROUPS.map((group) => {
+      const filter = customerGroupFilter(group, (data ?? []) as InsightCarte[], now);
+      return filter ? count(customers().or(filter)) : 0;
+    }));
+  };
+
+  try {
+    const [total, nouveaux, movements, [recompense, bientot, absents]] = await Promise.all([
+      count(customers()), count(customers().gte('created_at', since(7))), readMovements(), readGroups(),
+    ]);
+    return c.json({ data: { clients: total, nouveaux7d: nouveaux, ...summarizeVisits(movements, safeTimeZone(c.req.query('tz')), now), groupes: { recompense, bientot, absents } } });
+  } catch (error) {
+    console.error('[dashboard] accueil illisible', error);
+    return c.json({ error: 'Lecture impossible' }, 500);
+  }
 });
 
 /** GET /api/dashboard/plan — Plan actif et limites */

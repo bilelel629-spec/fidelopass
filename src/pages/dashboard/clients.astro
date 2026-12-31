@@ -13,6 +13,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     <input id="search" type="search" class="input sm:max-w-sm" placeholder="Prénom, téléphone ou code FID" autocomplete="off" />
     <button id="export-csv-btn" type="button" class="btn-secondary shrink-0 px-4 py-2.5 text-sm">Télécharger la liste (Excel)</button>
   </div>
+  <div id="groups" role="group" aria-label="Afficher" class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+    {[['', 'Tous'], ['recompense', '🎁 Récompense à donner'], ['bientot', '⭐ Bientôt la récompense'], ['absents', '👋 Absents depuis 30 jours']].map(([id, label]) => (
+      <button type="button" data-groupe={id} aria-pressed={id ? 'false' : 'true'} class="min-h-11 shrink-0 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:border-blue-400 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">{label}</button>
+    ))}
+  </div>
   <p id="page-status" role="status" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm"></p>
 
   <div class="card overflow-hidden" data-tour="clients-list">
@@ -111,6 +116,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   let customers: Customer[] = [];
   let selected: Customer | null = null;
   let page = 0;
+  let group = '';
   let busy = false;
   let changed = false;
   /** Vrai quand le solde affiché vient d'être lu sur le serveur : sans cela, on ne modifie rien. */
@@ -151,8 +157,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </li>`;
   }
 
-  async function fetchCustomers(term: string, pageNumber: number, limit: number): Promise<{ data: Customer[]; total: number }> {
-    const params = new URLSearchParams({ limit: String(limit), page: String(pageNumber), ...(term ? { search: term } : {}) });
+  async function fetchCustomers(term: string, pageNumber: number, limit: number, groupe = ''): Promise<{ data: Customer[]; total: number }> {
+    const params = new URLSearchParams({ limit: String(limit), page: String(pageNumber), ...(term ? { search: term } : {}), ...(groupe ? { groupe } : {}) });
     const res = await authFetch(`/api/clients?${params}`);
     if (!res.ok) throw new Error('Liste indisponible');
     const payload = await res.json();
@@ -163,19 +169,23 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     const request = ++listRequest;
     const term = search.value.trim();
     try {
-      const { data, total } = await fetchCustomers(term, nextPage, PAGE_SIZE);
+      const { data, total } = await fetchCustomers(term, nextPage, PAGE_SIZE, group);
       // Une réponse plus lente à une ancienne recherche ne doit pas remplacer la bonne.
       if (request !== listRequest) return;
       if (!data.length && nextPage > 0) return loadCustomers(0);
       page = nextPage;
       customers = data;
-      if (!term) {
+      if (group) {
+        $('clients-total').textContent = GROUP_TEXTS[group]!(total);
+      } else if (!term) {
         $('clients-total').textContent = total
           ? `${total} client${total > 1 ? 's' : ''}. Touchez un nom pour voir sa fiche, donner une récompense ou corriger un solde.`
           : 'La liste se remplit toute seule quand vos clients prennent votre carte.';
       }
       if (!data.length) {
-        list.innerHTML = term
+        list.innerHTML = group && !term
+          ? '<p class="p-6 text-sm text-slate-600">Personne pour le moment.</p>'
+          : term
           ? '<p class="p-6 text-sm text-slate-600">Aucun client trouvé. Essayez avec le prénom seul ou les derniers chiffres du téléphone.</p>'
           : `<div class="p-6 sm:p-8">
               <p class="font-display text-lg font-bold text-slate-900">Pas encore de client</p>
@@ -204,6 +214,29 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     if (pager) void loadCustomers(Number(pager.dataset.page));
     const customer = row && customers.find((item) => item.id === row.dataset.customer);
     if (customer) openSheet(customer);
+  });
+
+  const GROUP_TEXTS: Record<string, (total: number) => string> = {
+    recompense: (total) => `${total} client${total > 1 ? 's ont' : ' a'} une récompense à recevoir. Ouvrez sa fiche pour la donner.`,
+    bientot: (total) => `${total} client${total > 1 ? 's sont' : ' est'} tout près de la récompense.`,
+    absents: (total) => `${total} client${total > 1 ? 's ne sont pas venus' : ' n’est pas venu'} depuis 30 jours.`,
+  };
+
+  function selectGroup(value: string) {
+    group = Object.hasOwn(GROUP_TEXTS, value) ? value : '';
+    document.querySelectorAll<HTMLElement>('[data-groupe]').forEach((button) => {
+      const chosen = button.dataset.groupe === group;
+      button.setAttribute('aria-pressed', String(chosen));
+      if (chosen && group) button.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+  }
+
+  $('groups').addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-groupe]');
+    if (!button) return;
+    selectGroup(button.dataset.groupe ?? '');
+    window.history.replaceState(null, '', group ? `?groupe=${group}` : window.location.pathname);
+    void loadCustomers(0);
   });
 
   let searchTimer = 0;
@@ -458,5 +491,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   });
 
+  selectGroup(new URLSearchParams(window.location.search).get('groupe') ?? '');
   void loadCustomers(0);
 </script>

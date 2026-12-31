@@ -15,6 +15,7 @@ import { scheduleSMS, personnaliserMessage } from '../../src/lib/brevo-sms';
 import { readRequestedPointVenteId, resolveCommerceAndPointVente } from '../utils/point-vente';
 import { getEffectivePlanRaw } from '../utils/effective-plan';
 import { normalizePhoneE164 } from '../utils/phone';
+import { customerGroupFilter, isCustomerGroup, type InsightCarte } from '../services/customer-insights';
 
 const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '');
 
@@ -223,6 +224,17 @@ clientsRoutes.get('/', authMiddleware, paidMiddleware, async (c) => {
 
   const searchFilter = clientSearchFilter(search);
   if (searchFilter) query = query.or(searchFilter);
+
+  const group = c.req.query('groupe');
+  if (isCustomerGroup(group)) {
+    const { data: cartes, error: cartesError } = await db.from('cartes')
+      .select('id, type, tampons_total, points_recompense, recompense_description, rewards_multi_enabled, rewards_config')
+      .eq('commerce_id', commerce.id);
+    if (cartesError) return c.json({ error: 'Erreur lors de la récupération' }, 500);
+    const groupFilter = customerGroupFilter(group, (cartes ?? []) as InsightCarte[]);
+    if (!groupFilter) return c.json({ data: [], total: 0, page, pageSize });
+    query = query.or(groupFilter);
+  }
 
   const { data, error, count } = await query.range(page * pageSize, (page + 1) * pageSize - 1);
   if (error) return c.json({ error: 'Erreur lors de la récupération' }, 500);

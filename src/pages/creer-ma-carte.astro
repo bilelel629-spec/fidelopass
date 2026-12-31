@@ -46,10 +46,12 @@ const pipetteCouleur = 'h-9 w-11 shrink-0 cursor-pointer rounded-lg border-0 bg-
           </div>
           <form id="form-carte" class="min-w-0" novalidate>
             <h1 class="hidden font-display text-3xl font-extrabold text-slate-950 lg:block">Voici votre carte</h1>
-            <div id="onglets" class="z-10 grid grid-cols-4 gap-1 rounded-2xl bg-slate-200 p-1 text-sm font-bold max-lg:[@media(min-height:700px)]:sticky lg:mt-5" role="group" aria-label="Que voulez-vous changer ?">
-              {[['infos', 'Infos'], ['couleurs', 'Couleurs'], ['banniere', 'Bannière'], ['tampons', 'Tampons']].map(([id, label], index) => (
-                <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
-              ))}
+            <div id="onglets" class="z-10 max-lg:-mx-4 max-lg:-mb-2 max-lg:bg-[#f8fbff] max-lg:px-4 max-lg:pb-2 max-lg:[@media(min-height:700px)]:sticky lg:mt-5">
+              <div class="grid grid-cols-4 gap-1 rounded-2xl bg-slate-200 p-1 text-sm font-bold" role="group" aria-label="Que voulez-vous changer ?">
+                {[['infos', 'Infos'], ['couleurs', 'Couleurs'], ['banniere', 'Bannière'], ['tampons', 'Tampons']].map(([id, label], index) => (
+                  <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
+                ))}
+              </div>
             </div>
 
             <div data-panneau="infos" class="mt-5">

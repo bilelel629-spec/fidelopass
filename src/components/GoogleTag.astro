@@ -7,9 +7,11 @@
     window.gtag('js', new Date());
     // L'identifiant de paiement reste privé : il n'est jamais transmis à Google.
     const pageUrl = new URL(window.location.href);
-    const hasSession = pageUrl.searchParams.has('session_id');
-    pageUrl.searchParams.delete('session_id');
-    window.gtag('config', 'AW-18226371029', hasSession ? { page_location: pageUrl.href } : {});
+    if (pageUrl.searchParams.has('session_id')) {
+      pageUrl.searchParams.delete('session_id');
+      window.gtag('set', { page_location: pageUrl.href });
+    }
+    window.gtag('config', 'AW-18226371029');
 
     const googleTag = document.createElement('script');
     googleTag.async = true;

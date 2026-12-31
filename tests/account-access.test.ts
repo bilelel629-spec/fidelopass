@@ -57,19 +57,15 @@ const setup = (session_id: string) => app.request('/public/setup-account', json(
 const signup = (email: string, token?: string) => app.request('/public/demo/checkout',
   json({ commerce_name: 'Boutique inconnue', email, plan: 'starter' }, token ? { Authorization: `Bearer ${token}` } : {}));
 
-test('un inconnu ne peut pas changer le mot de passe d’un compte déjà utilisé', async () => {
-  stripeSession = { status: 'complete', metadata: { reseller_merchant_id: 'rm-owner' } };
-  assert.equal((await setup('cs_test_owner_session')).status, 409);
+test('un lien de paiement ne permet ni de choisir un mot de passe, ni de lire une adresse', async () => {
+  for (const [id, session] of [['rm-owner', 'cs_test_owner_session'], ['rm-fresh', 'cs_test_fresh_session']]) {
+    stripeSession = { status: 'complete', metadata: { reseller_merchant_id: id } };
+    assert.equal((await setup(session)).status, 404);
+    const status = await app.request(`/public/session-status?session_id=${session}`);
+    assert.equal(status.status, 200);
+    assert.doesNotMatch(await status.text(), /@example/);
+  }
   assert.deepEqual(accountWrites(), []);
-});
-
-test('la première activation exige un paiement terminé', async () => {
-  stripeSession = { status: 'open', metadata: { reseller_merchant_id: 'rm-fresh' } };
-  assert.equal((await setup('cs_test_fresh_session')).status, 402);
-  assert.deepEqual(accountWrites(), []);
-  stripeSession = { status: 'complete', metadata: { reseller_merchant_id: 'rm-fresh' } };
-  assert.equal((await setup('cs_test_fresh_session')).status, 200);
-  assert.deepEqual(accountWrites().map((write) => write.path), ['/auth/v1/admin/users/00000000-0000-4000-8000-000000000002']);
 });
 
 test('le paiement revendeur exige d’être connecté, et ne touche aucun compte sinon', async () => {
@@ -109,4 +105,14 @@ test('une nouvelle inscription n’efface jamais un compte qui possède un comme
   // Une inscription abandonnée et vide peut toujours recommencer.
   await register('empty@example.test');
   assert.deepEqual(accountWrites().filter((write) => write.method === 'DELETE').map((write) => write.path), ['/auth/v1/admin/users/00000000-0000-4000-8000-000000000005']);
+});
+
+test('si la recherche de compte échoue, le revendeur ne peut rien créer', async () => {
+  fake.failUserLookup = true;
+  const response = await app.request('/reseller/merchants', json({
+    commerce_name: 'Reprise', email: 'owner@example.test', plan: 'starter', price_cents: 9900, payment_mode: 'cash', creation_mode: 'direct', activate_now: true,
+  }, { Authorization: 'Bearer token-reseller' }));
+  fake.failUserLookup = false;
+  assert.equal(response.status, 503);
+  assert.deepEqual(fake.writes, []);
 });

@@ -334,8 +334,9 @@ export async function findUserIdByEmail(
   for (let page = 1; page <= 20; page += 1) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage });
     if (error) {
-      console.warn('[reseller] auth user lookup failed:', error.message);
-      return null;
+      // Une recherche en échec ne veut pas dire « aucun compte ».
+      console.error('[reseller] auth user lookup failed:', error.message);
+      throw new Error('Impossible de vérifier cette adresse pour le moment. Réessayez.');
     }
     const user = data.users.find((candidate) => candidate.email?.toLowerCase() === normalized);
     if (user?.id) return user.id;

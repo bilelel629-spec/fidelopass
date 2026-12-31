@@ -7,6 +7,7 @@ export type Write = { method: string; path: string; body: any };
 /** Supabase simulé : filtres « eq », comptes, et journal de toutes les écritures reçues. */
 export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], tokens: Record<string, string>) {
   const writes: Write[] = [];
+  const state = { writes, failUserLookup: false, close: () => { server.close(); } };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     let raw = '';
@@ -21,7 +22,7 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
       const user = users.find((item) => item.id === tokens[(request.headers.authorization ?? '').slice(7)]);
       return user ? send(200, user) : send(401, { code: 401, msg: 'invalid' });
     }
-    if (url.pathname === '/auth/v1/admin/users' && method === 'GET') return send(200, { users });
+    if (url.pathname === '/auth/v1/admin/users' && method === 'GET') return state.failUserLookup ? send(500, { code: 500, msg: 'panne' }) : send(200, { users });
     if (url.pathname.startsWith('/auth/v1/admin/users/')) {
       const user = users.find((item) => url.pathname.endsWith(item.id));
       return user ? send(200, user) : send(404, { code: 404, msg: 'not found' });
@@ -50,7 +51,7 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     SUPABASE_URL: base, PUBLIC_SUPABASE_URL: base, SUPABASE_ANON_KEY: 'fixture', PUBLIC_SUPABASE_ANON_KEY: 'fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'fixture', STRIPE_SECRET_KEY: 'sk_test_fixture', BREVO_API_KEY: '', NODE_ENV: 'test',
   });
-  return { writes, close: () => server.close() };
+  return state;
 }
 
 export const json = (body: unknown, headers: Record<string, string> = {}) => ({

@@ -58,8 +58,8 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
           <a href="/" class="mt-6 inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300">Retour à l'accueil</a>
         </div>
 
-        <!-- État : formulaire définir mot de passe -->
-        <div id="state-form" class="hidden rounded-[2rem] border border-emerald-100 bg-white/92 p-8 shadow-[0_30px_90px_-62px_rgba(16,185,129,0.4)]">
+        <!-- État : paiement reçu, connexion nécessaire -->
+        <div id="state-login" class="hidden rounded-[2rem] border border-emerald-100 bg-white/92 p-8 shadow-[0_30px_90px_-62px_rgba(16,185,129,0.4)]">
           <div class="flex items-start gap-3">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100">
               <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
@@ -68,37 +68,17 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
             </div>
             <div>
               <p class="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-emerald-700">Paiement confirmé</p>
-              <h2 class="mt-0.5 font-display text-2xl font-bold text-slate-950">Définissez votre mot de passe</h2>
+              <h2 class="mt-0.5 font-display text-2xl font-bold text-slate-950">Connectez-vous à votre espace</h2>
             </div>
           </div>
 
           <p class="mt-5 text-sm leading-6 text-slate-600">
-            Votre compte a été créé. Choisissez un mot de passe pour vous connecter à votre tableau de bord Fidelopass.
+            Première connexion ? Demandez votre lien pour choisir un mot de passe : il arrive à l’adresse e-mail de votre commerce.
           </p>
-
-          <form id="setup-form" class="mt-6 space-y-4">
-            <div>
-              <label class="block text-sm font-semibold text-slate-700">Email</label>
-              <input id="field-email" type="email" readonly class="mt-1.5 w-full cursor-default rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-medium text-slate-600 outline-none" />
-            </div>
-            <div>
-              <label for="field-password" class="block text-sm font-semibold text-slate-700">Mot de passe</label>
-              <input id="field-password" type="password" minlength="8" required autocomplete="new-password"
-                class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                placeholder="8 caractères minimum" />
-            </div>
-            <div>
-              <label for="field-confirm" class="block text-sm font-semibold text-slate-700">Confirmer le mot de passe</label>
-              <input id="field-confirm" type="password" minlength="8" required autocomplete="new-password"
-                class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                placeholder="••••••••" />
-            </div>
-            <p id="form-error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
-            <button id="submit-btn" type="submit"
-              class="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 px-5 py-3.5 text-sm font-bold text-white shadow-[0_16px_28px_-18px_rgba(37,99,235,0.8)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50">
-              Activer mon compte et accéder au dashboard
-            </button>
-          </form>
+          <div class="mt-6 grid gap-3">
+            <a href="/reset-password" class="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 px-5 py-3.5 text-center text-sm font-bold text-white">Choisir mon mot de passe</a>
+            <a href="/login" class="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-center text-sm font-semibold text-slate-700">J’ai déjà un mot de passe</a>
+          </div>
         </div>
 
         <!-- État : succès, activation en cours -->
@@ -126,27 +106,10 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
   });
 
-  const COOKIE_NAME = 'fp_session';
-  function setSessionCookie(token) {
-    const secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${60 * 60 * 24 * 7}; SameSite=Lax${secure}`;
-  }
-
   function show(id) {
-    ['state-loading', 'state-error', 'state-form', 'state-success'].forEach((s) => {
+    ['state-loading', 'state-error', 'state-login', 'state-success'].forEach((s) => {
       document.getElementById(s)?.classList.toggle('hidden', s !== id);
     });
-  }
-
-  function showError(msg) {
-    const el = document.getElementById('form-error');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.remove('hidden');
-  }
-
-  function hideError() {
-    document.getElementById('form-error')?.classList.add('hidden');
   }
 
   // Charger le branding du revendeur
@@ -190,7 +153,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     window.location.replace('/dashboard/carte');
   }
 
-  // Récupérer l'email du commerçant depuis la session Stripe
+  // Connecté : on attend l'activation. Sinon : page de connexion, jamais de mot de passe choisi ici.
   async function loadSessionStatus() {
     if (!sessionId) { show('state-error'); return; }
     try {
@@ -206,67 +169,14 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
       const res = await fetch(`${apiBase}/api/public/reseller/session-status?session_id=${encodeURIComponent(sessionId)}`);
       const payload = await res.json().catch(() => null);
       if (!res.ok || !payload?.data) { show('state-error'); return; }
-      const { merchant_email, reseller_slug } = payload.data;
-      const emailInput = document.getElementById('field-email');
-      if (emailInput) emailInput.value = merchant_email ?? '';
+      const { reseller_slug } = payload.data;
       if (reseller_slug) await loadBranding(reseller_slug);
       else if (slug) await loadBranding(slug);
-      show('state-form');
-      document.getElementById('field-password')?.focus();
+      show('state-login');
     } catch {
       show('state-error');
     }
   }
-
-  // Soumission du formulaire
-  document.getElementById('setup-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    hideError();
-    const email = document.getElementById('field-email').value;
-    const password = document.getElementById('field-password').value;
-    const confirm = document.getElementById('field-confirm').value;
-    if (password !== confirm) { showError('Les mots de passe ne correspondent pas.'); return; }
-    if (password.length < 8) { showError('Le mot de passe doit faire au moins 8 caractères.'); return; }
-
-    const btn = document.getElementById('submit-btn');
-    btn.disabled = true;
-    btn.textContent = 'Activation...';
-
-    try {
-      // 1. Définir le mot de passe via le serveur
-      const res = await fetch(`${apiBase}/api/public/reseller/setup-account`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: sessionId, password }),
-      });
-      const result = await res.json().catch(() => null);
-      if (!res.ok) {
-        showError(result?.error ?? 'Impossible d\'activer le compte. Réessayez.');
-        btn.disabled = false;
-        btn.textContent = 'Activer mon compte et accéder au dashboard';
-        return;
-      }
-
-      // 2. Connexion automatique
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: result.email ?? email,
-        password,
-      });
-      if (signInError || !signInData?.session?.access_token) {
-        // Mot de passe défini mais connexion auto échouée → rediriger vers /login
-        window.location.href = `/login?email=${encodeURIComponent(result.email ?? email)}&activated=1`;
-        return;
-      }
-
-      // 3. Poser le cookie, attendre l'activation de l'abonnement, puis rediriger
-      setSessionCookie(signInData.session.access_token);
-      await waitForAccessThenRedirect(signInData.session.access_token);
-    } catch {
-      showError('Une erreur est survenue. Réessayez.');
-      btn.disabled = false;
-      btn.textContent = 'Activer mon compte et accéder au dashboard';
-    }
-  });
 
   await loadSessionStatus();
 </script>

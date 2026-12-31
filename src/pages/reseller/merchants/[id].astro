@@ -108,6 +108,8 @@ const { id } = Astro.params;
     }
   }
 
+  const canResume = () => merchant?.subscription_status === 'suspended' && Boolean(merchant?.stripe_subscription_id);
+
   function render() {
     if (!merchant) return;
     document.getElementById('merchant-title')!.textContent = merchant.merchant_name ?? merchant.commerce?.nom ?? 'Commerce';
@@ -123,6 +125,7 @@ const { id } = Astro.params;
     const onlinePayment = ['stripe_direct', 'stripe_connect'].includes(String(merchant.payment_mode));
     (document.getElementById('checkout-button') as HTMLButtonElement).disabled = !onlinePayment;
     (document.getElementById('manual-button') as HTMLButtonElement).disabled = onlinePayment;
+    document.getElementById('suspend-button')!.textContent = canResume() ? 'Réactiver (accès et prélèvements)' : 'Suspendre (accès et prélèvements)';
   }
 
   function renderTransactions(transactions: any[]) {
@@ -173,11 +176,15 @@ const { id } = Astro.params;
   });
 
   document.getElementById('suspend-button')?.addEventListener('click', async () => {
-    const res = await authFetch(`/api/reseller/merchants/${merchantId}/cancel`, { method: 'POST', body: JSON.stringify({ suspend: true }) });
+    const resume = canResume();
+    const res = await authFetch(`/api/reseller/merchants/${merchantId}/${resume ? 'resume' : 'cancel'}`, {
+      method: 'POST',
+      body: JSON.stringify(resume ? {} : { suspend: true }),
+    });
     const payload = await res.json().catch(() => null);
-    if (!res.ok) showFeedback(payload?.error ?? 'Suspension impossible.');
+    if (!res.ok) showFeedback(payload?.error ?? (resume ? 'Réactivation impossible.' : 'Suspension impossible.'));
     else {
-      showFeedback('Commerçant suspendu.', true);
+      showFeedback(resume ? 'Commerçant réactivé.' : 'Commerçant suspendu.', true);
       await loadDetail();
     }
   });

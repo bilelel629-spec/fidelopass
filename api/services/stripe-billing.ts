@@ -517,9 +517,8 @@ export function addOneYearIso(fromSeconds: number | null | undefined = Math.floo
 
 export function normalizeBillingStatusFromSubscription(status: string | null | undefined) {
   if (!status) return 'unpaid';
-  if (['active', 'trialing', 'past_due', 'canceled', 'incomplete', 'incomplete_expired', 'unpaid', 'paused'].includes(status)) {
-    return status;
-  }
+  // Les seuls états acceptés par la base ; tout autre état n'ouvre aucun accès.
+  if (['active', 'trialing', 'past_due', 'canceled'].includes(status)) return status;
   return 'unpaid';
 }
 

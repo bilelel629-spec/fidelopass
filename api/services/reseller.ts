@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { randomBytes } from 'node:crypto';
 import { createServiceClient } from '../../src/lib/supabase';
 import { getPublicSiteUrl } from '../utils/public-site-url';
+import { getStripe } from './stripe-billing';
 
 export type ResellerType = 'stripe_connect' | 'invoiced';
 export type ResellerStatus = 'pending' | 'approved' | 'suspended';
@@ -516,6 +517,58 @@ export async function ensureMerchantCommerce(
     });
 
   return commerce.id as string;
+}
+
+/** Une pause des prélèvements laisse l'abonnement « actif » chez Stripe : pour nous, il est suspendu. */
+export function resellerSubscriptionStatus(sub: Pick<Stripe.Subscription, 'status' | 'pause_collection'>) {
+  if (sub.status === 'canceled') return 'cancelled';
+  if (sub.pause_collection) return 'suspended';
+  return ['trialing', 'active', 'past_due', 'unpaid'].includes(sub.status) ? sub.status : 'incomplete';
+}
+
+/** Accès du commerce selon l'abonnement revendeur ; rien à changer tant que rien n'a été payé. */
+export function commerceAccessFromReseller(status: string) {
+  const billingStatus = ({
+    active: 'active', trialing: 'trialing', past_due: 'past_due', suspended: 'past_due', unpaid: 'unpaid', cancelled: 'canceled',
+  } as Record<string, string>)[status];
+  return billingStatus ? { billing_status: billingStatus, actif: ['active', 'trialing'].includes(status) } : null;
+}
+
+type SuspendableMerchant = { id: string; merchant_id: string | null; stripe_subscription_id: string | null };
+
+async function saveResellerMerchantStatus(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant, status: string) {
+  const updated_at = new Date().toISOString();
+  const access = commerceAccessFromReseller(status);
+  if (merchant.merchant_id && access) {
+    const { error } = await db.from('commerces').update({ ...access, updated_at }).eq('id', merchant.merchant_id);
+    if (error) throw new Error('Impossible de mettre à jour le commerce. Réessayez.');
+  }
+  const { error } = await db.from('reseller_merchants').update({ subscription_status: status, updated_at }).eq('id', merchant.id);
+  if (error) throw new Error('Impossible de mettre à jour le commerçant. Réessayez.');
+}
+
+/** Suspend l'accès et les prélèvements. Stripe passe en premier : un accès coupé ne doit jamais rester facturé. */
+export async function suspendResellerMerchant(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant) {
+  if (merchant.stripe_subscription_id) {
+    const stripe = getStripe();
+    const sub = await stripe.subscriptions.retrieve(merchant.stripe_subscription_id);
+    if (!['canceled', 'incomplete_expired'].includes(sub.status)) {
+      await stripe.subscriptions.update(sub.id, { pause_collection: { behavior: 'void' } });
+    }
+  }
+  await saveResellerMerchantStatus(db, merchant, 'suspended');
+}
+
+/** Relance les prélèvements et rend l'accès correspondant à l'état réel de l'abonnement. */
+export async function resumeResellerMerchant(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant) {
+  const stripe = getStripe();
+  const current = await stripe.subscriptions.retrieve(merchant.stripe_subscription_id!);
+  if (['canceled', 'incomplete_expired'].includes(current.status)) {
+    throw new Error('Cet abonnement est terminé : annulez-le ici, puis envoyez un nouveau lien de paiement.');
+  }
+  const status = resellerSubscriptionStatus(await stripe.subscriptions.update(current.id, { pause_collection: '' }));
+  await saveResellerMerchantStatus(db, merchant, status);
+  return status;
 }
 
 export function stripeApplicationFeePercent(platformFeeCents: number, priceCents: number) {

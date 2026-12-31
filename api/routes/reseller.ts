@@ -25,6 +25,8 @@ import {
   normalizeResellerPlan,
   publicResellerUrl,
   resellerPlanToCommercePlan,
+  resumeResellerMerchant,
+  suspendResellerMerchant,
 } from '../services/reseller';
 
 export const resellerRoutes = new Hono<ApiEnv>();
@@ -549,6 +551,9 @@ resellerRoutes.post('/merchants/:id/checkout', async (c) => {
   const onlinePayment = merchant.payment_mode === 'stripe_direct' || merchant.payment_mode === 'stripe_connect';
   if (!onlinePayment) return c.json({ error: 'Ce commerçant n’est pas en paiement Stripe Checkout.' }, 400);
   if (!merchant.merchant_id) return c.json({ error: 'Commerce final non créé.' }, 400);
+  if (merchant.subscription_status === 'suspended' && merchant.stripe_subscription_id) {
+    return c.json({ error: 'Ce commerçant est suspendu : réactivez-le au lieu de créer un second abonnement.' }, 400);
+  }
 
   const stripe = getStripe();
   try {
@@ -725,26 +730,46 @@ resellerRoutes.post('/merchants/:id/cancel', async (c) => {
   const now = new Date().toISOString();
 
   try {
-    if (merchant.stripe_subscription_id && !parsed.data.suspend) {
+    if (parsed.data.suspend) {
+      if (['cancelled', 'canceled'].includes(merchant.subscription_status)) return c.json({ error: 'Ce commerçant est déjà annulé.' }, 400);
+      await suspendResellerMerchant(db, merchant);
+      return c.json({ ok: true });
+    }
+    if (merchant.stripe_subscription_id) {
       const stripe = getStripe();
       await stripe.subscriptions.cancel(merchant.stripe_subscription_id);
     }
-    const status = parsed.data.suspend ? 'suspended' : 'cancelled';
-    await db.from('reseller_merchants').update({
-      subscription_status: status,
-      cancelled_at: parsed.data.suspend ? null : now,
+    const { error } = await db.from('reseller_merchants').update({
+      subscription_status: 'cancelled',
+      cancelled_at: now,
       updated_at: now,
     }).eq('id', merchant.id);
+    if (error) throw new Error('Abonnement annulé, mais le dossier n’a pas pu être mis à jour.');
     if (merchant.merchant_id) {
-      await db.from('commerces').update({
-        billing_status: parsed.data.suspend ? 'past_due' : 'canceled',
+      const { error: commerceError } = await db.from('commerces').update({
+        billing_status: 'canceled',
         actif: false,
         updated_at: now,
       }).eq('id', merchant.merchant_id);
+      if (commerceError) throw new Error('Abonnement annulé, mais l’accès n’a pas pu être coupé.');
     }
     return c.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Impossible de suspendre ou annuler.';
     return c.json({ error: message }, 400);
+  }
+});
+
+resellerRoutes.post('/merchants/:id/resume', async (c) => {
+  const { reseller } = getResellerContext(c);
+  const db = createServiceClient();
+  const merchant = await loadOwnedResellerMerchant(db, reseller.id, c.req.param('id'));
+  if (!merchant) return c.json({ error: 'Commerçant introuvable.' }, 404);
+  if (merchant.subscription_status !== 'suspended') return c.json({ error: 'Ce commerçant n’est pas suspendu.' }, 400);
+  if (!merchant.stripe_subscription_id) return c.json({ error: 'Aucun abonnement en ligne à réactiver.' }, 400);
+  try {
+    return c.json({ ok: true, status: await resumeResellerMerchant(db, merchant) });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Impossible de réactiver.' }, 400);
   }
 });

@@ -14,6 +14,7 @@ import {
   normalizePublicSlug,
   publicResellerUrl,
   normalizeResellerPlan,
+  suspendResellerMerchant,
   type ResellerPlan,
 } from '../services/reseller';
 import { sendResellerAccessEmail } from '../services/reseller-email';
@@ -467,14 +468,23 @@ adminResellerRoutes.post('/:id/suspend', async (c) => {
   if (!parsed.success) return c.json({ error: 'Paramètres invalides.' }, 400);
   const db = createServiceClient();
   const now = new Date().toISOString();
-  await db.from('resellers').update({ status: 'suspended', updated_at: now }).eq('id', resellerId);
+  const { error } = await db.from('resellers').update({ status: 'suspended', updated_at: now }).eq('id', resellerId);
+  if (error) return c.json({ error: 'Impossible de suspendre le revendeur.' }, 500);
   if (parsed.data.suspend_merchants) {
-    const { data: merchants } = await db.from('reseller_merchants').select('merchant_id').eq('reseller_id', resellerId);
-    await db.from('reseller_merchants').update({ subscription_status: 'suspended', updated_at: now }).eq('reseller_id', resellerId);
-    const merchantIds = (merchants ?? []).map((merchant: any) => merchant.merchant_id).filter(Boolean);
-    if (merchantIds.length) {
-      await db.from('commerces').update({ actif: false, billing_status: 'past_due', updated_at: now }).in('id', merchantIds);
+    const { data: merchants, error: merchantsError } = await db
+      .from('reseller_merchants')
+      .select('id, merchant_id, stripe_subscription_id, subscription_status')
+      .eq('reseller_id', resellerId);
+    if (merchantsError) return c.json({ error: 'Revendeur suspendu, mais ses commerçants n’ont pas pu être chargés. Réessayez.' }, 500);
+    let failed = 0;
+    for (const merchant of merchants ?? []) {
+      if (['cancelled', 'canceled'].includes(merchant.subscription_status)) continue;
+      await suspendResellerMerchant(db, merchant).catch((reason) => {
+        failed += 1;
+        console.error('[admin-resellers] merchant suspension failed:', merchant.id, reason instanceof Error ? reason.message : reason);
+      });
     }
+    if (failed) return c.json({ error: `Revendeur suspendu, mais ${failed} commerçant(s) n’ont pas pu l’être. Réessayez.` }, 502);
   }
   return c.json({ ok: true });
 });

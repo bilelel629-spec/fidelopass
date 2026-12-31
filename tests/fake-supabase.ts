@@ -7,7 +7,13 @@ export type Write = { method: string; path: string; body: any };
 /** Supabase simulé : filtres « eq », comptes, et journal de toutes les écritures reçues. */
 export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], tokens: Record<string, string>) {
   const writes: Write[] = [];
-  const state = { writes, failUserLookup: false, close: () => { server.close(); } };
+  const state = {
+    writes, failUserLookup: false,
+    /** Conserve les modifications, comme une vraie base. */
+    persist: false,
+    /** Renvoie une erreur de base pour refuser cette écriture. */
+    refuse: (_write: Write): { code: string; message: string } | null => null,
+    close: () => { server.close(); } };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     let raw = '';
@@ -30,14 +36,17 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     if (url.pathname.startsWith('/auth/')) return send(400, { code: 400, msg: 'refusé par la simulation' });
 
     const table = url.pathname.replace('/rest/v1/', '');
+    const refused = method === 'GET' || method === 'HEAD' ? null : state.refuse({ method, path: table, body });
+    if (refused) return send(refused.code === '23505' ? 409 : 400, refused);
     let rows: Row[];
     if (method === 'POST') {
       rows = [body].flat().map((row: Row) => ({ id: `new-${table}-${writes.length}`, ...row }));
       (tables[table] ??= []).push(...rows);
     } else {
       rows = (tables[table] ?? []).filter((row) => [...url.searchParams].every(([key, value]) =>
-        !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
-      if (method === 'PATCH') rows = rows.map((row) => ({ ...row, ...body }));
+        value === 'is.null' ? row[key] == null : !value.startsWith('eq.') || String(row[key]) === value.slice(3)));
+      if (method === 'PATCH') rows = rows.map((row) => (state.persist ? Object.assign(row, body) : { ...row, ...body }));
+      if (method === 'DELETE' && state.persist) tables[table] = tables[table]!.filter((row) => !rows.includes(row));
     }
     if ((request.headers.accept ?? '').includes('pgrst.object')) {
       return rows.length === 1 ? send(200, rows[0]) : send(406, { code: 'PGRST116', details: `${rows.length} rows`, message: 'not single' });

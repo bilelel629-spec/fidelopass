@@ -48,6 +48,7 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
 
 <script>
   import { createClient } from '@supabase/supabase-js';
+  import { BLOCKED_PAYMENT_PAGE, isPaymentBlocked } from '../lib/blocked-payment';
   import {
     bindSessionActivityTracking,
     requireFreshSession,
@@ -459,7 +460,7 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
       },
     }).then(async (r) => ({ ok: r.ok, status: r.status, payload: await r.json().catch(() => ({})) })).catch(() => null);
 
-    if (!billing) {
+    if (!billing || billing.status >= 500) {
       overlay = overlay ?? showSessionOverlay('Connexion instable', 'Impossible de vérifier votre accès pour le moment.');
       overlay.setText('Connexion instable', 'Impossible de vérifier votre accès pour le moment.');
       window.setTimeout(() => window.location.reload(), 1200);
@@ -484,7 +485,9 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
         window.location.replace('/reseller');
         return;
       }
-      window.location.replace('/abonnement/choix');
+      if (!isPaymentBlocked(billing.payload?.data)) window.location.replace('/abonnement/choix');
+      else if (getCurrentPath() !== '/dashboard/parametres') window.location.replace(BLOCKED_PAYMENT_PAGE);
+      else overlay?.remove();
       return;
     }
     overlay?.remove();

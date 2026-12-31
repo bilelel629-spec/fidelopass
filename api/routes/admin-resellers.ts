@@ -473,7 +473,7 @@ adminResellerRoutes.post('/:id/suspend', async (c) => {
   if (parsed.data.suspend_merchants) {
     const { data: merchants, error: merchantsError } = await db
       .from('reseller_merchants')
-      .select('id, merchant_id, stripe_subscription_id, subscription_status')
+      .select('id, merchant_id, stripe_subscription_id, stripe_checkout_session_id, subscription_status')
       .eq('reseller_id', resellerId);
     if (merchantsError) return c.json({ error: 'Revendeur suspendu, mais ses commerçants n’ont pas pu être chargés. Réessayez.' }, 500);
     let failed = 0;

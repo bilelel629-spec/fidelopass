@@ -9,6 +9,7 @@ const tables: Record<string, Row[]> = {};
 const subscriptions: Record<string, any> = {};
 const invoices: Record<string, any> = {};
 const lineItems: Record<string, any[]> = {};
+const sessions: Record<string, any> = {};
 let stripeCalls: { method: string; path: string; params: any }[] = [];
 let stripeDown = false;
 let failTable: ((write: Write) => boolean) | null = null;
@@ -82,7 +83,7 @@ beforeEach(() => {
     resellers: [{ id: 'reseller', user_id: 'user-reseller', status: 'approved', currency: 'eur' }],
     stripe_events_processed: [], reseller_transactions: [], reseller_commissions: [], reseller_referrals: [], reseller_link_events: [],
   });
-  for (const store of [subscriptions, invoices, lineItems]) for (const key of Object.keys(store)) delete store[key];
+  for (const store of [subscriptions, invoices, lineItems, sessions]) for (const key of Object.keys(store)) delete store[key];
   subscription('sub_rm', { customer: 'cus_rm', metadata });
   stripeCalls = []; stripeDown = false; failTable = null;
 });
@@ -90,7 +91,7 @@ beforeEach(() => {
 function stripeRequest(method: string, path: string, params: any) {
   stripeCalls.push({ method, path, params });
   if (stripeDown) throw new Error('Stripe ne répond pas');
-  const [, , kind, id, action] = path.split('?')[0].split('/').map(decodeURIComponent);
+  const [, , kind, id, action, verb] = path.split('?')[0].split('/').map(decodeURIComponent);
   if (kind === 'subscriptions') {
     const sub = subscriptions[id!];
     if (!sub) throw Object.assign(new Error('No such subscription'), { code: 'resource_missing' });
@@ -102,7 +103,11 @@ function stripeRequest(method: string, path: string, params: any) {
     return structuredClone(sub);
   }
   if (kind === 'invoices') return structuredClone(invoices[id!]);
-  if (kind === 'checkout' && action) return { data: lineItems[action] ?? [] };
+  if (kind === 'checkout' && verb === 'line_items') return { data: lineItems[action] ?? [] };
+  if (kind === 'checkout' && action) {
+    if (verb === 'expire') sessions[action].status = 'expired';
+    return structuredClone(sessions[action]);
+  }
   if (kind === 'prices') return { id, metadata: {} };
   throw new Error(`appel Stripe non simulé : ${method} ${path}`);
 }
@@ -235,6 +240,29 @@ test('suspendre un commerçant arrête aussi ses prélèvements, et rien ne le r
   assert.equal(merchant().subscription_status, 'suspended');
   assert.equal(shop('shop-rm').billing_status, 'past_due');
   assert.equal(shop('shop-rm').actif, false);
+});
+
+test('un ancien dossier revendeur ne coupe pas un commerce passé sur un autre abonnement', async () => {
+  Object.assign(shop('shop-rm'), { stripe_subscription_id: 'sub_new', billing_status: 'active', actif: true });
+  const invoice = { id: 'in_rm', customer: 'cus_rm', currency: 'eur', subscription: 'sub_rm' };
+  invoices.in_rm = { id: 'in_rm', status: 'open' };
+  subscriptions.sub_rm.status = 'past_due';
+  assert.equal(await send('invoice.payment_failed', invoice), 200);
+  subscriptions.sub_rm.status = 'canceled';
+  assert.equal(await send('customer.subscription.deleted', subscriptions.sub_rm), 200);
+  assert.equal(merchant().subscription_status, 'cancelled');
+  assert.deepEqual([shop('shop-rm').billing_status, shop('shop-rm').actif, shop('shop-rm').stripe_subscription_id], ['active', true, 'sub_new']);
+});
+
+test('suspendre un commerçant qui n’a pas encore payé ferme son lien de paiement', async () => {
+  Object.assign(merchant(), { stripe_subscription_id: null, stripe_checkout_session_id: 'cs_open', subscription_status: 'incomplete' });
+  sessions.cs_open = { id: 'cs_open', status: 'open', subscription: null };
+  assert.equal((await suspend()).status, 200);
+  assert.equal(sessions.cs_open.status, 'expired');
+  // Paiement validé juste avant, message de Stripe pas encore arrivé : l'abonnement est mis en pause.
+  sessions.cs_open = { id: 'cs_open', status: 'complete', subscription: 'sub_rm' };
+  assert.equal((await suspend()).status, 200);
+  assert.deepEqual(subscriptions.sub_rm.pause_collection, { behavior: 'void' });
 });
 
 test('si Stripe refuse la pause, la suspension est signalée en échec', async () => {

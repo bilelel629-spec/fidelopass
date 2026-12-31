@@ -556,13 +556,22 @@ export async function cancelResellerSubscription(subscriptionId: string) {
 }
 
 /** Suspend l'accès et les prélèvements. Stripe passe en premier : un accès coupé ne doit jamais rester facturé. */
-export async function suspendResellerMerchant(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant) {
-  if (merchant.stripe_subscription_id) {
+export async function suspendResellerMerchant(
+  db: ReturnType<typeof createServiceClient>,
+  merchant: SuspendableMerchant & { stripe_checkout_session_id: string | null },
+) {
+  let subscriptionId = merchant.stripe_subscription_id;
+  if (!subscriptionId && merchant.stripe_checkout_session_id) {
+    // Pas encore payé : le lien envoyé ne doit plus pouvoir rouvrir l'accès.
     const stripe = getStripe();
-    const sub = await stripe.subscriptions.retrieve(merchant.stripe_subscription_id);
-    if (!isEnded(sub)) {
-      await stripe.subscriptions.update(sub.id, { pause_collection: { behavior: 'void' } });
-    }
+    const session = await stripe.checkout.sessions.retrieve(merchant.stripe_checkout_session_id);
+    if (session.status === 'open') await stripe.checkout.sessions.expire(session.id);
+    else subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id ?? null;
+  }
+  if (subscriptionId) {
+    const stripe = getStripe();
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    if (!isEnded(sub)) await stripe.subscriptions.update(sub.id, { pause_collection: { behavior: 'void' } });
   }
   await saveResellerMerchantStatus(db, merchant, 'suspended');
 }

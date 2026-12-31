@@ -181,6 +181,9 @@ async function updateResellerSubscriptionFromMetadata(
 
   const access = commerceAccessFromReseller(status);
   if (!merchantId || !access || !['starter', 'pro', 'premium'].includes(plan)) return true;
+  // Le commerce a pu passer à un autre abonnement : la fin de l'ancien ne concerne que le dossier.
+  if (!access.actif && typeof updates.stripe_subscription_id === 'string'
+    && await isReplaced(db, 'commerces', merchantId, updates.stripe_subscription_id)) return true;
   const commerceUpdates: Record<string, unknown> = {
     ...access,
     plan: resellerPlanToCommercePlan(plan),

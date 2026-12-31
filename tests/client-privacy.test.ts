@@ -12,7 +12,7 @@ const person = (id: string, telephone: string, extra: Row = {}) => ({
 const tables = {
   cartes: [{ id: card, commerce_id: 'shop', point_vente_id: 'point', actif: true, type: 'tampons' }],
   commerces: [{ id: 'shop', plan: 'pro', nom: 'Boutique' }],
-  clients: [person('COMPOSE', '0600000004', { nom: 'Jean-Pierre' }), person('DATE', '0600000001'), person('NODATE', '0600000002', { date_naissance: null }), person('BRUTE', '0600000003')],
+  clients: [person('LISTE', '0600000005', { nom: 'Zoé', date_naissance: null }), person('COMPOSE', '0600000004', { nom: 'Jean-Pierre' }), person('DATE', '0600000001'), person('NODATE', '0600000002', { date_naissance: null }), person('BRUTE', '0600000003')],
 };
 let app: Hono;
 let fake: Awaited<ReturnType<typeof fakeSupabase>>;
@@ -57,6 +57,14 @@ test('le prénom est reconnu malgré le tiret, l’ordre ou le nom de famille', 
     assert.equal((await join('0600000004', nom, '1990-05-12')).status, 200, nom);
   }
   for (const nom of ['Paul', '-', 'Je']) assert.equal((await join('0600000004', nom, '1990-05-12')).status, 409, nom);
+});
+
+test('une liste de prénoms ne compte pas comme un prénom', async () => {
+  // Fiche sans date de naissance : le prénom est la seule preuve demandée.
+  for (const nom of ['Adam Karim Lina Zoé Hugo Emma Paul Sarah', 'Paul Zoé Hugo', 'Paul-Zoé-Hugo', 'Zoé, Paul, Hugo']) {
+    assert.equal((await join('0600000005', nom)).status, 409, nom);
+  }
+  assert.equal((await join('0600000005', 'Zoé Martin')).status, 200);
 });
 
 test('un tiers est arrêté après 5 essais, sans bloquer le vrai client', async () => {

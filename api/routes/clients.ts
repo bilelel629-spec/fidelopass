@@ -33,7 +33,9 @@ function sameName(given: unknown, saved: unknown): boolean {
   const [a, b] = [given, saved].map((nom) => String(nom ?? '').normalize('NFD').replace(/\p{M}/gu, '')
     .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
   if (!a.length || !b.length) return false;
-  return a.join('') === b.join('') || a.every((word) => b.includes(word)) || b.every((word) => a.includes(word));
+  if (a.join('') === b.join('') || a.every((word) => b.includes(word))) return true;
+  // Un seul mot en plus : sinon une liste de prénoms tiendrait dans un seul essai.
+  return a.length <= b.length + 1 && b.every((word) => a.includes(word));
 }
 
 /** Ce que la page publique a le droit de recevoir : ni téléphone, ni e-mail, ni date de naissance, ni jeton. */

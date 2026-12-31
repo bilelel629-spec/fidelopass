@@ -388,6 +388,17 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
     });
   }
 
+  // Le refus est aussi gardé sur l'appareil : rien ne se réactive sans une nouvelle action du client.
+  function pushRefusal(clientId, value) {
+    const key = `fidelopass_push_off_${clientId}`;
+    try {
+      if (value === undefined) return localStorage.getItem(key) === '1';
+      if (value) localStorage.setItem(key, '1');
+      else localStorage.removeItem(key);
+    } catch { /* stockage indisponible */ }
+    return Boolean(value);
+  }
+
   async function disablePush(clientId) {
     const registration = await navigator.serviceWorker.getRegistration('/sw.js');
     const subscription = await registration?.pushManager.getSubscription();
@@ -397,8 +408,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: subscription.endpoint }),
     });
-    // 404 : cet appareil ne recevait déjà rien pour cette carte.
-    if (!res.ok && res.status !== 404) throw new Error('Impossible de désactiver les notifications. Réessayez.');
+    // 404 : l'appareil est rattaché à une autre carte ; le refus gardé ici suffit.
+    if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
   }
 
   consentBox?.addEventListener('keydown', (event) => {
@@ -425,12 +436,15 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
       await maybeActivatePush(clientId, { showFeedback: true, source: 'helper' });
       return;
     }
+    pushRefusal(clientId, true);
     try {
       await disablePush(clientId);
     } catch (error) {
+      pushRefusal(clientId, false);
+      console.warn('[push disable]', error);
       pushConsent = true;
       refreshPushUi();
-      showError(error.message);
+      showError('Impossible de désactiver les notifications. Réessayez.');
     }
   });
 
@@ -815,7 +829,7 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         wallet_code: data.wallet_code,
       };
       // Un client qui avait déjà dit oui retrouve sa case cochée.
-      if (data.push_enabled && isPushConfigured && supportsMarketingWebPush && Notification.permission === 'granted') {
+      if (data.push_enabled && !pushRefusal(data.id) && isPushConfigured && supportsMarketingWebPush && Notification.permission === 'granted') {
         pushConsent = true;
       }
       refreshPushUi();
@@ -1009,12 +1023,14 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
       applicationServerKey: urlBase64ToUint8Array(pushConfig.vapidKey),
     });
 
-    await fetch(apiUrl(`/api/clients/${clientId}/web-push`), {
+    const res = await fetch(apiUrl(`/api/clients/${clientId}/web-push`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ subscription: subscription.toJSON(), carte_id: carteId }),
     });
+    if (!res.ok) throw new Error('Impossible d’activer les notifications. Réessayez.');
 
+    pushRefusal(clientId, false);
     return { status: 'success' };
   }
 

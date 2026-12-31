@@ -695,11 +695,17 @@ stripeWebhookRoutes.post('/', async (c) => {
         }
         if (!commerceId || (subscription && await isReplaced(db, 'commerces', commerceId, subscription.id))) break;
 
-        await saveCommerce(db, commerceId, {
-          billing_status: 'past_due',
-          billing_currency: normalizeBillingCurrency(invoice.currency),
-          billing_currency_locked_at: new Date().toISOString(),
-        });
+        // Abonnement toujours en règle, comme après un changement de forfait refusé par la banque : l'accès reste ouvert.
+        const stillValid = subscription && ['active', 'trialing'].includes(subscription.status);
+        // Le commerçant a déjà vu ce refus à l'écran.
+        if (stillValid && invoice.billing_reason === 'subscription_update') break;
+        if (!stillValid) {
+          await saveCommerce(db, commerceId, {
+            billing_status: 'past_due',
+            billing_currency: normalizeBillingCurrency(invoice.currency),
+            billing_currency_locked_at: new Date().toISOString(),
+          });
+        }
         const contact = await getCommerceBillingContact(db, commerceId, invoice.customer_email ?? null);
         if (contact.toEmail) {
           await notify(sendBillingLifecycleEmail({
@@ -710,7 +716,7 @@ stripeWebhookRoutes.post('/', async (c) => {
             amountLabel: formatStripeAmount(invoice.amount_due, invoice.currency),
           }));
         }
-        console.log('[stripe-webhook] invoice.payment_failed → billing_status = past_due | commerce:', commerceId);
+        console.log('[stripe-webhook] invoice.payment_failed | accès conservé:', Boolean(stillValid), '| commerce:', commerceId);
         break;
       }
 

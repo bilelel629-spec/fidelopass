@@ -363,6 +363,16 @@ test('un changement de forfait non payé ne donne pas le nouveau forfait', async
   const response = await changePlan();
   assert.equal(response.status, 402);
   assert.deepEqual([(await response.json()).payment_url, shop().plan, sub.metadata.selected_plan], ['https://invoice.stripe.com/fixture', 'starter', 'starter']);
+  // La facture refusée ne coupe pas l'accès : l'ancien forfait est toujours payé.
+  invoices.in_1 = { id: 'in_1', status: 'open' };
+  const refused = { id: 'in_1', customer: 'cus_shop', currency: 'eur', subscription: 'sub_1', billing_reason: 'subscription_update' };
+  assert.equal(await send('invoice.payment_failed', refused), 200);
+  assert.deepEqual([shop().billing_status, shop().plan], ['active', 'starter']);
+  // Un vrai renouvellement impayé, lui, reste signalé.
+  sub.status = 'past_due';
+  assert.equal(await send('invoice.payment_failed', { ...refused, billing_reason: 'subscription_cycle' }), 200);
+  assert.equal(shop().billing_status, 'past_due');
+  sub.status = 'active';
   // Payé plus tard : Stripe applique le tarif, mais les notes de l'abonnement sont encore les anciennes.
   sub.items.data[0].price = { id: 'price_pro_fixture', currency: 'eur' };
   assert.equal(await send('customer.subscription.updated', { id: 'sub_1' }), 200);

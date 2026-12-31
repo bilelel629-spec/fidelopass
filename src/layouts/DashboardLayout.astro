@@ -37,7 +37,7 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
     <div class="flex min-h-screen lg:h-screen overflow-hidden">
       <DashboardNav activeNav={activeNav} />
       <main class="relative z-10 flex-1 min-w-0 overflow-y-auto pb-24 lg:pb-0">
-        <div class="p-4 sm:p-6 md:p-8 pt-24 lg:pt-8 max-w-7xl mx-auto">
+        <div class="dashboard-content p-4 sm:p-6 md:p-8 pt-24 lg:pt-8 max-w-7xl mx-auto">
           <slot />
         </div>
       </main>

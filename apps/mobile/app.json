@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "Fidelopass",
+    "slug": "fidelopass-commercant",
+    "version": "0.2.0",
+    "scheme": "fidelopass",
+    "orientation": "portrait",
+    "icon": "./assets/fidelopass-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.fidelopass.merchant",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Fidelopass utilise une image choisie pour personnaliser votre carte de fidélité.",
+        "NSLocationWhenInUseUsageDescription": "Fidelopass utilise votre position, à votre demande, pour renseigner l’adresse de votre commerce.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "buildNumber": "3"
+    },
+    "android": {
+      "package": "com.fidelopass.merchant",
+      "versionCode": 3,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#f0f9ff",
+        "foregroundImage": "./assets/fidelopass-icon.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "favicon": "./assets/fidelopass-icon.png"
+    },
+    "plugins": [
+      "expo-sharing",
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fidelopass utilise la caméra pour scanner les cartes de fidélité de vos clients.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/fidelopass-splash.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#f7fbff"
+        }
+      ],
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d7349d13-48d6-4b44-9d32-466f8b85f3e8"
+      }
+    },
+    "owner": "bilel2000"
+  }
+}

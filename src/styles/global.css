@@ -449,3 +449,8 @@
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
 }
+
+/* Application iPhone / Android : elle a déjà son en-tête, son menu et son scanner. */
+html:not([data-fidelopass-app="true"]) .app-only,
+html[data-fidelopass-app="true"] .app-web-only { display: none !important; }
+html[data-fidelopass-app="true"] .dashboard-content { padding-top: 1rem; }

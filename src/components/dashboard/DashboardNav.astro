@@ -154,7 +154,7 @@ const navToneClasses = {
   </div>
 </aside>
 
-<header class="lg:hidden fixed top-0 inset-x-0 z-40 border-b border-sky-100/90 bg-white/90 backdrop-blur-2xl px-4 py-3 flex items-center justify-between">
+<header class="app-web-only lg:hidden fixed top-0 inset-x-0 z-40 border-b border-sky-100/90 bg-white/90 backdrop-blur-2xl px-4 py-3 flex items-center justify-between">
   <a href="/dashboard" class="flex items-center gap-3 min-w-0">
     <img src="/logo-premium.png" alt="Fidelopass" class="h-10 w-36 object-cover object-center" />
   </a>
@@ -275,7 +275,7 @@ const navToneClasses = {
         Dashboard revendeur
         <span aria-hidden="true">→</span>
       </a>
-      <a href="/app/install" class="flex items-center justify-between rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-800">
+      <a href="/app/install" class="app-web-only flex items-center justify-between rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-800">
         Installer un téléphone
         <span aria-hidden="true">→</span>
       </a>
@@ -289,6 +289,7 @@ const navToneClasses = {
 <script>
   import { ACTIVE_POINT_VENTE_STORAGE_KEY, authFetch } from '../../lib/api';
   import { isSuperAdmin } from '../../lib/auth';
+  import { isNativeApp } from '../../lib/native-app';
   import { planBadgeClass, planLabel } from '../../lib/dashboard-config';
   import { createClient } from '@supabase/supabase-js';
 
@@ -324,7 +325,7 @@ const navToneClasses = {
   }
 
   function prefetchScannerRoute() {
-    if (scannerPrefetchStarted) return;
+    if (scannerPrefetchStarted || isNativeApp()) return;
     scannerPrefetchStarted = true;
 
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -361,6 +362,8 @@ const navToneClasses = {
     scannerLink.addEventListener('touchstart', prefetchScannerRoute, { passive: true });
     scannerLink.addEventListener('mouseenter', prefetchScannerRoute, { passive: true });
     scannerLink.addEventListener('click', () => {
+      // L'application ouvre son propre scanner par-dessus la page : cet écran d'attente resterait bloqué.
+      if (isNativeApp()) return;
       scannerOpenOverlay?.classList.remove('hidden');
       scannerOpenOverlay?.classList.add('flex');
       scannerLink.setAttribute('aria-busy', 'true');

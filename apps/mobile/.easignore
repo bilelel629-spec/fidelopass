@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+.git/
+.DS_Store
+.env*
+*.log
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision

@@ -60,7 +60,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <script>
   import { toDataURL } from 'qrcode';
   import { cardPreviewHtml, loadFirstCard, previewOf, saveFirstCard } from '../lib/first-card';
-  import { startedHere, TRIAL_API, TrialError, trialFetch, type TrialState } from '../lib/trial-card';
+  import { startedHere, TRIAL_API, TrialError, trialFetch, type TrialProgress, type TrialState } from '../lib/trial-card';
 
   const REFRESH_MS = 3000;
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -79,10 +79,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     show(byId('erreur'), Boolean(message));
   }
 
-  function render(state: TrialState) {
-    essai = state;
-    byId('apercu').innerHTML = cardPreviewHtml(previewOf(state.carte), state.tampons);
-    show(byId('ajoutee'), state.ajoutee);
+  function render(change: TrialState | TrialProgress) {
+    essai = { ...essai, ...change } as TrialState;
+    byId('apercu').innerHTML = cardPreviewHtml(previewOf(essai.carte), essai.tampons);
+    show(byId('ajoutee'), essai.ajoutee);
   }
 
   function lost(error: unknown) {
@@ -98,7 +98,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   async function refresh() {
     if (!document.hidden && !tampon.disabled) {
       try {
-        const state = await trialFetch<TrialState>(path);
+        const state = await trialFetch<TrialProgress>(`${path}?suivi=1`);
         if (!tampon.disabled) render(state);
       } catch (error) {
         if (error instanceof TrialError && error.status === 404) return lost(error);
@@ -122,12 +122,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     showError();
     tampon.disabled = true;
     try {
-      const result = await trialFetch<TrialState & { message: { titre: string; body: string }; prevenu: boolean }>(`${path}/tampon`, { method: 'POST' });
+      const result = await trialFetch<TrialProgress & { message: { titre: string; body: string }; prevenu: boolean }>(`${path}/tampon`, { method: 'POST' });
       render(result);
       byId('message-titre').textContent = result.message.titre;
       byId('message-texte').textContent = result.message.body;
       byId('message-aide').textContent = result.prevenu
         ? 'Regardez votre téléphone : la notification arrive en quelques secondes.'
+        : result.android ? 'Votre carte est à jour. Google limite les notifications à 3 par jour et par carte : ce message-là n’est pas envoyé.'
         : result.ajoutee ? 'La notification n’est pas partie cette fois. Réessayez dans quelques instants.'
         : 'Ajoutez la carte à votre téléphone pour recevoir la vraie notification.';
       show(byId('message'));

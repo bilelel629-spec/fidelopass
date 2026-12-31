@@ -1,9 +1,9 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { timingSafeEqual } from 'node:crypto';
-import { rateLimit } from '../middleware/rate-limit';
+import { clientIp, rateLimit } from '../middleware/rate-limit';
 import {
-  createTrial, getTrial, registerDevice, stampTrial, trialApplePass, trialGoogleUrl, trialsOnDevice, type TrialCard,
+  createTrial, getTrial, hasContact, isAdded, registerDevice, stampTrial, trialApplePass, trialGoogleUrl, trialsOnDevice, type TrialCard,
 } from '../services/trial-card';
 import type { ApiEnv } from '../types';
 
@@ -15,21 +15,25 @@ const image = (data: Buffer, type: string) => new Response(new Uint8Array(data),
   headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
 });
 
-function state(trial: TrialCard) {
+/** Ce qui change pendant l'essai ; la carte et ses images ne sont envoyées qu'à l'ouverture. */
+function progress(trial: TrialCard) {
   return {
-    carte: trial.carte,
     tampons: trial.tampons,
     recompenses: trial.recompenses,
-    ajoutee: trial.appareils.size > 0,
+    ajoutee: isAdded(trial),
+    android: trial.google.ajoutee,
   };
 }
 
 trialCardRoutes.post('/', rateLimit(20, 10 * 60_000), bodyLimit({
-  maxSize: 2 * 1024 * 1024,
+  maxSize: 3 * 1024 * 1024,
   onError: (c) => c.json({ error: 'Vos images sont trop lourdes.' }, 413),
 }), async (c) => {
   const body = await c.req.json().catch(() => null);
-  const trial = await createTrial(body?.carte, body?.logo);
+  if (hasContact(`${body?.carte?.nom ?? ''}\n${body?.carte?.recompense ?? ''}`)) {
+    return c.json({ error: 'Pour l’essai, retirez les adresses internet et les numéros de téléphone du nom et du cadeau.' }, 400);
+  }
+  const trial = await createTrial(body?.carte, body?.logo, body?.logo_perso === true, clientIp(c));
   if (!trial) return c.json({ error: 'Votre carte est incomplète ou une image ne peut pas être lue.' }, 400);
   return c.json({ id: trial.id }, 201);
 });
@@ -69,7 +73,7 @@ trialCardRoutes.get('/apple/v1/devices/:device/registrations/:passType', (c) => 
   });
 });
 
-trialCardRoutes.get('/apple/v1/passes/:passType/:serial', async (c) => {
+trialCardRoutes.get('/apple/v1/passes/:passType/:serial', rateLimit(20, 60_000), async (c) => {
   const trial = passTrial(c);
   if (!trial) return c.body(null, 401);
   const since = Date.parse(c.req.header('If-Modified-Since') ?? '');
@@ -101,7 +105,8 @@ async function applePass(c: Context, trial: TrialCard) {
 trialCardRoutes.get('/:id', rateLimit(90, 60_000), (c) => {
   const trial = getTrial(c.req.param('id') ?? '');
   c.header('Cache-Control', 'no-store');
-  return trial ? c.json(state(trial)) : c.json(EXPIRED, 404);
+  if (!trial) return c.json(EXPIRED, 404);
+  return c.json(c.req.query('suivi') ? progress(trial) : { ...progress(trial), carte: trial.carte });
 });
 
 trialCardRoutes.get('/:id/logo.png', (c) => {
@@ -135,5 +140,5 @@ trialCardRoutes.post('/:id/tampon', rateLimit(15, 60_000), async (c) => {
   if (!trial) return c.json(EXPIRED, 404);
   const result = await stampTrial(trial);
   if (!result) return c.json({ error: 'Vous avez bien essayé cette carte ! Gardez-la pour continuer.' }, 409);
-  return c.json({ ...state(trial), ...result });
+  return c.json({ ...progress(trial), ...result });
 });

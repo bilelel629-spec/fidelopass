@@ -3,7 +3,8 @@ import { firstCardLogo, type FirstCard } from './first-card';
 
 export const TRIAL_API = `${(import.meta.env.PUBLIC_API_URL || 'https://api.fidelopass.com').replace(/\/$/, '')}/api/essai`;
 
-export type TrialState = { carte: FirstCard; tampons: number; recompenses: number; ajoutee: boolean };
+export type TrialProgress = { tampons: number; recompenses: number; ajoutee: boolean; android: boolean };
+export type TrialState = TrialProgress & { carte: FirstCard };
 
 export class TrialError extends Error {
   constructor(message: string, readonly status = 0) { super(message); }
@@ -43,7 +44,8 @@ export async function startTrial(carte: FirstCard): Promise<string> {
   const { id } = await trialFetch<{ id: string }>('', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ carte, logo }),
+    // Le logo ne part qu'une fois : avec une photo, il pèse lourd.
+    body: JSON.stringify({ carte: { ...carte, logo: null }, logo, logo_perso: Boolean(carte.logo) }),
   });
   try { sessionStorage.setItem(STARTED_HERE_KEY, id); } catch { /* la carte de l'essai la remplacera */ }
   return id;

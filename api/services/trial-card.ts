@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { designOf, firstCardPayload, isPhoto, parseFirstCard, type FirstCard } from '../../src/lib/first-card';
 import { getPublicSiteUrl } from '../utils/public-site-url';
@@ -24,14 +24,19 @@ export type TrialCard = {
   ajouts: number;
   /** Appareils Apple qui ont ajouté la carte. */
   appareils: Map<string, { pushToken: string; passType: string }>;
-  google: boolean;
+  /** Android : lien demandé, carte vraiment ajoutée, notifications déjà envoyées. */
+  google: { demandee: boolean; ajoutee: boolean; notifications: number };
+  visiteur: string;
   modifiee: number;
   expire: number;
 };
 
 export const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000;
 export const MAX_TRIAL_STAMPS = 30;
-const MAX_TRIALS = 200;
+const MAX_TRIALS = 300;
+const MAX_TRIALS_PER_VISITOR = 8;
+/** Google n'affiche que 3 notifications par carte et par jour : la dernière est gardée pour le cadeau. */
+const GOOGLE_STAMP_NOTIFICATIONS = 2;
 const MAX_DEVICES = 5;
 const trials = new Map<string, TrialCard>();
 
@@ -42,6 +47,8 @@ export function getTrial(id: string): TrialCard | null {
   trials.delete(id);
   return null;
 }
+
+export const isAdded = (trial: TrialCard) => trial.appareils.size > 0 || trial.google.ajoutee;
 
 export function trialsOnDevice(device: string): TrialCard[] {
   return [...trials.keys()].map(getTrial).filter((trial): trial is TrialCard => Boolean(trial?.appareils.has(device)));
@@ -64,24 +71,41 @@ async function readImage(dataUrl: unknown, format: 'png' | 'jpeg'): Promise<Buff
 
 const dataUrl = (image: Buffer, format: 'png' | 'jpeg') => `data:image/${format};base64,${image.toString('base64')}`;
 
-/** Renvoie null si la carte est incomplète ou une image illisible. */
-export async function createTrial(rawCarte: unknown, rawLogo: unknown): Promise<TrialCard | null> {
+/** Adresse internet, e-mail ou numéro : une carte signée par Fidelopass ne doit pas pouvoir y envoyer quelqu'un. */
+export function hasContact(text: string): boolean {
+  const plain = text.normalize('NFKC');
+  return /:\/\/|www\.|@|[\p{L}\p{N}]{2,}[.。][\p{L}]{2,}/iu.test(plain) || /(?:\p{Nd}[\s().\-–/]*){8,}/u.test(plain);
+}
+
+/** Fait de la place : d'abord les essais du même visiteur, puis les plus anciens jamais ajoutés à un téléphone. */
+function makeRoom(visiteur: string) {
+  for (const id of [...trials.keys()]) getTrial(id);
+  const own = [...trials.values()].filter((trial) => trial.visiteur === visiteur);
+  for (const trial of own.slice(0, Math.max(0, own.length - MAX_TRIALS_PER_VISITOR + 1))) trials.delete(trial.id);
+  while (trials.size >= MAX_TRIALS) {
+    const all = [...trials.values()];
+    trials.delete((all.find((trial) => !isAdded(trial)) ?? all[0]).id);
+  }
+}
+
+/** Renvoie null si la carte est incomplète ou une image illisible. `logoPerso` : ce logo est le sien, pas ses initiales. */
+export async function createTrial(rawCarte: unknown, rawLogo: unknown, logoPerso: boolean, visiteur: string): Promise<TrialCard | null> {
   const carte = parseFirstCard(JSON.stringify({ date: Date.now(), carte: rawCarte }));
   if (!carte?.pret || carte.designer) return null;
   const logo = await readImage(rawLogo, 'png');
   const photo = isPhoto(carte.banniere) ? await readImage(carte.banniere, 'jpeg') : null;
   if (!logo || (isPhoto(carte.banniere) && !photo)) return null;
 
-  for (const id of trials.keys()) getTrial(id);
-  while (trials.size >= MAX_TRIALS) trials.delete(trials.keys().next().value!);
+  makeRoom(visiteur);
   const now = Date.now();
   const trial: TrialCard = {
-    id: randomUUID(),
+    // Aussi sûr qu'un UUID, mais plus court : il figure trois fois dans le lien Google.
+    id: randomBytes(16).toString('base64url'),
     token: randomUUID(),
-    carte: { ...carte, logo: carte.logo && dataUrl(logo, 'png'), banniere: photo ? dataUrl(photo, 'jpeg') : carte.banniere },
+    carte: { ...carte, logo: logoPerso ? dataUrl(logo, 'png') : null, banniere: photo ? dataUrl(photo, 'jpeg') : carte.banniere },
     logo, photo,
     tampons: 0, recompenses: 0, ajouts: 0,
-    appareils: new Map(), google: false,
+    appareils: new Map(), google: { demandee: false, ajoutee: false, notifications: 0 }, visiteur,
     modifiee: now, expire: now + TRIAL_DURATION_MS,
   };
   trials.set(trial.id, trial);
@@ -136,7 +160,7 @@ function googleCard(trial: TrialCard): GoogleTrialCard {
 
 export function trialGoogleUrl(trial: TrialCard): string {
   const url = googleTrialSaveUrl(googleCard(trial));
-  trial.google = true;
+  trial.google.demandee = true;
   return url;
 }
 
@@ -160,9 +184,17 @@ export async function stampTrial(trial: TrialCard): Promise<{ message: VisitMess
   trial.modifiee = Math.max(Date.now(), trial.modifiee + 1000);
   const message = buildVisitMessage(carte, client, wallet(trial).client, { kind: 'ajout', valeur: 1 });
 
+  const earned = progress.rewardsEarned > 0;
+  const notifyGoogle = earned || trial.google.notifications < GOOGLE_STAMP_NOTIFICATIONS;
+  const updateGoogle = async () => {
+    const result = await updateGoogleTrialCard(googleCard(trial), notifyGoogle ? message : null);
+    trial.google.ajoutee ||= result.ajoutee;
+    if (result.prevenu) trial.google.notifications += 1;
+    return result.prevenu;
+  };
   const sent = await Promise.allSettled([
     ...[...trial.appareils.values()].map(({ pushToken, passType }) => pushApplePassUpdate(pushToken, passType).then(() => true)),
-    ...(trial.google ? [updateGoogleTrialCard(googleCard(trial), message)] : []),
+    ...(trial.google.demandee ? [updateGoogle()] : []),
   ]);
   for (const result of sent) if (result.status === 'rejected') console.error('[essai] téléphone non prévenu', result.reason);
   return { message, prevenu: sent.some((result) => result.status === 'fulfilled' && result.value) };

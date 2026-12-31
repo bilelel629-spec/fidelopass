@@ -41,7 +41,7 @@ const post = (path: string, body?: unknown, headers: Record<string, string> = {}
 });
 async function create(change = {}) {
   visitor += 1;
-  const response = await post('/', { carte: { ...carte(), ...change }, logo: png });
+  const response = await post('/', { carte: { ...carte(), logo: null, ...change }, logo: png, logo_perso: true });
   assert.equal(response.status, 201);
   return (await response.json()).id as string;
 }
@@ -61,6 +61,8 @@ test('la carte essayée sur iPhone a les choix du commerçant et se dit carte d�
   assert.equal(json.backgroundColor, 'rgb(166, 27, 27)');
   assert.equal(json.storeCard.headerFields[0].value, '0/5');
   assert.equal(json.storeCard.backFields[0].key, 'essai');
+  const programme = json.storeCard.backFields.find((field: { key: string }) => field.key === 'programme');
+  assert.deepEqual([programme.value, programme.dataDetectorTypes], ['ESSAI – Chez Léo', []]);
   assert.equal(json.barcodes[0].altText, 'Carte d’essai Fidelopass');
   assert.equal(json.webServiceURL, 'https://api.essai.test/api/essai/apple');
   assert.ok(json.authenticationToken.length >= 16 && json.authenticationToken !== id);
@@ -126,7 +128,7 @@ test('la carte essayée sur Android porte les mêmes choix', async () => {
   const [object] = payload.genericObjects;
   assert.equal(object.classId, payload.genericClasses[0].id);
   assert.deepEqual([object.hexBackgroundColor, object.header.defaultValue.value, object.cardTitle.defaultValue.value], ['#a61b1b', '0/5', 'Chez Léo']);
-  assert.ok(url.length < 6000, String(url.length));
+  assert.ok(url.length < 1800, String(url.length));
   for (const [image, type] of [[object.logo, 'image/png'], [object.heroImage, 'image/jpeg']]) {
     const response = await app.request(image.sourceUri.uri.replace('https://api.essai.test/api/essai', ''));
     assert.equal(response.headers.get('content-type'), type);
@@ -146,7 +148,7 @@ test('une carte incomplète ou une fausse image est refusée', async () => {
     assert.equal((await post('/', body)).status, 400, JSON.stringify(body)?.slice(0, 80));
   }
   visitor += 1;
-  assert.equal((await post('/', { carte: carte(), logo: png, x: 'a'.repeat(2.2e6) }, { 'Content-Length': '2200000' })).status, 413);
+  assert.equal((await post('/', { carte: carte(), logo: png, x: 'a'.repeat(3.2e6) }, { 'Content-Length': '3200000' })).status, 413);
   const kept = await (await app.request(`/${await create({ banniere: 'https://interne.test/a.png' })}`)).json();
   assert.equal(kept.carte.banniere, null);
 });
@@ -161,10 +163,75 @@ test('un essai inconnu, terminé ou trop ancien n’existe plus', async (t) => {
   assert.equal((await app.request(`/${id}/apple`)).status, 404);
 });
 
-test('le nombre d’essais gardés en mémoire est limité', async () => {
+test('sur Android, la notification du cadeau arrive malgré la limite de Google', async (t) => {
+  const { google } = await import('googleapis');
+  let saved = false;
+  let refuse = false;
+  const sent: string[] = [];
+  t.mock.method(google.auth.GoogleAuth.prototype, 'getClient', async () => ({
+    request: async ({ url, data }: { url: string; data: any }) => {
+      if (!saved) throw Object.assign(new Error('absente'), { code: 404 });
+      if (!url.endsWith('/addMessage')) return {};
+      if (refuse) throw Object.assign(new Error('quota'), { code: 429 });
+      sent.push(data.message.header);
+      return {};
+    },
+  }));
+  const id = await create();
+  const stamp = async () => (await post(`/${id}/tampon`)).json();
+  await post(`/${id}/google`);
+  const before = await stamp();
+  assert.deepEqual([before.prevenu, before.ajoutee, before.android], [false, false, false]);
+  saved = true;
+  const results = [await stamp(), await stamp(), await stamp(), await stamp()];
+  assert.deepEqual(results.map((r) => [r.tampons, r.prevenu, r.android]), [[2, true, true], [3, true, true], [4, false, true], [0, true, true]]);
+  assert.deepEqual(sent, ['🎉 Nouveau tampon !', '🎉 Nouveau tampon !', '🎁 Récompense gagnée !']);
+  refuse = true;
+  for (let i = 0; i < 4; i += 1) await stamp();
+  const last = await stamp();
+  assert.deepEqual([last.prevenu, last.ajoutee, last.recompenses], [false, true, 2]);
+});
+
+test('ni lien ni numéro sur une carte d’essai, sans gêner les vrais noms', async () => {
+  const { hasContact } = await import('../api/services/trial-card');
+  for (const text of ['Banque https://a.test', 'banque-aide.example', 'www.banque', 'Écrivez à a@b.fr', 'Appelez le 01 23 45 67 89', '+33(0)6.12.34.56.78', 'ｂａｎｑｕｅ．ｆｒ', 'Remboursement 06-12-34-56-78']) assert.ok(hasContact(text), text);
+  for (const text of ['Chez Léo', 'L.A. Burger', 'Dr. Smile', 'Café 1900', '10,50 € offerts', '1 menu à 12.90 € offert', 'Bar n° 24/7', 'Pizza & Co.', 'Le 75011']) assert.ok(!hasContact(text), text);
+  visitor += 1;
+  const response = await post('/', { carte: { ...carte(), logo: null, recompense: 'Appelez le 01 23 45 67 89' }, logo: png });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /numéros de téléphone/);
+});
+
+test('le suivi de la page ne renvoie pas les images', async () => {
+  const id = await create();
+  const full = await (await app.request(`/${id}`)).json();
+  assert.ok(full.carte.logo.startsWith('data:image/png') && full.carte.banniere.startsWith('data:image/jpeg'));
+  assert.ok((await (await app.request(`/${id}?suivi=1`)).text()).length < 120);
+  assert.equal((await (await post(`/${id}/tampon`)).json()).carte, undefined);
+});
+
+test('l’iPhone ne peut pas faire refaire la carte sans fin', async () => {
+  const id = await create();
+  const { json } = await readPass(await app.request(`/${id}/apple`));
+  const statuses = await Promise.all(Array.from({ length: 22 }, () => app.request(`/apple/v1/passes/${PASS_TYPE}/${id}`, {
+    headers: { Authorization: `ApplePass ${json.authenticationToken}`, 'x-real-ip': '10.9.9.9' },
+  }).then((response) => response.status)));
+  assert.equal(statuses.filter((status) => status === 429).length, 2);
+});
+
+test('un visiteur ne peut pas effacer les essais des autres', async () => {
   const { createTrial, getTrial } = await import('../api/services/trial-card');
   const simple = { ...carte(), logo: null, banniere: null };
-  const first = await createTrial(simple, png);
-  for (let i = 0; i < 200; i += 1) await createTrial(simple, png);
+  const make = (who: string) => createTrial(simple, png, false, who);
+  const other = await make('autre');
+  const first = await make('insistant');
+  for (let i = 0; i < 8; i += 1) await make('insistant');
   assert.equal(getTrial(first!.id), null);
+  assert.ok(getTrial(other!.id));
+  // Mémoire pleine : un essai déjà sur un téléphone passe après les autres.
+  other!.google.ajoutee = true;
+  const abandoned = await make('parti');
+  for (let i = 0; i < 300; i += 1) await make(`v${i}`);
+  assert.equal(getTrial(abandoned!.id), null);
+  assert.ok(getTrial(other!.id));
 });

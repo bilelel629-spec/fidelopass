@@ -309,7 +309,7 @@ export async function generateApplePass(
     teamIdentifier: process.env.APPLE_TEAM_ID,
     serialNumber: client.id,
     organizationName: walletDisplayName,
-    description: carte.nom,
+    description: trial ? 'Carte d’essai Fidelopass' : carte.nom,
     foregroundColor: hexToRgb(carte.couleur_texte),
     backgroundColor: hexToRgb(carte.couleur_fond),
     labelColor: hexToRgb(carte.couleur_accent),
@@ -359,7 +359,9 @@ export async function generateApplePass(
         {
           key: 'programme',
           label: 'Programme',
-          value: carte.nom,
+          value: trial ? `ESSAI – ${carte.nom}` : carte.nom,
+          // Sans cela, l'iPhone rend cliquables les adresses et numéros écrits par un inconnu.
+          ...(trial ? { dataDetectorTypes: [] } : {}),
         },
         {
           key: 'conditions',

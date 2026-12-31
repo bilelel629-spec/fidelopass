@@ -504,12 +504,12 @@ export type GoogleTrialCard = {
  * Une vraie carte de fidélité créerait chez Google une classe par essai, impossible à supprimer.
  */
 function trialObject(carte: GoogleTrialCard): Record<string, unknown> {
-  const text = (value: string) => ({ defaultValue: { language: 'fr-FR', value } });
-  const image = (uri: string) => ({ sourceUri: { uri }, contentDescription: text(carte.nom) });
+  const text = (value: string) => ({ defaultValue: { language: 'fr', value } });
+  // Google conseille un lien de 1 800 caractères au plus : on n'envoie que l'utile.
+  const image = (uri: string) => ({ sourceUri: { uri } });
   return {
     id: `${getIssuerId()}.essai_${carte.id}`,
     classId: `${getIssuerId()}.essai_fidelopass`,
-    state: 'ACTIVE',
     cardTitle: text(carte.nom),
     subheader: text('Tampons'),
     header: text(`${carte.tampons}/${carte.total}`),
@@ -518,10 +518,10 @@ function trialObject(carte: GoogleTrialCard): Record<string, unknown> {
     ...(carte.banniereUrl ? { heroImage: image(carte.banniereUrl) } : {}),
     textModulesData: [
       { id: 'recompense', header: 'Récompense', body: carte.recompense },
-      { id: 'recompenses_disponibles', header: 'Récompenses dispo', body: String(carte.recompenses) },
-      { id: 'essai', header: 'Carte d’essai', body: 'Sans valeur, expire au bout de 24 heures.' },
+      ...(carte.recompenses ? [{ id: 'dispo', header: 'Récompenses dispo', body: String(carte.recompenses) }] : []),
+      { id: 'essai', header: 'Carte d’essai', body: 'Sans valeur' },
     ],
-    barcode: { type: 'QR_CODE', value: carte.code, alternateText: 'Carte d’essai' },
+    barcode: { type: 'QR_CODE', value: carte.code },
     validTimeInterval: { end: { date: carte.expiresAt.toISOString() } },
   };
 }
@@ -538,8 +538,11 @@ export function googleTrialSaveUrl(carte: GoogleTrialCard): string {
   }, key)}`;
 }
 
-/** Met à jour la carte d'essai et prévient le téléphone. Faux si elle n'y a pas encore été ajoutée. */
-export async function updateGoogleTrialCard(carte: GoogleTrialCard, message: { titre: string; body: string }): Promise<boolean> {
+/** Met à jour la carte d'essai, puis envoie le message s'il y en a un. `ajoutee` est faux si elle n'est pas encore dans un téléphone. */
+export async function updateGoogleTrialCard(
+  carte: GoogleTrialCard,
+  message: { titre: string; body: string } | null,
+): Promise<{ ajoutee: boolean; prevenu: boolean }> {
   const requester = await getAuthClient();
   const { id, header, textModulesData } = trialObject(carte);
   const url = `${GOOGLE_WALLET_API}/genericObject/${id}`;
@@ -547,13 +550,19 @@ export async function updateGoogleTrialCard(carte: GoogleTrialCard, message: { t
     await withTimeout(requester.request({ url, method: 'PATCH', data: { header, textModulesData } }), GOOGLE_WALLET_FAST_TIMEOUT_MS);
   } catch (error) {
     const { code, status } = error as { code?: number | string; status?: number };
-    if (Number(code ?? status) === 404) return false;
+    if (Number(code ?? status) === 404) return { ajoutee: false, prevenu: false };
     throw error;
   }
-  await withTimeout(requester.request({
-    url: `${url}/addMessage`,
-    method: 'POST',
-    data: { message: { id: `essai_${Date.now()}`, header: message.titre, body: message.body, messageType: 'TEXT_AND_NOTIFY' } },
-  }), GOOGLE_WALLET_FAST_TIMEOUT_MS);
-  return true;
+  if (!message) return { ajoutee: true, prevenu: false };
+  try {
+    await withTimeout(requester.request({
+      url: `${url}/addMessage`,
+      method: 'POST',
+      data: { message: { id: `essai_${Date.now()}`, header: message.titre, body: message.body, messageType: 'TEXT_AND_NOTIFY' } },
+    }), GOOGLE_WALLET_FAST_TIMEOUT_MS);
+    return { ajoutee: true, prevenu: true };
+  } catch (error) {
+    console.error('[essai] message Google refusé', error);
+    return { ajoutee: true, prevenu: false };
+  }
 }

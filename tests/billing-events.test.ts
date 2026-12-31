@@ -35,6 +35,9 @@ function refuse(write: Write) {
   if (write.path === 'commerces' && row.billing_status && !['unpaid', 'trialing', 'active', 'past_due', 'canceled'].includes(row.billing_status)) {
     return { code: '23514', message: 'commerces_billing_status_check' };
   }
+  if (write.path === 'commerces' && row.billing_commitment && !['monthly-flex', 'annual-12m-monthly', 'annual-12m-once', 'unknown'].includes(row.billing_commitment)) {
+    return { code: '23514', message: 'commerces_billing_commitment_check' };
+  }
   if (write.path === 'stripe_events_processed' && write.method === 'POST' && tables.stripe_events_processed.some((item) => item.event_id === row.event_id)) {
     return { code: '23505', message: 'duplicate key' };
   }
@@ -127,6 +130,17 @@ test('un paiement refusé par la base est redemandé à Stripe, puis enregistré
   assert.equal(shop().billing_status, 'active');
   assert.equal(shop().plan, 'pro');
   assert.equal(shop().stripe_subscription_id, 'sub_1');
+});
+
+test('un abonnement annuel payé ouvre bien l’accès', async () => {
+  process.env.STRIPE_PRICE_ID_PRO_ANNUEL_ONCE = 'price_pro_annual_fixture';
+  const price = { id: 'price_pro_annual_fixture', currency: 'eur' };
+  const annual = { selected_plan: 'pro', commerce_id: 'shop', billing_commitment: 'annual-recurring' };
+  lineItems.cs_1 = [{ price }];
+  const sub = subscription('sub_1', { metadata: annual, items: { data: [{ id: 'si', price }] } });
+  assert.equal(await send('checkout.session.completed', checkout({ metadata: annual })), 200);
+  assert.equal(await send('customer.subscription.created', sub), 200);
+  assert.deepEqual([shop().billing_status, shop().plan, shop().billing_interval, shop().billing_commitment], ['active', 'pro', 'year', 'annual-12m-once']);
 });
 
 test('un achat Fidelopass sans commerce retrouvé reste en échec chez Stripe', async () => {

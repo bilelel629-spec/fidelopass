@@ -483,7 +483,7 @@ export function resolveExpectedModeFromSlot(slot: PriceSlot): 'subscription' | '
 export function resolveCommitmentLabelFromSlot(slot: PriceSlot) {
   if (slot === 'starter_mensuel' || slot === 'pro_mensuel' || slot === 'business_mensuel') return 'monthly-flex';
   if (slot === 'starter_annuel_mensuel' || slot === 'pro_annuel_mensuel' || slot === 'business_annuel_mensuel') return 'annual-12m-monthly';
-  if (slot === 'starter_annuel_once' || slot === 'pro_annuel_once' || slot === 'business_annuel_once') return 'annual-recurring';
+  if (slot === 'starter_annuel_once' || slot === 'pro_annuel_once' || slot === 'business_annuel_once') return 'annual-12m-once';
   return 'unknown';
 }
 
@@ -547,7 +547,10 @@ export function buildSubscriptionBillingUpdate(sub: Stripe.Subscription, priceId
   const plan = planFromMetadata === 'starter' || planFromMetadata === 'pro' || planFromMetadata === 'business'
     ? planFromMetadata
     : resolvePlanFromSlot(slot ?? 'scanner');
-  const commitment = String(sub.metadata?.billing_commitment ?? '') || (slot ? resolveCommitmentLabelFromSlot(slot) : 'unknown');
+  const requested = String(sub.metadata?.billing_commitment ?? '') || (slot ? resolveCommitmentLabelFromSlot(slot) : 'unknown');
+  // La base refuse toute autre valeur ; les anciens abonnements annuels portent encore « annual-recurring ».
+  const commitment = requested === 'annual-recurring' ? 'annual-12m-once'
+    : ['monthly-flex', 'annual-12m-monthly', 'annual-12m-once'].includes(requested) ? requested : 'unknown';
   const periodEnd = getSubscriptionPeriodEnd(sub);
   const cancelAtPeriodEnd = Boolean(sub.cancel_at_period_end);
 

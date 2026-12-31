@@ -7,6 +7,8 @@ type AssistantBriefFile = {
 };
 
 type AssistantBriefEmailInput = {
+  /** Réponse du commerçant à la proposition ; absent pour une première demande. */
+  decision?: 'approved' | 'changes_requested';
   commerceName: string;
   commerceEmail?: string | null;
   pointVenteName?: string | null;
@@ -136,6 +138,12 @@ function buildFilesHtml(files: AssistantBriefFile[] | null | undefined) {
   `;
 }
 
+function emailTitle(input: AssistantBriefEmailInput) {
+  if (input.decision === 'approved') return 'Carte validée par le commerçant';
+  if (input.decision === 'changes_requested') return 'Modification demandée';
+  return 'Nouveau brief design';
+}
+
 function buildHtml(input: AssistantBriefEmailInput) {
   const publicSiteUrl = (getPublicSiteUrl() || 'https://www.fidelopass.com').replace(/\/$/, '');
   const adminUrl = `${publicSiteUrl}/admin/cartes`;
@@ -147,14 +155,14 @@ function buildHtml(input: AssistantBriefEmailInput) {
       <div style="border:1px solid #dbeafe;border-radius:24px;overflow:hidden;background:#ffffff;box-shadow:0 24px 54px -32px rgba(15,23,42,.28);">
         <div style="padding:26px 28px;background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 58%,#06b6d4 100%);">
           <img src="${publicSiteUrl}/logo-premium-cropped.png" alt="Fidelopass" style="height:42px;width:auto;display:block;" />
-          <p style="margin:16px 0 0;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#bfdbfe;font-weight:800;">Nouveau brief design</p>
+          <p style="margin:16px 0 0;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#bfdbfe;font-weight:800;">${emailTitle(input)}</p>
           <h1 style="margin:8px 0 0;color:#fff;font-size:28px;line-height:1.15;font-weight:800;">
             ${htmlEscape(brief.business_name || input.commerceName)}
           </h1>
         </div>
         <div style="padding:24px 28px;">
           <p style="margin:0 0 18px;color:#334155;font-size:15px;line-height:1.7;">
-            Un commerçant vient d’envoyer son brief d’accompagnement carte. Voici les informations à reprendre côté admin.
+            ${input.decision ? 'Un commerçant vient de répondre à la proposition de carte.' : 'Un commerçant vient d’envoyer son brief d’accompagnement carte.'} Voici les informations à reprendre côté admin.
           </p>
           <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
             ${field('Commerce compte', input.commerceName)}
@@ -191,7 +199,7 @@ function buildText(input: AssistantBriefEmailInput) {
     .join('\n');
 
   return [
-    'Nouveau brief design Fidelopass',
+    `${emailTitle(input)} Fidelopass`,
     '',
     `Commerce compte: ${nullable(input.commerceName)}`,
     `Point de vente: ${nullable(input.pointVenteName)}`,
@@ -237,7 +245,7 @@ export async function sendAssistantBriefEmail(input: AssistantBriefEmailInput) {
       sender: { email: senderEmail, name: senderName },
       to: recipients,
       replyTo: input.commerceEmail ? { email: input.commerceEmail, name: input.commerceName } : undefined,
-      subject: `Nouveau brief design — ${input.brief.business_name || input.commerceName}`,
+      subject: `${emailTitle(input)} — ${input.brief.business_name || input.commerceName}`,
       htmlContent: buildHtml(input),
       textContent: buildText(input),
       tags: ['assistant-brief'],
@@ -257,7 +265,7 @@ export async function sendAssistantBriefEmail(input: AssistantBriefEmailInput) {
   console.log('[assistant-brief-email] accepted by Brevo:', {
     recipients: recipientEmails,
     messageId,
-    subject: `Nouveau brief design — ${input.brief.business_name || input.commerceName}`,
+    subject: `${emailTitle(input)} — ${input.brief.business_name || input.commerceName}`,
   });
 
   return { ok: true, skipped: false, recipients: recipientEmails, messageId };

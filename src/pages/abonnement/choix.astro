@@ -7,45 +7,30 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   title="Choisir un abonnement — Fidelopass"
   description="Choisissez votre plan Fidelopass pour activer votre espace commerçant."
 >
-  <section class="min-h-screen bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_62%,#ffffff_100%)] px-4 py-10 sm:py-14 relative overflow-hidden">
+  <section class="min-h-screen bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_62%,#ffffff_100%)] px-4 py-5 sm:py-6 relative overflow-hidden">
     <div class="pointer-events-none absolute -top-20 right-[-10rem] h-[28rem] w-[28rem] rounded-full bg-cyan-200/35 blur-3xl"></div>
     <div class="pointer-events-none absolute bottom-[-8rem] left-[-8rem] h-[24rem] w-[24rem] rounded-full bg-blue-100/80 blur-3xl"></div>
 
     <div class="max-w-5xl mx-auto">
-      <a href="/" class="inline-flex items-center mb-6">
-        <img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-14 w-auto object-contain" />
+      <a href="/" class="inline-flex items-center mb-3">
+        <img src="/logo-premium-cropped.png" alt="Fidelopass" class="h-11 w-auto object-contain" />
       </a>
 
       <div class="max-w-2xl">
-        <p class="text-[0.7rem] font-semibold uppercase tracking-[0.26em] text-sky-700/75">Activation abonnement</p>
-        <h1 id="choix-title" class="font-display text-4xl sm:text-5xl font-bold text-slate-900 leading-tight mt-3">
-          Choisissez votre plan pour activer l’accès à l’outil.
+        <h1 id="choix-title" class="font-display text-2xl sm:text-4xl font-bold text-slate-900 leading-tight">
+          Choisissez votre abonnement
         </h1>
-        <p class="text-slate-500 text-base mt-4 leading-relaxed">
-          L’<strong>Accompagnement Setup</strong> est offert avec votre abonnement
-          <span class="font-semibold text-emerald-700">(au lieu de <span class="line-through" data-setup-price>90 €</span>)</span>.
-        </p>
       </div>
 
-      <div id="trial-info-banner" class="mt-8 rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-600">
-        <p><strong>Essai gratuit :</strong> 14 jours avec carte bancaire, aucun prélèvement aujourd’hui, résiliable pendant l’essai.</p>
-        <p class="mt-1"><strong>Mensuel :</strong> après l’essai, résiliable à tout moment.</p>
-        <p class="mt-1"><strong>Annuel :</strong> après l’essai, renouvellement automatique chaque année.</p>
-      </div>
-
-      <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p id="currency-caption" class="text-sm font-medium text-slate-600">Prix affichés en EUR.</p>
-        <div class="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Pays et devise">
-          <button id="currency-eur" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">France · EUR</button>
-          <button id="currency-chf" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">Suisse · CHF</button>
-        </div>
+      <div id="trial-info-banner" class="mt-2 text-sm leading-6 text-slate-600">
+        <p><strong class="text-emerald-700">14 jours gratuits</strong>, aucun prélèvement aujourd’hui. Carte bancaire demandée, résiliable pendant l’essai.</p>
       </div>
 
       <div id="choice-error" class="hidden mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"></div>
       <div id="choice-warning" class="hidden mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700"></div>
 
-      <div class="mt-8 flex justify-center">
-        <div class="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+      <div class="mt-4 flex flex-wrap items-center gap-3 sm:justify-between">
+        <div class="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
           <button id="toggle-monthly" type="button" aria-pressed="true" class="px-5 py-2 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm ring-2 ring-indigo-200">
             Mensuel
           </button>
@@ -54,10 +39,14 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             <span class="ml-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 font-semibold">-15%</span>
           </button>
         </div>
+        <div class="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Pays et devise">
+          <button id="currency-eur" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">France · EUR</button>
+          <button id="currency-chf" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">Suisse · CHF</button>
+        </div>
       </div>
 
-      <div class="grid lg:grid-cols-3 gap-6 mt-6">
-        <article data-plan-card="starter" class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-8">
+      <div class="grid lg:grid-cols-3 gap-5 mt-4">
+        <article data-plan-card="starter" class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-6">
           <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Starter</p>
           <div class="flex items-end gap-1 mt-3">
             <span
@@ -81,16 +70,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             29€/mois sans engagement
           </p>
-          <ul class="space-y-2.5 mt-6 text-sm text-slate-600">
-            <li>• Jusqu’à 500 cartes actives</li>
-            <li>• 1 lieu / commerce</li>
-            <li>• Notifications push incluses</li>
-            <li>• Carte points, tampons et paliers</li>
-            <li>• Géolocalisation Wallet</li>
-          </ul>
           <button
             type="button"
-            class="plan-select-btn mt-7 w-full rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-900 transition-colors"
+            class="plan-select-btn mt-5 w-full rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-900 transition-colors"
             data-plan="starter"
             data-price-monthly=""
             data-price-annual-subscription=""
@@ -98,9 +80,16 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             Continuer avec Starter
           </button>
+          <ul class="space-y-2.5 mt-5 text-sm text-slate-600">
+            <li>• Jusqu’à 500 cartes actives</li>
+            <li>• 1 lieu / commerce</li>
+            <li>• Notifications push incluses</li>
+            <li>• Carte points, tampons et paliers</li>
+            <li>• Géolocalisation Wallet</li>
+          </ul>
         </article>
 
-        <article data-plan-card="pro" class="rounded-[2rem] border border-indigo-400 bg-[linear-gradient(155deg,#1e1b4b_0%,#312e81_62%,#0284c7_100%)] shadow-[0_30px_80px_rgba(49,46,129,0.24)] p-8 text-white">
+        <article data-plan-card="pro" class="rounded-[2rem] border border-indigo-400 bg-[linear-gradient(155deg,#1e1b4b_0%,#312e81_62%,#0284c7_100%)] shadow-[0_30px_80px_rgba(49,46,129,0.24)] p-6 text-white">
           <div class="inline-flex rounded-full bg-amber-400 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.16em] text-amber-900">
             Le plus choisi
           </div>
@@ -127,16 +116,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             69€/mois sans engagement
           </p>
-          <ul class="space-y-2.5 mt-6 text-sm text-indigo-100">
-            <li>• Jusqu’à 2000 cartes actives</li>
-            <li>• 3 lieux / commerces</li>
-            <li>• Push auto avis Google (+1h)</li>
-            <li>• Analytics avancés</li>
-            <li>• Support prioritaire</li>
-          </ul>
           <button
             type="button"
-            class="plan-select-btn mt-7 w-full rounded-xl bg-white px-5 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
+            class="plan-select-btn mt-5 w-full rounded-xl bg-white px-5 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
             data-plan="pro"
             data-price-monthly=""
             data-price-annual-subscription=""
@@ -144,9 +126,16 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             Continuer avec Pro
           </button>
+          <ul class="space-y-2.5 mt-5 text-sm text-indigo-100">
+            <li>• Jusqu’à 2000 cartes actives</li>
+            <li>• 3 lieux / commerces</li>
+            <li>• Push auto avis Google (+1h)</li>
+            <li>• Analytics avancés</li>
+            <li>• Support prioritaire</li>
+          </ul>
         </article>
 
-        <article data-plan-card="business" class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-8">
+        <article data-plan-card="business" class="rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-6">
           <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Business</p>
           <div class="flex items-end gap-1 mt-3">
             <span
@@ -170,16 +159,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             199€/mois sans engagement
           </p>
-          <ul class="space-y-2.5 mt-6 text-sm text-slate-600">
-            <li>• Cartes actives illimitées</li>
-            <li>• Scanners illimités</li>
-            <li>• Accompagnement setup compris</li>
-            <li>• Automatisations incluses</li>
-            <li>• Support prioritaire</li>
-          </ul>
           <button
             type="button"
-            class="plan-select-btn mt-7 w-full rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-900 transition-colors"
+            class="plan-select-btn mt-5 w-full rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-900 transition-colors"
             data-plan="business"
             data-price-monthly=""
             data-price-annual-subscription=""
@@ -187,7 +169,19 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           >
             Continuer avec Business
           </button>
+          <ul class="space-y-2.5 mt-5 text-sm text-slate-600">
+            <li>• Cartes actives illimitées</li>
+            <li>• Scanners illimités</li>
+            <li>• Accompagnement setup compris</li>
+            <li>• Automatisations incluses</li>
+            <li>• Support prioritaire</li>
+          </ul>
         </article>
+      </div>
+      <div class="mt-5 space-y-1 text-sm text-slate-600">
+        <p>L’aide d’un designer pour créer votre carte est offerte avec chaque abonnement <span class="text-emerald-700">(au lieu de <span class="line-through" data-setup-price>90 €</span>)</span>.</p>
+        <p>Mensuel : résiliable à tout moment. Annuel : renouvellement automatique chaque année.</p>
+        <p id="currency-caption">Prix affichés en EUR.</p>
       </div>
     </div>
   </section>
@@ -444,13 +438,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
   function applyTrialUsedMessaging() {
     const title = document.getElementById('choix-title');
-    if (title) title.textContent = 'Reprenez votre abonnement pour réactiver votre accès.';
+    if (title) title.textContent = 'Reprenez votre abonnement';
     const banner = document.getElementById('trial-info-banner');
     if (banner) {
       banner.innerHTML = `
-        <p><strong>Essai gratuit déjà utilisé.</strong> Vous avez déjà profité de votre essai offert : l'abonnement démarre dès la validation du paiement.</p>
-        <p class="mt-1"><strong>Mensuel :</strong> résiliable à tout moment.</p>
-        <p class="mt-1"><strong>Annuel :</strong> renouvellement automatique chaque année.</p>`;
+        <p><strong>Essai gratuit déjà utilisé.</strong> Vous avez déjà profité de votre essai offert : l'abonnement démarre dès la validation du paiement.</p>`;
     }
   }
 

@@ -20,7 +20,22 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </button>
   </div>
 
-  <div class="card dashboard-action-card mb-5 p-4 sm:mb-6 sm:p-5" data-tour="dashboard-actions">
+  <section id="starter-card" class="card dashboard-action-card mb-5 hidden p-5 sm:mb-6 sm:p-6">
+    <p class="text-[0.64rem] font-semibold uppercase tracking-[0.24em] text-sky-700/70">Pour démarrer</p>
+    <h2 id="starter-title" class="mt-1 font-display text-xl font-extrabold text-slate-950 sm:text-2xl"></h2>
+    <p id="starter-text" class="mt-2 text-sm leading-6 text-slate-600"></p>
+    <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+      <a id="starter-main" href="/dashboard/carte" class="btn-primary px-5 py-3 text-center text-sm"></a>
+      <a id="starter-second" href="/dashboard/assistant-carte" class="btn-secondary px-5 py-3 text-center text-sm"></a>
+    </div>
+    <ol class="mt-5 grid gap-3 sm:grid-cols-3">
+      <li id="starter-step-card" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">1. Créer ma carte</li>
+      <li class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">2. Afficher le QR code au comptoir</li>
+      <li class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">3. Scanner mon premier client</li>
+    </ol>
+  </section>
+
+  <div class="card dashboard-action-card mb-5 p-4 sm:mb-6 sm:p-5" data-tour="dashboard-actions" data-needs-card>
     <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <p class="text-[0.64rem] font-semibold uppercase tracking-[0.24em] text-sky-700/70">Actions du jour</p>
@@ -39,7 +54,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </div>
   </div>
 
-  <div class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4" data-tour="dashboard-stats">
+  <div class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4" data-tour="dashboard-stats" data-needs-card>
     <div class="stat-card">
       <span class="text-[0.65rem] sm:text-xs text-slate-500 uppercase tracking-wide">Clients totaux</span>
       <span id="stat-clients" class="font-mono text-2xl sm:text-3xl font-bold text-slate-900"><span class="inline-block h-8 w-16 animate-pulse rounded-lg bg-slate-200"></span></span>
@@ -62,7 +77,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </div>
   </div>
 
-  <div class="mb-6 grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
+  <div class="mb-6 grid gap-6 xl:grid-cols-[1.4fr_0.6fr]" data-needs-card>
     <div class="card dashboard-chart-card overflow-hidden p-4 sm:p-6">
       <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -148,7 +163,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </div>
   </div>
 
-  <div class="card dashboard-activity-card p-6">
+  <div class="card dashboard-activity-card p-6" data-needs-card>
     <h2 class="mb-4 font-display font-bold text-slate-900">Activité récente</h2>
     <div id="recent-transactions" class="flex flex-col gap-3">
       <p class="text-sm text-slate-500">Chargement...</p>
@@ -483,11 +498,70 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     });
   }
 
+  // Tant qu'il n'y a pas de carte ou de client, l'accueil montre quoi faire plutôt que des chiffres à zéro.
+  const starter: { cardId?: string | null; clients?: number; briefStatus?: string; isAdmin: boolean } = { isAdmin: false };
+
+  function renderStarter() {
+    const noCard = starter.cardId === null;
+    const noClient = Boolean(starter.cardId) && starter.clients === 0;
+    const brief = starter.briefStatus;
+    const toReview = brief === 'ready_for_review';
+    const inProgress = noCard && ['brief_received', 'in_progress', 'changes_requested'].includes(brief ?? '');
+    const tourForced = new URLSearchParams(window.location.search).get('tour') === '1';
+    document.getElementById('starter-card')!.classList.toggle('hidden', !(noCard || noClient || toReview));
+    document.querySelectorAll('[data-needs-card]').forEach((el) => el.classList.toggle('hidden', noCard && !starter.isAdmin && !tourForced));
+    if (!(noCard || noClient || toReview)) return;
+
+    const set = (id: string, text: string, href?: string) => {
+      const el = document.getElementById(id) as HTMLAnchorElement;
+      el.textContent = text;
+      if (href) el.href = href;
+    };
+    if (toReview) {
+      set('starter-title', 'Votre designer vous a préparé une carte');
+      set('starter-text', 'Regardez-la, puis validez-la ou demandez une modification.');
+      set('starter-main', 'Donner mon avis', '/dashboard/assistant-carte');
+      set('starter-second', 'Voir ma carte', '/dashboard/carte');
+    } else if (inProgress) {
+      set('starter-title', 'Votre designer prépare votre carte');
+      set('starter-text', 'Vous n’avez rien à faire pour le moment. Vous pouvez compléter votre demande à tout moment.');
+      set('starter-main', 'Suivre ma demande', '/dashboard/assistant-carte');
+      set('starter-second', 'Créer ma carte moi-même', '/dashboard/carte');
+    } else if (noCard) {
+      set('starter-title', 'Créez votre carte de fidélité');
+      set('starter-text', 'C’est la première étape : vos clients pourront ensuite l’ajouter à leur téléphone.');
+      set('starter-main', 'Créer ma carte', '/dashboard/carte');
+      set('starter-second', 'La confier à un designer (offert)', '/dashboard/assistant-carte');
+    } else {
+      set('starter-title', 'Votre carte est prête, il manque vos premiers clients');
+      set('starter-text', 'Imprimez l’affiche et posez-la au comptoir : vos clients scannent le QR code pour obtenir leur carte.');
+      set('starter-main', 'Imprimer mon affiche', `/poster/${starter.cardId}?template=signature`);
+      set('starter-second', 'Installer le scanner', '/app/install');
+    }
+    const step = document.getElementById('starter-step-card')!;
+    step.textContent = noCard ? '1. Créer ma carte' : '✓ Carte créée';
+    step.classList.toggle('!text-emerald-700', !noCard);
+  }
+
+  async function loadDesignerStatus() {
+    try {
+      const res = await authFetch('/api/assistant-card/brief');
+      if (!res.ok) return;
+      const { data } = await res.json();
+      starter.briefStatus = data?.brief?.status ?? undefined;
+      renderStarter();
+    } catch {
+      // best effort
+    }
+  }
+
   async function loadStats() {
     try {
       const res = await authFetch('/api/dashboard/stats');
       if (!res.ok) return;
       const data = await res.json();
+      starter.clients = Number(data.totalClients ?? 0);
+      renderStarter();
       document.getElementById('stat-clients')!.textContent = String(data.totalClients ?? 0);
       document.getElementById('stat-scans')!.textContent = String(data.scansAujourdhui ?? 0);
       document.getElementById('stat-recompenses')!.textContent = String(data.totalRecompenses ?? 0);
@@ -785,6 +859,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       const res = await authFetch('/api/cartes');
       if (!res.ok) return;
       const { data } = await res.json();
+      starter.cardId = data?.id ?? null;
+      renderStarter();
       const qrStatus = document.getElementById('dashboard-wallet-qr-status');
       if (!data?.id) {
         if (qrStatus) qrStatus.textContent = 'Créez votre carte pour obtenir le QR.';
@@ -850,6 +926,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       const res = await authFetch('/api/admin/stats');
       const isAdmin = res.ok;
       document.getElementById('admin-shortcut')!.classList.toggle('hidden', !isAdmin);
+      starter.isAdmin = isAdmin;
+      renderStarter();
     } catch {
       // best effort
     }
@@ -866,6 +944,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       loadRecentTransactions(),
       loadRetention(),
       loadCardShortcuts(),
+      loadDesignerStatus(),
       loadPointVenteContext(),
     ]);
     icon.style.animation = '';
@@ -883,6 +962,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   loadRecentTransactions();
   loadRetention();
   loadCardShortcuts();
+  loadDesignerStatus();
   loadPointVenteContext();
   loadAdminShortcut();
 </script>

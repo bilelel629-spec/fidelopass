@@ -22,7 +22,8 @@ export async function authFetch(path: string, opts: RequestInit = {}): Promise<R
   const request = (accessToken: string) => fetch(`${API_URL}${path}`, {
     ...opts,
     headers: {
-      'Content-Type': 'application/json',
+      // Pour un fichier, le navigateur doit fixer lui-même le type, sinon le serveur ne le trouve pas.
+      ...(opts.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(opts.headers ?? {}),
       Authorization: `Bearer ${accessToken}`,
       ...(activePointVenteId ? { [POINT_VENTE_HEADER_NAME]: activePointVenteId } : {}),

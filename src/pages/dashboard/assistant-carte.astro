@@ -2,12 +2,12 @@
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
-<DashboardLayout title="Assistant carte — Fidelopass" activeNav="assistant-carte">
+<DashboardLayout title="Aide du designer — Fidelopass" activeNav="assistant-carte">
   <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
     <div>
-      <p class="dashboard-kicker">Service premium</p>
-      <h1 class="dashboard-title">Assistant carte</h1>
-      <p class="dashboard-subtitle">On crée une carte sur-mesure selon la direction artistique de votre commerce.</p>
+      <p class="dashboard-kicker">Offert avec votre abonnement</p>
+      <h1 class="dashboard-title">Aide du designer</h1>
+      <p class="dashboard-subtitle">Notre designer crée votre carte de fidélité à votre place.</p>
     </div>
     <a href="/dashboard/carte" class="btn-secondary inline-flex w-fit px-4 py-2.5 text-sm">
       Revenir à ma carte
@@ -18,21 +18,20 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     <div class="grid gap-5 xl:grid-cols-[1.05fr_0.95fr] xl:items-start">
       <div>
         <h2 class="font-display text-2xl font-bold text-slate-900">
-          Accompagnement Setup offert <span class="text-slate-400 line-through">90€</span>
+          Votre carte créée par un designer, offerte <span class="text-slate-400 line-through">90 €</span>
         </h2>
         <p class="mt-3 text-sm leading-6 text-slate-600">
-          Notre équipe design prépare votre carte à votre place : identité visuelle, hiérarchie des informations,
-          rendu Apple Wallet / Google Wallet, bannière et cohérence globale avec votre commerce.
+          Donnez-nous votre logo, vos couleurs et votre récompense : nous préparons la carte, vous la validez.
         </p>
         <ul class="mt-4 space-y-2 text-sm text-slate-600">
           <li>• Design adapté à votre univers (couleurs, style, positionnement)</li>
-          <li>• Carte prête pour conversion client en caisse</li>
+          <li>• Carte prête à être utilisée en caisse</li>
           <li>• Ajustements possibles après votre validation</li>
           <li>• Offert avec votre abonnement, sans supplément</li>
         </ul>
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
           <div class="rounded-2xl border border-sky-100 bg-sky-50/70 p-4">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700/75">1. Brief</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700/75">1. Demande</p>
             <p class="mt-2 text-xs leading-5 text-slate-600">Vous nous donnez votre logo, votre univers et votre récompense.</p>
           </div>
           <div class="rounded-2xl border border-violet-100 bg-violet-50/60 p-4">
@@ -52,7 +51,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         <p id="assistant-status-desc" class="mt-1 text-sm text-slate-600">Vérification de votre accompagnement.</p>
 
         <div id="assistant-success-box" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          Accompagnement activé. Remplissez le brief ci-dessous pour que notre équipe puisse démarrer.
+          Accompagnement activé. Remplissez votre demande ci-dessous pour que notre équipe puisse démarrer.
         </div>
 
         <div id="assistant-purchase-box" class="mt-4 hidden">
@@ -66,7 +65,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Prochaine étape</p>
           <p id="assistant-next-action-text" class="mt-2 text-sm leading-6 text-slate-700"></p>
           <a href="#assistant-brief-card" class="mt-3 inline-flex rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
-            Remplir le brief design
+            Remplir ma demande
           </a>
         </div>
 
@@ -79,10 +78,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     <div class="mb-5 flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <p class="dashboard-kicker">Suivi</p>
-        <h2 class="font-display text-2xl font-bold text-slate-900">Votre parcours assistant</h2>
+        <h2 class="font-display text-2xl font-bold text-slate-900">L’avancement de votre carte</h2>
       </div>
       <p class="rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-700">
-        Réponse équipe sous 24h ouvrées après réception du brief
+        Réponse sous 24 h ouvrées après votre demande
       </p>
     </div>
     <div id="assistant-timeline" class="grid gap-3 lg:grid-cols-4"></div>
@@ -90,10 +89,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   <section id="assistant-brief-card" class="mt-6 hidden card dashboard-panel p-5 sm:p-6">
     <div class="mb-5">
-      <p class="dashboard-kicker">Brief design</p>
+      <p class="dashboard-kicker">Votre demande</p>
       <h2 class="font-display text-2xl font-bold text-slate-900">Dites-nous quoi créer</h2>
       <p class="mt-2 text-sm leading-6 text-slate-600">
-        Plus votre brief est précis, plus la première proposition sera proche de votre commerce.
+        Seul le nom est obligatoire. Plus vous donnez de détails, plus la première proposition vous ressemblera.
       </p>
     </div>
 
@@ -153,13 +152,13 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </div>
 
       <div id="assistant-brief-success" class="hidden lg:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
-        Brief enregistré.
+        Demande enregistrée.
       </div>
 
       <div class="lg:col-span-2 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p id="assistant-brief-feedback" class="text-sm text-slate-500">Votre brief reste modifiable tant que la carte n’est pas publiée.</p>
+        <p id="assistant-brief-feedback" class="text-sm text-slate-500">Votre demande reste modifiable tant que la carte n’est pas publiée.</p>
         <button id="assistant-brief-submit" type="submit" class="btn-primary px-6 py-3 text-sm">
-          Envoyer mon brief
+          Envoyer ma demande
         </button>
       </div>
     </form>
@@ -214,7 +213,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   const checkoutSuccess = assistantParams.get('checkout') === 'success';
 
   const steps = [
-    { key: 'brief', title: 'Éléments envoyés', desc: 'Votre brief, vos visuels et vos indications sont transmis.' },
+    { key: 'brief', title: 'Éléments envoyés', desc: 'Votre demande et vos images sont transmises.' },
     { key: 'creation', title: 'Carte en cours de création', desc: 'Notre équipe prépare une proposition adaptée à votre commerce.' },
     { key: 'review', title: 'Carte créée', desc: 'Vous donnez votre retour avant la publication finale.' },
     { key: 'published', title: 'Carte publiée', desc: 'Votre carte est prête à partager en caisse.' },
@@ -237,18 +236,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
     errorBox.textContent = message;
     errorBox.classList.remove('hidden');
-  }
-
-  function assistantEmailFailureMessage(emailResult: unknown) {
-    const result = (emailResult && typeof emailResult === 'object') ? emailResult as Record<string, unknown> : {};
-    const reason = String(result.reason ?? '');
-    const providerMessage = String(result.message ?? '').trim();
-    if (providerMessage) return providerMessage;
-    if (reason === 'missing_api_key') return 'BREVO_API_KEY est manquant sur le service API.';
-    if (reason === 'unauthorized') return 'La clé Brevo configurée sur Railway est invalide ou non autorisée.';
-    if (reason === 'sender_not_verified') return 'L’adresse expéditrice Brevo n’est pas validée.';
-    if (reason === 'quota_or_payment') return 'Brevo bloque l’envoi à cause d’un quota ou d’un paramètre de compte.';
-    return 'La notification email équipe n’a pas pu être confirmée.';
   }
 
   function setBriefNotice(kind: 'success' | 'warning', message: string) {
@@ -314,7 +301,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     const point = payload.point_vente ?? {};
     currentBrief = payload.brief ?? null;
     const status = currentBrief?.status ?? 'not_started';
-    const fallbackName = point?.nom || commerce?.nom || 'Votre commerce';
+    const fallbackName = [point?.nom, commerce?.nom].find((nom) => nom && nom !== 'Mon commerce') ?? '';
 
     statusTitle.textContent = status === 'published'
       ? 'Carte publiée par l’équipe'
@@ -323,23 +310,25 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         : status === 'in_progress'
           ? 'Création en cours'
           : currentBrief?.id
-            ? 'Brief reçu'
+            ? 'Demande reçue'
             : 'Accompagnement activé';
 
     statusDesc.textContent = currentBrief?.id
-      ? 'Vous pouvez suivre l’avancement et compléter votre brief si besoin.'
-      : 'Remplissez le brief design pour que notre équipe démarre la création.';
+      ? 'Vous pouvez suivre l’avancement et compléter votre demande si besoin.'
+      : 'Remplissez votre demande pour que notre équipe démarre la création.';
 
     successBox.classList.remove('hidden');
     successBox.textContent = currentBrief?.id
-      ? 'Accompagnement activé. Votre brief est bien pris en compte et reste modifiable tant que la carte n’est pas publiée.'
-      : 'Accompagnement activé. Remplissez le brief ci-dessous pour que notre équipe puisse démarrer.';
-    workflow.classList.remove('hidden');
+      ? 'Accompagnement activé. Votre demande est bien prise en compte et reste modifiable tant que la carte n’est pas publiée.'
+      : 'Accompagnement activé. Remplissez votre demande ci-dessous pour que notre équipe puisse démarrer.';
+    // Avant l'envoi, le formulaire est la seule chose utile : il passe en haut de la page.
+    document.getElementById('assistant-hero')!.classList.toggle('hidden', !currentBrief?.id);
+    workflow.classList.toggle('hidden', !currentBrief?.id);
     briefCard.classList.remove('hidden');
     nextAction.classList.remove('hidden');
     nextActionText.textContent = currentBrief?.id
-      ? 'Votre brief est envoyé. Vous pouvez encore ajouter des détails utiles avant la publication.'
-      : 'Remplissez votre brief design en 3 minutes pour lancer la création.';
+      ? 'Votre demande est envoyée. Vous pouvez encore ajouter des détails utiles avant la publication.'
+      : 'Remplissez votre demande en 3 minutes pour lancer la création.';
     readyBox.classList.toggle('hidden', status !== 'ready_for_review');
     renderTimeline(status);
     fillForm(currentBrief, fallbackName);
@@ -355,7 +344,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       submitBtn.disabled = false;
       formFeedback.textContent = status === 'changes_requested'
         ? 'Votre demande de modification a été transmise. Ajoutez ici vos précisions si nécessaire.'
-        : 'Votre brief reste modifiable tant que la carte n’est pas publiée.';
+        : 'Votre demande reste modifiable tant que la carte n’est pas publiée.';
     }
   }
 
@@ -373,7 +362,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     if (!res.ok || !payload?.url) {
       throw new Error(payload?.error ?? `Impossible d’envoyer le fichier ${kind}.`);
     }
-    feedbackEl.textContent = 'Fichier ajouté au brief.';
+    feedbackEl.textContent = 'Image ajoutée à votre demande.';
     return String(payload.url);
   }
 
@@ -398,9 +387,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       if (hasAddon) {
         if (data.table_ready === false) {
           statusTitle.textContent = 'Accompagnement activé';
-          statusDesc.textContent = 'La base brief doit encore être initialisée.';
+          statusDesc.textContent = 'Ce service est momentanément indisponible.';
           successBox.classList.remove('hidden');
-          setError('Migration assistant_card_briefs à exécuter pour activer le brief design.');
+          setError('Réessayez dans quelques minutes ou écrivez-nous depuis la page Aide.');
           return;
         }
         updatePurchasedUi(data);
@@ -444,7 +433,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     submitBtn.disabled = true;
     const previousLabel = submitBtn.textContent;
     submitBtn.textContent = 'Envoi…';
-    formFeedback.textContent = 'Préparation du brief…';
+    formFeedback.textContent = 'Préparation de votre demande…';
     briefSuccess.classList.add('hidden');
 
     try {
@@ -475,22 +464,21 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         body: JSON.stringify(payload),
       });
       const response = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(response?.error ?? 'Impossible d’envoyer le brief.');
+      if (!res.ok) throw new Error(response?.error ?? 'Impossible d’envoyer votre demande.');
       currentBrief = response?.data ?? null;
       await loadAssistantStatus();
       if (response?.email?.ok === false) {
-        const failureMessage = assistantEmailFailureMessage(response.email);
-        setBriefNotice('warning', `Brief enregistré, mais l’email équipe n’a pas été envoyé: ${failureMessage}`);
-        formFeedback.textContent = 'Le brief reste disponible dans l’espace admin.';
+        setBriefNotice('warning', 'Votre demande est enregistrée, mais notre équipe n’a pas été prévenue automatiquement. Écrivez-nous depuis la page Aide pour accélérer.');
+        formFeedback.textContent = 'Votre demande est enregistrée.';
       } else {
-        setBriefNotice('success', 'Brief envoyé avec succès. Notre équipe a bien reçu vos éléments et vous contactera rapidement pour la suite.');
+        setBriefNotice('success', 'Demande envoyée. Notre équipe a bien reçu vos éléments et vous répond sous 24 h ouvrées.');
         formFeedback.textContent = 'Notre équipe vous contactera rapidement pour la suite.';
       }
     } catch (error) {
-      formFeedback.textContent = error instanceof Error ? error.message : 'Impossible d’envoyer le brief.';
+      formFeedback.textContent = error instanceof Error ? error.message : 'Impossible d’envoyer votre demande.';
       submitBtn.disabled = false;
     } finally {
-      submitBtn.textContent = previousLabel ?? 'Envoyer mon brief';
+      submitBtn.textContent = previousLabel ?? 'Envoyer ma demande';
     }
   });
 

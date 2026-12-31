@@ -225,11 +225,22 @@ assistantCardRoutes.patch('/brief/decision', async (c) => {
 
     const nowIso = new Date().toISOString();
     const nextStatus = parsed.data.decision;
+    const { data: current, error: currentError } = await db
+      .from('assistant_card_briefs')
+      .select('notes')
+      .eq('commerce_id', commerce.id)
+      .eq('point_vente_id', pointVente.id)
+      .maybeSingle();
+    if (currentError && !isMissingAssistantTable(currentError)) return c.json({ error: 'Impossible de charger votre demande.' }, 500);
+    if (!currentError && !current) return c.json({ error: 'Aucune demande à valider pour ce point de vente.' }, 404);
+    // La modification s'ajoute aux premières consignes, sans dépasser la taille acceptée par le formulaire.
+    const change = parsed.data.notes ? `Modification demandée : ${parsed.data.notes}` : '';
+    const notes = [change, current?.notes].filter(Boolean).join('\n\n').slice(0, 1500) || null;
     const { data, error } = await db
       .from('assistant_card_briefs')
       .update({
         status: nextStatus,
-        notes: parsed.data.notes ?? null,
+        notes,
         updated_at: nowIso,
         ...(nextStatus === 'approved' ? { approved_at: nowIso } : {}),
       })
@@ -242,7 +253,18 @@ assistantCardRoutes.patch('/brief/decision', async (c) => {
       return c.json({ error: 'Migration assistant_card_briefs manquante.' }, 503);
     }
     if (error) return c.json({ error: error.message }, 500);
-    return c.json({ data });
+
+    const email = await sendAssistantBriefEmail({
+      decision: nextStatus,
+      commerceName: commerce.nom ?? data.business_name,
+      commerceEmail: commerce.email ?? null,
+      pointVenteName: pointVente.nom ?? null,
+      brief: data,
+    }).catch((emailError) => {
+      console.error('[assistant-card] decision email failed:', emailError);
+      return { ok: false };
+    });
+    return c.json({ data, email });
   } catch (error) {
     console.error('[assistant-card] brief decision failed:', error);
     return c.json({ error: 'Impossible d’enregistrer la décision.' }, 500);

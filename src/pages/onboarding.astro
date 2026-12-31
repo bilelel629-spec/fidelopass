@@ -23,7 +23,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
 
         <p class="text-slate-500 leading-relaxed mb-6">
-          C’est le nom que vos clients verront. Ensuite, vous créez votre carte.
+          C’est le nom que vos clients verront. Ensuite, créez votre carte vous-même ou confiez-la à notre designer, c’est offert.
         </p>
 
         <form id="commerce-form" class="flex flex-col gap-4">
@@ -53,6 +53,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
           <button type="submit" id="btn-commerce" class="btn-primary w-full py-3 mt-1">
             Continuer et créer ma carte
+          </button>
+          <button type="submit" id="btn-designer" class="btn-secondary w-full py-3">
+            Continuer et confier ma carte à un designer (offert)
           </button>
         </form>
       </section>
@@ -107,9 +110,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   const errorCommerce = document.getElementById('error-commerce') as HTMLDivElement;
   const button = document.getElementById('btn-commerce') as HTMLButtonElement;
   const adresseInput = document.getElementById('adresse') as HTMLInputElement;
+  const designerButton = document.getElementById('btn-designer') as HTMLButtonElement;
   const buttonLabel = button.textContent?.trim() ?? '';
   const nomInput = document.getElementById('nom') as HTMLInputElement;
   let commerceExists = false;
+  let infosChargees = false;
 
   initAddressAutocomplete({ input: adresseInput });
 
@@ -123,13 +128,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     // Au retour de Stripe, l'abonnement peut mettre quelques secondes à être confirmé.
     const fromCheckout = new URLSearchParams(window.location.search).get('tour') === '1';
     if (fromCheckout && !billing?.data?.has_access) {
-      button.disabled = true;
+      button.disabled = designerButton.disabled = true;
       button.textContent = 'Activation de votre abonnement...';
       for (let attempt = 0; attempt < 12 && !billing?.data?.has_access; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
         billing = await api('/api/billing/status', {}, API_FETCH_TIMEOUT_MS).catch(() => billing);
       }
-      button.disabled = false;
+      button.disabled = designerButton.disabled = false;
       button.textContent = buttonLabel;
     }
     if (!billing?.data?.has_access) {
@@ -139,6 +144,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     const existingCommerce = await api('/api/commerces/me');
+    infosChargees = true;
     if (existingCommerce.data) {
       commerceExists = true;
       // « Mon commerce » est un nom provisoire : le commerçant doit donner le vrai.
@@ -162,17 +168,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       return;
     }
 
-    button.disabled = true;
+    button.disabled = designerButton.disabled = true;
     button.textContent = 'Enregistrement...';
 
+    const adresse = adresseInput.value.trim();
+    const telephone = (document.getElementById('telephone') as HTMLInputElement).value.trim();
+    const email = (document.getElementById('email-commerce') as HTMLInputElement).value.trim();
+    // Si les informations connues n'ont pas pu être chargées, un champ vide ne doit pas les effacer.
     const payload = {
       nom,
-      adresse: adresseInput.value || null,
-      ...getAddressPayload(adresseInput),
-      telephone: (document.getElementById('telephone') as HTMLInputElement).value || null,
-      email: (document.getElementById('email-commerce') as HTMLInputElement).value || null,
+      ...(adresse || infosChargees ? { adresse: adresse || null, ...getAddressPayload(adresseInput) } : {}),
+      ...(telephone || infosChargees ? { telephone: telephone || null } : {}),
+      ...(email || infosChargees ? { email: email || null } : {}),
       onboarding_completed: true,
     };
+    const suite = (event.submitter as HTMLElement | null)?.id === 'btn-designer'
+      ? '/dashboard/assistant-carte'
+      : '/dashboard/carte?setup=1';
 
     try {
       if (!commerceExists) commerceExists = Boolean((await api('/api/commerces/me')).data);
@@ -188,10 +200,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         }, SAVE_TIMEOUT_MS);
       }
 
-      window.location.href = '/dashboard/carte?setup=1';
+      window.location.href = suite;
     } catch (error) {
       showError(error instanceof Error ? error.message : 'Erreur lors de la création du commerce.');
-      button.disabled = false;
+      button.disabled = designerButton.disabled = false;
       button.textContent = buttonLabel;
     }
   });

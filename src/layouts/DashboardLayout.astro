@@ -102,62 +102,36 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
       path: '/dashboard',
       selector: '[data-tour="dashboard-actions"]',
       navSelector: '[data-tour-nav="dashboard"]',
-      title: 'Votre poste de pilotage',
-      body: 'Cette zone rassemble les actions les plus fréquentes: scanner en caisse, afficher le QR client et relancer vos clients.',
-      action: 'Commencez ici quand vous voulez aller vite pendant la journée.',
+      title: 'Vos actions du jour',
+      body: 'Scanner un client, afficher le QR code ou envoyer une notification : tout part d’ici.',
+      action: 'En caisse, le bouton Scanner suffit.',
       tone: 'blue',
     },
     {
       path: '/dashboard',
-      selector: '[data-tour="dashboard-stats"]',
-      title: 'Les chiffres qui comptent',
-      body: 'Clients, scans, récompenses et notifications envoyées vous donnent une lecture rapide de la santé du programme.',
-      action: 'Surveillez surtout les scans du jour et les campagnes push envoyées.',
-      tone: 'violet',
-    },
-    {
-      path: '/dashboard/carte',
-      selector: '[data-tour="card-editor-intro"]',
-      navSelector: '[data-tour-nav="carte"]',
-      title: 'Construire la carte Wallet',
-      body: 'La page Ma carte est le centre de création: identité, programme, design, messages et partage.',
-      action: 'Avancez étape par étape, puis enregistrez pour garder une carte cohérente.',
+      selector: '[data-tour="dashboard-wallet-qr"]',
+      title: 'Le QR code de vos clients',
+      body: 'Vos clients le scannent avec leur téléphone pour obtenir leur carte.',
+      action: 'Imprimez l’affiche et posez-la au comptoir.',
       tone: 'amber',
-    },
-    {
-      path: '/dashboard/carte',
-      selector: '[data-tour="card-program"]',
-      title: 'Choisir la mécanique fidélité',
-      body: 'Tampons pour une expérience simple en caisse, points pour plus de souplesse et des paliers avancés.',
-      action: 'Choisissez le modèle le plus simple pour votre équipe avant de personnaliser le visuel.',
-      tone: 'emerald',
     },
     {
       path: '/dashboard/clients',
       selector: '[data-tour="clients-list"]',
       navSelector: '[data-tour-nav="clients"]',
-      title: 'Suivre vos clients fidèles',
-      body: 'La base client vous permet de retrouver un membre, consulter son solde et corriger manuellement ses points ou tampons.',
-      action: 'Cliquez sur un client pour ouvrir sa fiche et ajuster son solde si besoin.',
+      title: 'Vos clients',
+      body: 'Retrouvez un client, consultez son solde et corrigez ses points ou ses tampons.',
+      action: 'Cliquez sur un client pour ouvrir sa fiche.',
       tone: 'violet',
     },
     {
       path: '/dashboard/notifications',
       selector: '[data-tour="notifications-compose"]',
       navSelector: '[data-tour-nav="notifications"]',
-      title: 'Faire revenir les clients',
-      body: 'Les notifications Wallet servent à annoncer une offre, rappeler une récompense ou automatiser des relances.',
-      action: 'Gardez vos messages courts, utiles et liés à une vraie raison de revenir.',
+      title: 'Faire revenir vos clients',
+      body: 'Envoyez un message sur leur téléphone pour annoncer une offre ou rappeler une récompense.',
+      action: 'Un message court, avec une vraie raison de revenir.',
       tone: 'rose',
-    },
-    {
-      path: '/dashboard/parametres?tab=abonnement',
-      selector: '[data-tour="account-billing"]',
-      navSelector: '[data-tour-nav="parametres"]',
-      title: 'Gérer le compte commerçant',
-      body: 'L’espace compte regroupe profil, abonnement, moyens de paiement, scanners et organisation des points de vente.',
-      action: 'Revenez ici pour changer de plan, annuler, réactiver ou installer un scanner.',
-      tone: 'slate',
     },
   ];
 
@@ -457,6 +431,11 @@ const { title = 'Dashboard — Fidelopass', activeNav = '' } = Astro.props;
         window.sessionStorage.removeItem(TOUR_QUERY_KEY);
         window.location.replace('/onboarding');
         return;
+      }
+      if (!isTourForced()) {
+        // Sans carte, l'accueil guide déjà vers sa création : la visite attend qu'il y ait quelque chose à montrer.
+        const cards = await fetch(`${API}/api/cartes`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (!cards.ok || !(await cards.json())?.data) return;
       }
       startDashboardTour(session.access_token, isTourForced() ? getStepFromUrl() : 0);
     } catch {

@@ -553,6 +553,8 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   let artwork = event.artwork, let data = Data(base64Encoded: artwork) else { return }
             code.image = NSImage(data: data)
         case "port":
+            // La liste suit le branchement: elle ne doit pas annoncer une absence quand la scannette est reprise.
+            if connected != (event.connected == true) { refreshPorts() }
             connected = event.connected == true
             if !connected { verified = false }
             connection.stringValue = connected ? "Scannette connectée. Vous pouvez vérifier la lecture."

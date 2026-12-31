@@ -13,7 +13,7 @@ test.describe('Pages publiques critiques', () => {
     const cta = page.getByRole('link', { name: /démarrer l'essai gratuit/i }).first();
     await expect(cta).toBeVisible();
     const href = await cta.getAttribute('href');
-    expect(href ?? '').toMatch(/^\/(register|abonnement\/choix)/);
+    expect(href ?? '').toMatch(/^\/(creer-ma-carte\?next=%2Fabonnement%2Fchoix|abonnement\/choix)/);
   });
 
   test('Comment ça fonctionne charge correctement', async ({ page }) => {

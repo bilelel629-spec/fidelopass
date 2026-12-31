@@ -1,0 +1,161 @@
+---
+// Les réglages d'une carte : page de création et « Ma carte ». Le comportement est dans src/lib/card-editor.ts.
+import { ABSTRACT_STYLES, MOTIF_STYLES, MOTIF_THEMES } from '../lib/card-motifs';
+import { BANNERS, COLOR_CHOICES } from '../lib/card-presets';
+import { MAX_VEIL, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS } from '../lib/first-card';
+
+const choix = 'rounded-xl border-2 border-slate-200 bg-white p-1 transition hover:border-blue-500 focus-visible:border-blue-600 focus-visible:outline-none aria-pressed:border-blue-600 aria-pressed:bg-blue-50';
+const onglet = 'rounded-xl px-1 py-2.5 text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-white aria-pressed:text-blue-700 aria-pressed:shadow-sm';
+const envoi = 'flex flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white px-4 py-3 text-center text-sm font-semibold text-blue-700 focus-within:border-blue-600 hover:bg-blue-50';
+const pipette = 'flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-sm font-semibold text-slate-800 focus-within:border-blue-600';
+const pipetteCouleur = 'h-9 w-11 shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0';
+---
+
+<div id="onglets" class="z-10 max-lg:-mx-4 max-lg:-mb-2 max-lg:bg-[#f8fbff] max-lg:px-4 max-lg:pb-2 max-lg:[@media(min-height:700px)]:sticky lg:mt-5">
+  <div class="grid grid-cols-4 gap-1 rounded-2xl bg-slate-200 p-1 text-sm font-bold" role="group" aria-label="Que voulez-vous changer ?">
+    {[['infos', 'Infos'], ['couleurs', 'Couleurs'], ['banniere', 'Bannière'], ['tampons', 'Tampons']].map(([id, label], index) => (
+      <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
+    ))}
+  </div>
+</div>
+
+<div data-panneau="infos" class="mt-5">
+  <label class="label" for="carte-nom">Nom du commerce</label>
+  <input id="carte-nom" class="input" type="text" maxlength="60" autocomplete="organization" placeholder="Ex : Chez Léo" />
+  <label class="label mt-4" for="carte-recompense">Cadeau offert</label>
+  <input id="carte-recompense" class="input" type="text" maxlength="80" />
+  <slot name="cadeau" />
+  <span class="label mt-4 block">Votre logo</span>
+  <div class="flex gap-2">
+    <label class={envoi}>
+      <span id="logo-texte">Ajouter mon logo</span>
+      <input id="carte-logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+    </label>
+    <button id="logo-retirer" type="button" class="btn-secondary hidden px-4 text-sm">Retirer</button>
+  </div>
+  <button id="logo-couleurs" type="button" class="mt-2 hidden text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">Voir les couleurs assorties à mon logo</button>
+</div>
+
+<div data-panneau="couleurs" class="mt-5 hidden">
+  <span class="label">Choisissez chaque couleur</span>
+  <div class="grid grid-cols-3 gap-2">
+    {[['fond', 'Fond', 'La carte'], ['texte', 'Texte', 'Nom, cadeau'], ['accent', 'Secondaire', 'Tampons, titres']].map(([id, label, aide]) => (
+      <label class="cursor-pointer rounded-xl border border-slate-200 bg-white p-2 text-center text-sm font-semibold text-slate-800 focus-within:border-blue-600">
+        <input data-couleur={id} type="color" class="h-11 w-full cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+        <span class="block">{label}</span><span class="block text-[11px] font-normal text-slate-600">{aide}</span>
+      </label>
+    ))}
+  </div>
+  <div id="lisible" class="mt-2 hidden items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
+    <span id="lisible-texte"></span>
+    <button id="lisible-corriger" type="button" class="shrink-0 font-bold underline underline-offset-4">Corriger</button>
+  </div>
+  <div id="palettes-logo" class="hidden">
+    <span class="label mt-5 block">Assorties à votre logo</span>
+    <div id="palettes-logo-liste" class="grid grid-cols-3 gap-2 sm:grid-cols-5"></div>
+  </div>
+  <span class="label mt-5 block">Palettes prêtes</span>
+  <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+    <button type="button" id="couleurs-auto" class={choix} aria-pressed="true">
+      <span id="couleurs-auto-apercu"></span>
+      <span id="couleurs-auto-nom" class="mt-1 block text-xs font-semibold text-slate-700">D’origine</span>
+    </button>
+    {COLOR_CHOICES.map(({ name, fond, texte, accent }) => (
+      <button type="button" data-palette={[fond, texte, accent].join()} class={choix} aria-pressed="false">
+        <span class="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-extrabold" style={`background:${fond};color:${texte}`}>Aa<span class="h-4 w-4 rounded-full" style={`background:${accent}`}></span></span>
+        <span class="mt-1 block text-xs font-semibold text-slate-700">{name}</span>
+      </button>
+    ))}
+  </div>
+</div>
+
+<div data-panneau="banniere" class="mt-5 hidden">
+  <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-bold" role="group" aria-label="Type de bannière">
+    {[['motifs', 'À mes couleurs'], ['images', 'Images'], ['photo', 'Ma photo']].map(([id, label], index) => (
+      <button type="button" data-source={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>
+    ))}
+  </div>
+
+  <div data-choix-source="motifs">
+    <span class="label mt-4 block">Dessin</span>
+    <div id="themes" class="-mx-4 grid auto-cols-[4.9rem] grid-flow-col grid-rows-2 gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+      {MOTIF_THEMES.map(({ id, name, draw }) => (
+        <button type="button" data-theme={id} class={`${choix} flex flex-col items-center py-2 text-slate-700`} aria-pressed="false">
+          <svg viewBox="0 0 48 48" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={draw} />
+          <span class="mt-1 block w-full truncate text-center text-[11px] font-semibold">{name}</span>
+        </button>
+      ))}
+    </div>
+    <span class="label mt-3 block">Style</span>
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {MOTIF_STYLES.map((style, index) => (
+        <button type="button" data-style={style} class={choix} aria-pressed="false"><img alt={`Style ${index + 1}`} width="750" height="246" class="aspect-[750/246] w-full rounded-lg" /></button>
+      ))}
+    </div>
+    <span class="label mt-4 block">Sans dessin</span>
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <button type="button" data-banniere={NO_BANNER} class={choix} aria-pressed="false">
+        <span class="grid aspect-[750/246] w-full place-items-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600">Fond uni</span>
+      </button>
+      {ABSTRACT_STYLES.map((style, index) => (
+        <button type="button" data-banniere={`motif:abstrait:${style}`} data-motif class={choix} aria-pressed="false"><img alt={`Motif ${index + 1}`} width="750" height="246" class="aspect-[750/246] w-full rounded-lg" /></button>
+      ))}
+    </div>
+  </div>
+
+  <div data-choix-source="images" class="mt-4 hidden grid-cols-2 gap-2 sm:grid-cols-3">
+    {BANNERS.map(({ src, name }) => (
+      <button type="button" data-banniere={src} class={choix} aria-pressed="false">
+        <img src={src} alt="" loading="lazy" width="750" height="246" class="aspect-[750/246] w-full rounded-lg object-cover" />
+        <span class="mt-1 block truncate text-xs font-semibold text-slate-700">{name}</span>
+      </button>
+    ))}
+  </div>
+
+  <div data-choix-source="photo" class="mt-4 hidden">
+    <button id="banniere-actuelle" type="button" data-banniere="" class={`${choix} mb-3 hidden w-full`} aria-pressed="false">
+      <img alt="" width="750" height="246" class="aspect-[750/246] w-full rounded-lg object-cover" />
+      <span class="mt-1 block text-xs font-semibold text-slate-700">Bannière actuelle</span>
+    </button>
+    <label class={`${envoi} py-6`}>
+      <span id="photo-texte">Mettre ma photo</span>
+      <input id="carte-photo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+    </label>
+    <p class="mt-2 text-sm text-slate-600">Votre plat, votre vitrine, votre équipe… Une photo prise en largeur rend mieux.</p>
+  </div>
+
+  <div id="reglages-motif" class="mt-5 hidden">
+    <div class="flex items-baseline justify-between gap-3">
+      <span class="label">Couleurs de la bannière</span>
+      <button id="motif-auto" type="button" class="hidden text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">Comme la carte</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      {[['fond', 'Fond'], ['dessin', 'Motif']].map(([id, label]) => (
+        <label class={pipette}><input data-motif-couleur={id} type="color" class={pipetteCouleur} /><span>{label}</span></label>
+      ))}
+    </div>
+  </div>
+  <div id="reglages-voile" class="mt-5 hidden">
+    <label class="label" for="voile">Assombrir la bannière</label>
+    <input id="voile" type="range" min="0" max={MAX_VEIL} step="5" class="h-8 w-full cursor-pointer accent-blue-600" />
+    <p class="text-xs text-slate-600">Utile si on voit mal les tampons vides.</p>
+  </div>
+</div>
+
+<div data-panneau="tampons" class="mt-5 hidden">
+  <slot name="points" />
+  <div id="reglages-tampons">
+  <span class="label">Cadeau offert au bout de</span>
+  <div class="grid grid-cols-5 gap-2 sm:grid-cols-9">
+    {STAMP_CHOICES.map((total) => <button type="button" data-total={total} aria-label={`${total} passages`} class={`${choix} py-2.5 text-base font-bold text-slate-900`} aria-pressed="false">{total}</button>)}
+  </div>
+  <span class="label mt-5 block">Symbole du tampon</span>
+  <div class="grid grid-cols-6 gap-2 sm:grid-cols-9">
+    {STAMP_SYMBOLS.map((symbole) => (
+      <button type="button" data-tampon={symbole} class={`${choix} py-2 text-xl leading-none`} aria-pressed="false">{symbole}</button>
+    ))}
+  </div>
+  <slot name="tampons" />
+  </div>
+</div>
+<p id="carte-erreur" role="alert" class="mt-4 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></p>

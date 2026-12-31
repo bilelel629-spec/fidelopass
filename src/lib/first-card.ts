@@ -91,6 +91,23 @@ export function motifOf(carte: FirstCard): string | null {
   return isMotif(banner) ? motifSvg(banner, motif.fond, motif.dessin, contrast(motif.fond, '#ffffff') < 3) : null;
 }
 
+/** Note le motif et ses couleurs dans l'adresse de l'image, pour pouvoir le modifier plus tard. */
+export function motifUrl(carte: FirstCard, url: string): string {
+  const { banner, motif } = designOf(carte);
+  if (!isMotif(banner) || !/^https?:/.test(url)) return url;
+  const adresse = new URL(url);
+  adresse.searchParams.set('motif', [banner.slice('motif:'.length), motif.fond.slice(1), motif.dessin.slice(1)].join(':'));
+  return adresse.toString();
+}
+
+/** Retrouve le motif noté par motifUrl. Null pour une image ordinaire. */
+export function motifFromUrl(url: string): { banniere: string; motif: MotifColors } | null {
+  const [theme, style, fond, dessin] = (new URL(url).searchParams.get('motif') ?? '').split(':');
+  const banniere = `motif:${theme}:${style}`;
+  return MOTIF_IDS.includes(banniere) && [fond, dessin].every((color) => /^[0-9a-f]{6}$/i.test(color ?? ''))
+    ? { banniere, motif: { fond: `#${fond}`, dessin: `#${dessin}` } } : null;
+}
+
 export const svgUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
 export function parseFirstCard(raw: string | null, now = Date.now()): FirstCard | null {
@@ -172,7 +189,7 @@ export function firstCardPayload(carte: FirstCard, origin: string, logoUrl: stri
     couleur_texte: texte,
     couleur_accent: accent,
     logo_url: logoUrl,
-    strip_url: isPhoto(banner) || isMotif(banner) ? photoUrl : banner && new URL(banner, origin).toString(),
+    strip_url: isPhoto(banner) ? photoUrl : isMotif(banner) ? photoUrl && motifUrl(carte, photoUrl) : banner && new URL(banner, origin).toString(),
     banner_overlay_opacity: voile,
     strip_position: '50:50',
     barcode_type: 'QR',
@@ -192,6 +209,10 @@ function escapeHtml(value: string) {
 type PreviewCard = {
   nom: string; recompense: string; total: number; logo: string | null;
   fond: string; texte: string; accent: string; stamp: string; banner: string | null; voile?: number;
+  /** Réglages que seul l'éditeur avancé propose. */
+  icone?: string | null; degrade?: { fond: string; angle: number } | null;
+  /** Carte à points : le solde remplace les tampons. */
+  points?: number;
 };
 
 export function previewOf(carte: FirstCard): PreviewCard {
@@ -202,20 +223,33 @@ export function previewOf(carte: FirstCard): PreviewCard {
 
 /** Aperçu de la carte. Les tampons suivent la même grille que la vraie image Wallet (api/services/strip-generator.ts). */
 export function cardPreviewHtml(carte: PreviewCard, filled = 3): string {
-  const cols = carte.total <= 6 ? carte.total : Math.ceil(carte.total / 2);
-  const rows = Math.ceil(carte.total / cols);
+  // Comme sur la vraie carte : douze ronds au plus, le total exact reste écrit en haut.
+  const ronds = Math.max(1, Math.min(12, carte.total));
+  const cols = ronds <= 6 ? ronds : Math.ceil(ronds / 2);
+  const rows = Math.ceil(ronds / cols);
   const radius = 26;
   const spacing = radius * 2.8;
   const startX = 375 - ((cols - 1) * spacing) / 2;
   const startY = 123 - ((rows - 1) * spacing) / 2;
-  const stamps = Array.from({ length: carte.total }, (_, i) => {
+  const stamps = Array.from({ length: carte.points === undefined ? ronds : 0 }, (_, i) => {
     const x = startX + (i % cols) * spacing;
     const y = startY + Math.floor(i / cols) * spacing;
     const circle = i < filled
       ? `<circle cx="${x}" cy="${y}" r="${radius}" fill="${carte.accent}"/>`
       : `<circle cx="${x}" cy="${y}" r="${radius}" fill="rgba(255,255,255,.12)" stroke="${carte.banner ? 'rgba(255,255,255,.62)' : `${carte.accent}73`}" stroke-width="3"/>`;
+    if (carte.icone) return `${circle}<image href="${escapeHtml(carte.icone)}" x="${x - 14}" y="${y - 14}" width="28" height="28"/>`;
+    if (carte.stamp === '✓') return i < filled ? `${circle}<path d="M${x - 12} ${y}l9 10 15-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : circle;
     return `${circle}<text x="${x}" y="${y + 1}" font-size="24" text-anchor="middle" dominant-baseline="central">${escapeHtml(carte.stamp)}</text>`;
   }).join('');
+  let fond = '';
+  if (carte.banner) {
+    fond = `<image href="${escapeHtml(carte.banner)}" width="750" height="246" preserveAspectRatio="xMidYMid slice"/>${carte.voile ? `<rect width="750" height="246" opacity="${carte.voile / 100}"/>` : ''}`;
+  } else if (carte.degrade) {
+    const angle = ((carte.degrade.angle - 90) * Math.PI) / 180;
+    const [dx, dy] = [Math.cos(angle) / 2, Math.sin(angle) / 2];
+    fond = `<linearGradient id="degrade" x1="${0.5 - dx}" y1="${0.5 - dy}" x2="${0.5 + dx}" y2="${0.5 + dy}"><stop stop-color="${carte.fond}"/><stop offset="1" stop-color="${carte.degrade.fond}"/></linearGradient><rect width="750" height="246" fill="url(#degrade)"/>`;
+  }
+  if (carte.points !== undefined && !carte.banner) fond += '<rect x="75" y="135" width="600" height="8" rx="4" fill="#fff" opacity=".2"/>';
   const nom = escapeHtml(carte.nom || 'Votre commerce');
   const logo = carte.logo
     ? `<img src="${escapeHtml(carte.logo)}" alt="" style="width:2.25rem;height:2.25rem;object-fit:contain;border-radius:.5rem" />`
@@ -224,9 +258,9 @@ export function cardPreviewHtml(carte: PreviewCard, filled = 3): string {
     <div style="display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem">
       ${logo}
       <strong style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.98rem;color:${carte.texte}">${nom}</strong>
-      <span style="text-align:right;font-size:.58rem;font-weight:700;letter-spacing:.08em;line-height:1.25;color:${carte.accent}">TAMPONS<br><span style="font-size:1rem;letter-spacing:0;color:${carte.texte}">${filled}/${carte.total}</span></span>
+      <span style="text-align:right;font-size:.58rem;font-weight:700;letter-spacing:.08em;line-height:1.25;color:${carte.accent}">${carte.points === undefined ? 'TAMPONS' : 'POINTS'}<br><span style="font-size:1rem;letter-spacing:0;color:${carte.texte}">${carte.points ?? `${Math.min(filled, carte.total)}/${carte.total}`}</span></span>
     </div>
-    <svg viewBox="0 0 750 246" style="display:block;width:100%" aria-hidden="true">${carte.banner ? `<image href="${escapeHtml(carte.banner)}" width="750" height="246" preserveAspectRatio="xMidYMid slice"/>${carte.voile ? `<rect width="750" height="246" opacity="${carte.voile / 100}"/>` : ''}` : ''}${stamps}</svg>
+    <svg viewBox="0 0 750 246" style="display:block;width:100%" aria-hidden="true">${fond}${stamps}</svg>
     <div style="display:flex;justify-content:space-between;gap:1rem;padding:.65rem .9rem .8rem;color:${carte.texte};font-size:.9rem">
       <div><div style="font-size:.58rem;font-weight:700;letter-spacing:.08em;color:${carte.accent}">CLIENT</div>Marie</div>
       <div style="min-width:0;text-align:right;overflow-wrap:anywhere"><div style="font-size:.58rem;font-weight:700;letter-spacing:.08em;color:${carte.accent}">RÉCOMPENSE</div>${escapeHtml(carte.recompense || '…')}</div>
@@ -254,9 +288,14 @@ export async function firstCardBanner(carte: FirstCard): Promise<Blob | null> {
   return dataUrlBlob(canvas.toDataURL('image/jpeg', 0.92));
 }
 
+/** Image gardée sur l'appareil, ou déjà envoyée. */
+async function imageBlob(url: string): Promise<Blob> {
+  return url.startsWith('data:') ? dataUrlBlob(url) : (await fetch(url)).blob();
+}
+
 /** Couleurs principales de son logo. */
 export async function logoColors(logo: string): Promise<string[]> {
-  return drawImage(dataUrlBlob(logo), (image) => {
+  return drawImage(await imageBlob(logo), (image) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     const context = canvas.getContext('2d')!;

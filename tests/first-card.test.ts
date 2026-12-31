@@ -5,7 +5,7 @@ import { carteSchema } from '../api/routes/cartes';
 import sharp from 'sharp';
 import { MOTIF_IDS, MOTIF_THEMES, THEME_FOR_METIER } from '../src/lib/card-motifs';
 import { BANNERS, CARD_PRESETS, COLOR_CHOICES, colorsFrom, contrast, logoPalettes, mainColors } from '../src/lib/card-presets';
-import { EMPTY_FIRST_CARD, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS, designOf, withMetier, cardPreviewHtml, firstCardPayload, initials, motifOf, parseFirstCard, previewOf, readableOn, type FirstCard } from '../src/lib/first-card';
+import { EMPTY_FIRST_CARD, NO_BANNER, STAMP_CHOICES, STAMP_SYMBOLS, designOf, withMetier, cardPreviewHtml, firstCardPayload, initials, motifFromUrl, motifOf, parseFirstCard, previewOf, readableOn, type FirstCard } from '../src/lib/first-card';
 
 const base: FirstCard = { ...EMPTY_FIRST_CARD, metier: 'restaurant', nom: 'Chez Léo', total: 8, recompense: '1 dessert offert', logo: null, pret: true, designer: false };
 const stored = (carte: unknown, date = Date.now()) => JSON.stringify({ date, carte });
@@ -118,7 +118,9 @@ test('un motif suit les couleurs de la carte, sauf si le commerçant en choisit 
   const carte = parseFirstCard(stored({ ...base, banniere: MOTIF_IDS[0], couleurs: COLOR_CHOICES[2] }))!;
   assert.deepEqual(designOf(carte).motif, { fond: COLOR_CHOICES[2].fond, dessin: COLOR_CHOICES[2].accent });
   assert.match(previewOf(carte).banner!, /^data:image\/svg\+xml,/);
-  assert.equal(firstCardPayload(carte, 'https://x.test', null, 'https://img.test/motif.jpg').strip_url, 'https://img.test/motif.jpg');
+  const image = String(firstCardPayload(carte, 'https://x.test', null, 'https://img.test/motif.jpg').strip_url);
+  assert.equal(image.split('?')[0], 'https://img.test/motif.jpg');
+  assert.deepEqual(motifFromUrl(image), { banniere: MOTIF_IDS[0], motif: designOf(carte).motif });
   for (const [banniere, motif] of [['motif:pirate:grands', null], [MOTIF_IDS[0], { fond: '#fff"/><script>', dessin: '#000000' }]] as const) {
     const lue = parseFirstCard(stored({ ...base, banniere, motif }))!;
     assert.equal(lue.motif, null);

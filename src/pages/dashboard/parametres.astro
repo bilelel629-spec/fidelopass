@@ -54,7 +54,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </div>
       <div class="rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-slate-700">
         Adresse, géolocalisation et message de proximité se règlent dans
-        <a href="/dashboard/carte" class="font-semibold text-sky-700 underline underline-offset-2">Ma carte</a>.
+        <a href="/dashboard/carte-avancee?step=6" class="font-semibold text-sky-700 underline underline-offset-2">Ma carte → Réglages avancés</a>.
       </div>
       <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
         <p class="text-sm font-semibold text-slate-900">Besoin de revoir la visite guidée ?</p>
@@ -135,7 +135,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         <p class="mt-2 text-sm text-slate-600">Installez le scanner en caisse et partagez le QR client rapidement.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           <a href="/app/install" class="btn-secondary px-4 py-2.5 text-sm">Installer un scanner</a>
-          <a href="/dashboard/carte" class="btn-secondary px-4 py-2.5 text-sm">Afficher le QR client</a>
+          <a href="/dashboard/qr-client" class="btn-secondary px-4 py-2.5 text-sm">Afficher le QR client</a>
         </div>
       </div>
       <div class="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">

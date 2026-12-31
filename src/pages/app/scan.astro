@@ -749,8 +749,10 @@ import AppLayout from '../../layouts/AppLayout.astro';
     setScannerStatus('Code détecté...');
     playBeep('scan');
 
+    let answered = false;
     try {
       const res = await authFetchWithTimeout(`/api/merchant/scan?code=${encodeURIComponent(scanCode)}`);
+      answered = res.status < 500;
       if (!res.ok) throw new Error(await readApiError(res, 'Carte client introuvable.'));
 
       const payload = await res.json();
@@ -761,8 +763,18 @@ import AppLayout from '../../layouts/AppLayout.astro';
       // Feedback haptique
       if (navigator.vibrate) navigator.vibrate(100);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Code non reconnu. Réessayez.', 'error');
-      resumeScanner();
+      if (answered) {
+        showToast(error instanceof Error ? error.message : 'Code non reconnu. Réessayez.', 'error');
+        resumeScanner();
+        return;
+      }
+      // Pas de réponse : la même carte est relue toute seule après une courte pause.
+      showToast('Pas de réponse. Vérifiez internet, nouvel essai dans un instant…', 'error');
+      setScannerStatus('Nouvel essai…');
+      window.setTimeout(() => {
+        repeatGuard.forget();
+        resumeScanner();
+      }, 2500);
     }
   }
 

@@ -29,6 +29,8 @@ export type TrialCard = {
   visiteur: string;
   modifiee: number;
   expire: number;
+  /** Dernière carte Apple fabriquée : elle resservira tant que rien ne change. */
+  apple: { modifiee: number; pass: Promise<Buffer> } | null;
 };
 
 export const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -38,6 +40,7 @@ const MAX_TRIALS_PER_VISITOR = 8;
 /** Google n'affiche que 3 notifications par carte et par jour : la dernière est gardée pour le cadeau. */
 const GOOGLE_STAMP_NOTIFICATIONS = 2;
 const MAX_DEVICES = 5;
+const APPLE_PASS_CACHE_MS = 60_000;
 const trials = new Map<string, TrialCard>();
 
 export function getTrial(id: string): TrialCard | null {
@@ -71,11 +74,25 @@ async function readImage(dataUrl: unknown, format: 'png' | 'jpeg'): Promise<Buff
 
 const dataUrl = (image: Buffer, format: 'png' | 'jpeg') => `data:image/${format};base64,${image.toString('base64')}`;
 
-/** Adresse internet, e-mail ou numéro : une carte signée par Fidelopass ne doit pas pouvoir y envoyer quelqu'un. */
-export function hasContact(text: string): boolean {
-  const plain = text.normalize('NFKC');
-  return /:\/\/|www\.|@|[\p{L}\p{N}]{2,}[.。][\p{L}]{2,}/iu.test(plain) || /(?:\p{Nd}[\s().\-–/]*){8,}/u.test(plain);
+/** Carte envoyée par le navigateur, ramenée à ses longueurs normales. Null si elle est incomplète. */
+export function readTrialCard(raw: unknown): FirstCard | null {
+  const carte = parseFirstCard(JSON.stringify({ date: Date.now(), carte: raw }));
+  return carte?.pret && !carte.designer ? carte : null;
 }
+
+/**
+ * Adresse internet, e-mail ou numéro : une carte signée par Fidelopass ne doit pas pouvoir y envoyer quelqu'un.
+ * À n'appeler que sur un texte déjà coupé : le temps de calcul grandit vite avec la longueur.
+ */
+function textHasContact(text: string): boolean {
+  // Caractères invisibles et accents ajoutés servent à couper un mot en deux.
+  const plain = text.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu, '');
+  return /:\/\/|www\.|@|[\p{L}\p{N}-]{2,}[.。]\p{L}{2,}|[\p{L}\p{N}][.。]\p{L}{2,}\//iu.test(plain)
+    || /(?:\p{Nd}[^\p{L}\p{Nd}]*){8,}/u.test(plain);
+}
+
+/** Le nom et le cadeau sont lus séparément : leurs chiffres ne s'additionnent pas. */
+export const hasContact = ({ nom, recompense }: Pick<FirstCard, 'nom' | 'recompense'>) => textHasContact(nom) || textHasContact(recompense);
 
 /** Fait de la place : d'abord les essais du même visiteur, puis les plus anciens jamais ajoutés à un téléphone. */
 function makeRoom(visiteur: string) {
@@ -88,10 +105,8 @@ function makeRoom(visiteur: string) {
   }
 }
 
-/** Renvoie null si la carte est incomplète ou une image illisible. `logoPerso` : ce logo est le sien, pas ses initiales. */
-export async function createTrial(rawCarte: unknown, rawLogo: unknown, logoPerso: boolean, visiteur: string): Promise<TrialCard | null> {
-  const carte = parseFirstCard(JSON.stringify({ date: Date.now(), carte: rawCarte }));
-  if (!carte?.pret || carte.designer) return null;
+/** Renvoie null si une image est illisible. `logoPerso` : ce logo est le sien, pas ses initiales. */
+export async function createTrial(carte: FirstCard, rawLogo: unknown, logoPerso: boolean, visiteur: string): Promise<TrialCard | null> {
   const logo = await readImage(rawLogo, 'png');
   const photo = isPhoto(carte.banniere) ? await readImage(carte.banniere, 'jpeg') : null;
   if (!logo || (isPhoto(carte.banniere) && !photo)) return null;
@@ -106,7 +121,7 @@ export async function createTrial(rawCarte: unknown, rawLogo: unknown, logoPerso
     logo, photo,
     tampons: 0, recompenses: 0, ajouts: 0,
     appareils: new Map(), google: { demandee: false, ajoutee: false, notifications: 0 }, visiteur,
-    modifiee: now, expire: now + TRIAL_DURATION_MS,
+    modifiee: now, expire: now + TRIAL_DURATION_MS, apple: null,
   };
   trials.set(trial.id, trial);
   return trial;
@@ -136,13 +151,24 @@ function wallet(trial: TrialCard) {
   };
 }
 
+/** La fabrication est lente : au plus une par tampon et par minute, quel que soit le nombre de demandes. */
 export function trialApplePass(trial: TrialCard): Promise<Buffer> {
+  if (trial.apple?.modifiee === trial.modifiee) return trial.apple.pass;
   const { carte, client } = wallet(trial);
   const api = getPublicApiUrl();
-  return generateApplePass(carte, client, null, false, {
-    expiresAt: new Date(trial.expire),
-    webServiceUrl: api && `${api}/api/essai/apple`,
-  });
+  const made = {
+    modifiee: trial.modifiee,
+    pass: generateApplePass(carte, client, null, false, {
+      expiresAt: new Date(trial.expire),
+      webServiceUrl: api && `${api}/api/essai/apple`,
+    }),
+  };
+  trial.apple = made;
+  // Un échec ne doit pas resservir, et une carte pèse trop lourd pour rester en mémoire toute la journée.
+  const forget = () => { if (trial.apple === made) trial.apple = null; };
+  made.pass.catch(forget);
+  setTimeout(forget, APPLE_PASS_CACHE_MS).unref();
+  return made.pass;
 }
 
 function googleCard(trial: TrialCard): GoogleTrialCard {

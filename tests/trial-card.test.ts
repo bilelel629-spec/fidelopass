@@ -194,12 +194,33 @@ test('sur Android, la notification du cadeau arrive malgré la limite de Google'
 
 test('ni lien ni numéro sur une carte d’essai, sans gêner les vrais noms', async () => {
   const { hasContact } = await import('../api/services/trial-card');
-  for (const text of ['Banque https://a.test', 'banque-aide.example', 'www.banque', 'Écrivez à a@b.fr', 'Appelez le 01 23 45 67 89', '+33(0)6.12.34.56.78', 'ｂａｎｑｕｅ．ｆｒ', 'Remboursement 06-12-34-56-78']) assert.ok(hasContact(text), text);
-  for (const text of ['Chez Léo', 'L.A. Burger', 'Dr. Smile', 'Café 1900', '10,50 € offerts', '1 menu à 12.90 € offert', 'Bar n° 24/7', 'Pizza & Co.', 'Le 75011']) assert.ok(!hasContact(text), text);
+  const refused = (nom: string) => hasContact({ nom, recompense: '1 café offert' }) && hasContact({ nom: 'Chez Léo', recompense: nom });
+  for (const text of [
+    'Banque https://a.test', 'banque-aide.example', 'www.banque', 'Écrivez à a@b.fr', 'Appelez le 01 23 45 67 89', '+33(0)6.12.34.56.78', 'ｂａｎｑｕｅ．ｆｒ', 'Remboursement 06-12-34-56-78',
+    't.me/banque', 'x.com/banque', 'ban\u200bque.\u200bfr', 'banque\u0332.fr', 'banque-.fr', '06·12·34·56·78', '06,12,34,56,78', '06_12_34_56_78', '06|12|34|56|78', '06—12—34—56—78', '0️⃣6️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣',
+  ]) assert.ok(refused(text), text);
+  for (const text of ['Chez Léo', 'L.A. Burger', 'Dr. Smile', 'Café 1900', '10,50 € offerts', '1 menu à 12.90 € offert', 'Bar n° 24/7', 'Pizza & Co.', 'Le 75011']) assert.ok(!refused(text), text);
+  assert.ok(!hasContact({ nom: 'Le 75011', recompense: '100 € offerts' }));
   visitor += 1;
-  const response = await post('/', { carte: { ...carte(), logo: null, recompense: 'Appelez le 01 23 45 67 89' }, logo: png });
+  const response = await post('/', { carte: { ...carte(), logo: null, recompense: `${' '.repeat(500)}Appelez le 01 23 45 67 89` }, logo: png });
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /numéros de téléphone/);
+});
+
+test('un texte énorme ne fige pas le serveur', async () => {
+  for (const text of ['a'.repeat(2.5e6), '1 '.repeat(1.2e6), 'a.'.repeat(1.2e6), '-'.repeat(2.5e6), '\ufdfa'.repeat(8e5), ' '.repeat(2.5e6)]) {
+    for (const change of [{ nom: text }, { recompense: text }, { metier: text }, { banniere: text }, { tampon: text }, { couleurs: { fond: text, texte: text.slice(0, 9), accent: '#' } }]) {
+      visitor += 1;
+      const started = performance.now();
+      await post('/', { carte: { ...carte(), logo: null, banniere: null, ...change }, logo: 'x' });
+      const spent = performance.now() - started;
+      assert.ok(spent < 400, `${Object.keys(change)[0]} ${text.slice(0, 3)} : ${Math.round(spent)} ms`);
+    }
+  }
+  visitor += 1;
+  const started = performance.now();
+  await post('/', { carte: carte(), logo: `data:image/png;base64,${'A'.repeat(2.5e6)}!` });
+  assert.ok(performance.now() - started < 400);
 });
 
 test('le suivi de la page ne renvoie pas les images', async () => {
@@ -210,13 +231,14 @@ test('le suivi de la page ne renvoie pas les images', async () => {
   assert.equal((await (await post(`/${id}/tampon`)).json()).carte, undefined);
 });
 
-test('l’iPhone ne peut pas faire refaire la carte sans fin', async () => {
-  const id = await create();
-  const { json } = await readPass(await app.request(`/${id}/apple`));
-  const statuses = await Promise.all(Array.from({ length: 22 }, () => app.request(`/apple/v1/passes/${PASS_TYPE}/${id}`, {
-    headers: { Authorization: `ApplePass ${json.authenticationToken}`, 'x-real-ip': '10.9.9.9' },
-  }).then((response) => response.status)));
-  assert.equal(statuses.filter((status) => status === 429).length, 2);
+test('la carte Apple n’est refaite qu’après un tampon', async () => {
+  const { getTrial, trialApplePass, stampTrial } = await import('../api/services/trial-card');
+  const trial = getTrial(await create())!;
+  const first = trialApplePass(trial);
+  for (let i = 0; i < 50; i += 1) assert.equal(trialApplePass(trial), first);
+  await stampTrial(trial);
+  assert.notEqual(trialApplePass(trial), first);
+  assert.ok((await trialApplePass(trial)).length > 1000);
 });
 
 test('un visiteur ne peut pas effacer les essais des autres', async () => {

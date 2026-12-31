@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { timingSafeEqual } from 'node:crypto';
 import { clientIp, rateLimit } from '../middleware/rate-limit';
 import {
-  createTrial, getTrial, hasContact, isAdded, registerDevice, stampTrial, trialApplePass, trialGoogleUrl, trialsOnDevice, type TrialCard,
+  createTrial, getTrial, hasContact, isAdded, readTrialCard, registerDevice, stampTrial, trialApplePass, trialGoogleUrl, trialsOnDevice, type TrialCard,
 } from '../services/trial-card';
 import type { ApiEnv } from '../types';
 
@@ -30,10 +30,11 @@ trialCardRoutes.post('/', rateLimit(20, 10 * 60_000), bodyLimit({
   onError: (c) => c.json({ error: 'Vos images sont trop lourdes.' }, 413),
 }), async (c) => {
   const body = await c.req.json().catch(() => null);
-  if (hasContact(`${body?.carte?.nom ?? ''}\n${body?.carte?.recompense ?? ''}`)) {
+  const carte = readTrialCard(body?.carte);
+  if (carte && hasContact(carte)) {
     return c.json({ error: 'Pour l’essai, retirez les adresses internet et les numéros de téléphone du nom et du cadeau.' }, 400);
   }
-  const trial = await createTrial(body?.carte, body?.logo, body?.logo_perso === true, clientIp(c));
+  const trial = carte && await createTrial(carte, body?.logo, body?.logo_perso === true, clientIp(c));
   if (!trial) return c.json({ error: 'Votre carte est incomplète ou une image ne peut pas être lue.' }, 400);
   return c.json({ id: trial.id }, 201);
 });
@@ -73,7 +74,7 @@ trialCardRoutes.get('/apple/v1/devices/:device/registrations/:passType', (c) => 
   });
 });
 
-trialCardRoutes.get('/apple/v1/passes/:passType/:serial', rateLimit(20, 60_000), async (c) => {
+trialCardRoutes.get('/apple/v1/passes/:passType/:serial', async (c) => {
   const trial = passTrial(c);
   if (!trial) return c.body(null, 401);
   const since = Date.parse(c.req.header('If-Modified-Since') ?? '');

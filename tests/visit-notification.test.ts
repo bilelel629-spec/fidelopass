@@ -24,6 +24,12 @@ test('la récompense est annoncée une fois, puis seulement rappelée', () => {
   assert.match(add(points, [90], [10, 3], 220).body, /À vous : 3 × 1 menu\./);
 });
 
+test('un texte trop long est coupé sans abîmer un emoji', () => {
+  const { body } = add({ ...stamps, recompense_description: `${'a'.repeat(78)}🎁🎁🎁` }, [3], [4]);
+  assert.match(body, /a🎁…\.$/u);
+  assert.ok(body.isWellFormed());
+});
+
 test('plusieurs récompenses : chaque palier est annoncé quand il est atteint', () => {
   assert.match(add(tiers, [40], [60], 20).body, /À vous : Une boisson\./);
   assert.deepEqual(add(tiers, [60], [70], 10), { titre: '🎉 10 points ajoutés !', body: 'Merci Marie ! Vous avez 70 points. 🎁 À utiliser : Une boisson.' });
@@ -84,7 +90,7 @@ test('une carte complète, passage après passage : le même message sur les deu
     assert.ok(response.ok, await response.text());
     await settle();
   }
-  assert.deepEqual(sent.map((item) => item.title), ['🎉 Nouveau tampon !', '🎁 Récompense gagnée !', '🎉 Nouveau tampon !', '🎉 Nouveau tampon !', '✅ Récompense utilisée']);
+  assert.deepEqual(sent.map((item) => item.title), ['🎉 Nouveau tampon !', '🎁 Récompense gagnée !', '🎉 Nouveau tampon !', '🎉 Nouveau tampon !', '✅ Récompense utilisée'].map((title) => `Café Léo · ${title}`));
   assert.ok(sent.every((item) => item.endpoint.endsWith('/marie')));
   assert.match(sent[3]!.body, /2\/10.*À utiliser : 1 café offert/);
 });

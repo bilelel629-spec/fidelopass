@@ -412,8 +412,9 @@ export async function generateApplePass(
   }
 
   // Géolocalisation
-  const latitude = Number(carte.commerces.latitude);
-  const longitude = Number(carte.commerces.longitude);
+  // Sans adresse, `Number(null)` donnerait 0 : un point au large de l'Afrique.
+  const latitude = Number(carte.commerces.latitude ?? NaN);
+  const longitude = Number(carte.commerces.longitude ?? NaN);
   const maxDistance = Number(carte.commerces.rayon_geo);
   if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
     passJson.locations = [{

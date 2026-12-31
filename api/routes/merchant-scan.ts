@@ -402,7 +402,7 @@ async function handleAddPoint(c: Context) {
   };
   const visitMessage = buildVisitMessage(safeClient.cartes, safeClient, updatedClient, { kind: 'ajout', valeur });
   void updateWalletsAfterScan(db, safeClient, updatedClient, visitMessage);
-  void sendVisitWebPush(db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
+  void sendVisitWebPush(db, safeClient.id, safeClient.cartes, visitMessage);
 
   return c.json({
     success: true,
@@ -522,7 +522,7 @@ async function handleUseReward(c: Context) {
   };
   const visitMessage = buildVisitMessage(safeClient.cartes, safeClient, updatedClient, { kind: 'recompense', recompense: selectedPointReward?.recompense });
   void updateWalletsAfterScan(db, safeClient, updatedClient, visitMessage);
-  void sendVisitWebPush(db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
+  void sendVisitWebPush(db, safeClient.id, safeClient.cartes, visitMessage);
 
   return c.json({
     success: true,

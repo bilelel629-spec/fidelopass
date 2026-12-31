@@ -321,7 +321,7 @@ connectRoutes.post('/scan', async (c) => {
     // La caisse n'attend pas Apple et Google : le passage est déjà enregistré.
     if (!result.replayed) {
       const visitMessage = buildVisitMessage(client.cartes, client, updated, mode === 'redeem' ? { kind: 'recompense' } : { kind: 'ajout', valeur: 1 });
-      void sendVisitWebPush(db, client.id, client.cartes.logo_url, visitMessage);
+      void sendVisitWebPush(db, client.id, client.cartes, visitMessage);
       void updateWalletsAfterScannerTransaction(db, client, updated, visitMessage)
         .catch((error) => console.error('[connect wallet]', error));
     }

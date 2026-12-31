@@ -128,8 +128,9 @@ function getVipText(carte: CarteData): string | null {
 }
 
 function getMerchantLocations(carte: CarteData): Array<{ latitude: number; longitude: number }> | undefined {
-  const latitude = Number(carte.commerces.latitude);
-  const longitude = Number(carte.commerces.longitude);
+  // Sans adresse, `Number(null)` donnerait 0 : un point au large de l'Afrique.
+  const latitude = Number(carte.commerces.latitude ?? NaN);
+  const longitude = Number(carte.commerces.longitude ?? NaN);
 
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return undefined;

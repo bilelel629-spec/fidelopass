@@ -851,7 +851,7 @@ scannersRoutes.post('/transactions', async (c) => {
     safeClient.cartes, safeClient, updatedClient,
     parsed.data.type === 'recompense' ? { kind: 'recompense', recompense: usedReward } : { kind: 'ajout', valeur: parsed.data.valeur },
   );
-  if (visitMessage) void sendVisitWebPush(scannerContext.db, safeClient.id, safeClient.cartes.logo_url, visitMessage);
+  if (visitMessage) void sendVisitWebPush(scannerContext.db, safeClient.id, safeClient.cartes, visitMessage);
   const wallet_update_results = await updateWalletsAfterScannerTransaction(scannerContext.db, safeClient, updatedClient, visitMessage);
 
   return c.json({

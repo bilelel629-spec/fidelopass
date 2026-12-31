@@ -114,6 +114,8 @@ transactionsRoutes.post('/', async (c) => {
 
   const carte = (client as typeof client & {
     cartes: {
+      nom?: string | null;
+      logo_url?: string | null;
       type: string;
       tampons_total: number;
       points_recompense: number;
@@ -244,7 +246,7 @@ transactionsRoutes.post('/', async (c) => {
     carte, client, updatedClient,
     parsed.data.type === 'recompense' ? { kind: 'recompense', recompense: usedPointRewardLabel } : { kind: 'ajout', valeur: parsed.data.valeur },
   );
-  if (visitMessage) void sendVisitWebPush(db, client.id, carte.logo_url as string | null, visitMessage);
+  if (visitMessage) void sendVisitWebPush(db, client.id, carte, visitMessage);
 
   if (client.google_pass_id) {
     if (visitMessage) {

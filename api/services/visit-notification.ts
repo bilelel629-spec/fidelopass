@@ -12,7 +12,11 @@ type Balance = LoyaltyClientLike & { nom?: string | null };
 type Change = { kind: 'ajout'; valeur: number } | { kind: 'recompense'; recompense?: string | null };
 export type VisitMessage = { titre: string; body: string };
 
-const short = (text: string) => (text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text);
+/** Coupe par caractère entier : `slice` abîmerait un emoji. */
+function short(text: string): string {
+  const characters = Array.from(text);
+  return characters.length > 80 ? `${characters.slice(0, 79).join('').trimEnd()}…` : text;
+}
 
 /**
  * Ce que le client reçoit après un passage, quel que soit le scanner utilisé par le commerçant.
@@ -52,11 +56,14 @@ export function buildVisitMessage(carte: LoyaltyCarteLike, before: Balance, afte
   };
 }
 
-/** Notification des clients qui ont la carte dans leur navigateur. Ne bloque jamais la caisse. */
+/**
+ * Notification des clients qui ont la carte dans leur navigateur. Ne bloque jamais la caisse.
+ * Le nom de la carte est dans le titre : contrairement à Apple et Google, le navigateur ne l'affiche pas.
+ */
 export async function sendVisitWebPush(
   db: ReturnType<typeof createServiceClient>,
   clientId: string,
-  logoUrl: string | null | undefined,
+  carte: { nom?: string | null; logo_url?: string | null },
   message: VisitMessage,
 ): Promise<void> {
   try {
@@ -68,12 +75,13 @@ export async function sendVisitWebPush(
     if (!data?.length) return;
 
     const siteUrl = getPublicSiteUrl();
+    const nom = short(carte.nom?.trim() ?? '');
     const result = await sendPersonalizedPushNotifications(data.map((row) => ({
       endpoint: row.endpoint,
       p256dh: row.p256dh,
       auth: row.auth,
       clickUrl: `${siteUrl}/carte/${row.carte_id}/web?client=${row.client_id}`,
-    })), message.titre, message.body, logoUrl ?? undefined);
+    })), nom ? `${nom} · ${message.titre}` : message.titre, message.body, carte.logo_url ?? undefined);
 
     const now = new Date().toISOString();
     const update = (endpoints: string[], values: Record<string, unknown>) => (endpoints.length

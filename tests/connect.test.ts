@@ -14,6 +14,7 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
   const point = 'point-fixture';
   const lookups: string[] = [];
   const applied: Array<Record<string, unknown>> = [];
+  let notified = 0;
   const answers: Array<Record<string, unknown>> = [];
   let revoked = false;
   let activePoint = true;
@@ -30,6 +31,8 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
     if (url.pathname === '/rest/v1/rpc/connect_apply') {
       applied.push(JSON.parse(raw));
       body = answers.shift() ?? { status: 'ok', tampons_actuels: 4, recompenses_obtenues: 0, rewards_earned: 0, replayed: false };
+    } else if (url.pathname === '/rest/v1/web_push_subscriptions') {
+      notified += 1;
     } else if (url.pathname === '/rest/v1/connect_terminals') {
       if (request.method === 'PATCH') {
         response.writeHead(204).end();
@@ -146,6 +149,10 @@ test('Connect reads every card format and stays inside its shop', async (t) => {
   assert.equal((await (await scan('FID-DEADBEEF', { mode: 'stamp' })).json()).data.status, 'duplicate');
   answers.push({ status: 'no_reward' });
   assert.equal((await (await scan('FID-DEADBEEF', { mode: 'redeem' })).json()).code, 'NO_REWARD_AVAILABLE');
+  answers.push({ status: 'ok', tampons_actuels: 4, recompenses_obtenues: 0, rewards_earned: 0, replayed: true });
+  assert.equal((await scan('FID-DEADBEEF', { mode: 'stamp' })).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(notified, 2, 'le client est prévenu une fois par passage enregistré, jamais pour un renvoi ou un refus');
 
   cardType = 'points';
   applied.length = 0;

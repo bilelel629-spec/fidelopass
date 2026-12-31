@@ -5,12 +5,13 @@
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
-    // L'identifiant de paiement reste privé : il n'est jamais transmis à Google.
-    const pageUrl = new URL(window.location.href);
-    if (pageUrl.searchParams.has('session_id')) {
-      pageUrl.searchParams.delete('session_id');
-      window.gtag('set', { page_location: pageUrl.href });
+    // Google ne reçoit que la page et l'origine de la publicité : ni e-mail, ni code de connexion, ni identifiant de paiement.
+    const params = new URLSearchParams(window.location.search);
+    const pageUrl = new URL(window.location.pathname, window.location.origin);
+    for (const nom of ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+      if (params.has(nom)) pageUrl.searchParams.set(nom, params.get(nom));
     }
+    window.gtag('set', { page_location: pageUrl.href, page_referrer: document.referrer.split(/[?#]/)[0] });
     window.gtag('config', 'AW-18226371029');
 
     const googleTag = document.createElement('script');

@@ -20,13 +20,6 @@ let fake: Awaited<ReturnType<typeof fakeSupabase>>;
 before(async () => {
   fake = await fakeSupabase(tables, [{ id: owner, email: 'leo@example.test', email_confirmed_at: '2026-01-01T00:00:00Z' }], { owner });
   fake.persist = true;
-  // Même calcul que la fonction de la base pour un retrait simple.
-  fake.rpc.adjust_client_score_atomic = (args) => {
-    const row = tables.clients!.find((item) => item.id === args.p_client_id)!;
-    const key = args.p_score_type === 'points' ? 'points_actuels' : 'tampons_actuels';
-    row[key] = Math.max(0, row[key] + args.p_delta);
-    return { points_actuels: row.points_actuels, tampons_actuels: row.tampons_actuels, recompenses_obtenues: row.recompenses_obtenues };
-  };
   const [{ clientsRoutes }, { transactionsRoutes }] = await Promise.all([import('../api/routes/clients'), import('../api/routes/transactions')]);
   app = new Hono().route('/clients', clientsRoutes).route('/transactions', transactionsRoutes) as Hono;
 });
@@ -80,6 +73,20 @@ test('même correction en points, sans descendre sous une seule récompense', as
   assert.equal((await adjust(3, { delta: -200, reprendre_recompense: true })).status, 400);
 });
 
+test('un ancien solde resté au seuil rend sa récompense, sans en offrir une deuxième', async () => {
+  Object.assign(tables.clients![0], { tampons_actuels: 10, recompenses_obtenues: 1 });
+  assert.equal((await adjust(1, { delta: -1 })).body.code, 'REWARD_TAKEN_BACK');
+  assert.equal((await adjust(1, { delta: -1, reprendre_recompense: true })).status, 200);
+  assert.deepEqual(balance(1), [0, 9, 0]);
+});
+
+test('deux retraits en même temps ne retirent jamais plus que ce que dit l’historique', async () => {
+  const results = await Promise.all([adjust(1, { delta: -2 }), adjust(1, { delta: -2 })]);
+  const accepted = results.filter((result) => result.status === 200).length;
+  assert.equal(accepted, 1);
+  assert.deepEqual([balance(1), tables.transactions!.length], [[0, 1, 0], 1]);
+});
+
 test('le client d’un autre commerce reste intouchable', async () => {
   assert.equal((await adjust(4, { delta: -1 })).status, 404);
   assert.deepEqual(balance(4), [0, 3, 0]);
@@ -108,6 +115,7 @@ test('l’historique se filtre, se limite et dit s’il en reste', async () => {
   assert.deepEqual(await list('famille=ajouts&limit=1&offset=1'), [200, 't4', false]);
   assert.deepEqual(await list('famille=corrections'), [200, 't2', false]);
   assert.deepEqual(await list(`client_id=${id(2)}`), [200, 't3,t4', false]);
+  assert.equal((await list('famille=constructor'))[0], 200);
   assert.equal((await list('client_id=x'))[0], 400);
 });
 

@@ -13,8 +13,6 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     persist: false,
     /** Renvoie une erreur de base pour refuser cette écriture. */
     refuse: (_write: Write): { code: string; message: string } | null => null,
-    /** Fonctions de la base appelées par leur nom. */
-    rpc: {} as Record<string, (args: Row) => unknown>,
     /** Lectures demandées, filtres compris. */
     reads: [] as { table: string; query: URLSearchParams }[],
     close: () => { server.close(); } };
@@ -42,7 +40,6 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     const table = url.pathname.replace('/rest/v1/', '');
     const refused = method === 'GET' || method === 'HEAD' ? null : state.refuse({ method, path: table, body });
     if (refused) return send(refused.code === '23505' ? 409 : 400, refused);
-    if (table.startsWith('rpc/') && state.rpc[table.slice(4)]) return send(200, state.rpc[table.slice(4)]!(body));
     if (method === 'GET') state.reads.push({ table, query: url.searchParams });
     let rows: Row[];
     if (method === 'POST') {

@@ -149,7 +149,8 @@ export type ScoreRemoval =
  * et une récompense a été donnée : la corriger, c'est reprendre cette récompense.
  */
 export function planScoreRemoval(carte: LoyaltyCarteLike, client: LoyaltyClientLike, amount: number): ScoreRemoval {
-  const score = getActiveScore(carte, client);
+  // Un ancien solde resté au seuil (10/10 avec sa récompense) compte déjà cette récompense.
+  const score = normalizeLegacyScore(carte, client);
   const rewards = asPositiveInteger(client.recompenses_obtenues);
   if (amount <= score) return { ok: true, newScore: score - amount, rewards, takesRewardBack: false };
   const reopened = score + getProgramThreshold(carte);

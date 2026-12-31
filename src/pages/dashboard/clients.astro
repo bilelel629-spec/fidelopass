@@ -41,6 +41,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         <p id="sheet-next" class="mt-2 text-sm text-slate-700"></p>
       </div>
 
+      <button id="sheet-retry" type="button" class="btn-secondary mt-3 hidden w-full px-4 py-3 text-sm">Relire le solde</button>
       <div id="sheet-rewards" class="mt-3 space-y-2"></div>
 
       <div id="sheet-confirm" class="mt-3 hidden rounded-2xl border border-amber-300 bg-amber-50 p-4">
@@ -112,6 +113,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   let page = 0;
   let busy = false;
   let changed = false;
+  /** Vrai quand le solde affiché vient d'être lu sur le serveur : sans cela, on ne modifie rien. */
+  let fresh = false;
   let listRequest = 0;
   let confirmAction: (() => Promise<void>) | null = null;
 
@@ -233,9 +236,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     $('sheet-since').textContent = [
       since && !Number.isNaN(since.getTime()) ? `Client depuis le ${since.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
     ].join('');
-    $('sheet-balance').textContent = progressText(card);
-    $('sheet-bar').style.width = `${Math.min(100, Math.round((card.progress.current / Math.max(1, card.progress.goal)) * 100))}%`;
-    $('sheet-next').textContent = nextRewardText(card);
+    $('sheet-balance').textContent = fresh ? progressText(card) : 'Lecture du solde...';
+    $('sheet-correct').classList.toggle('hidden', !fresh);
+    $('sheet-rewards').classList.toggle('hidden', !fresh);
+    $('sheet-bar').style.width = !fresh ? '0' : `${Math.min(100, Math.round((card.progress.current / Math.max(1, card.progress.goal)) * 100))}%`;
+    $('sheet-next').textContent = fresh ? nextRewardText(card) : '';
     $('correct-label').textContent = card.carte.type === 'points' ? 'Nombre de points' : 'Nombre de tampons';
 
     $('sheet-rewards').replaceChildren(...availableRewards(card).map((reward) => {
@@ -247,6 +252,31 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       return button;
     }));
   }
+
+  /** La liste peut dater de plusieurs minutes, et un passage en caisse a pu changer le solde. */
+  async function refreshSheet(customer: Customer): Promise<void> {
+    fresh = false;
+    $('sheet-retry').classList.add('hidden');
+    renderSheet(customer);
+    void loadHistory(customer);
+    try {
+      const res = await authFetch(`/api/clients/${customer.id}`);
+      if (!res.ok) throw new Error();
+      const { data } = await res.json() as { data: Customer };
+      const before = `${customer.points_actuels}/${customer.tampons_actuels}/${customer.recompenses_obtenues}`;
+      Object.assign(customer, data);
+      if (before !== `${data.points_actuels}/${data.tampons_actuels}/${data.recompenses_obtenues}`) changed = true;
+      if (selected !== customer) return;
+      fresh = true;
+      renderSheet(customer);
+    } catch {
+      if (selected !== customer) return;
+      $('sheet-balance').textContent = 'Solde non lu';
+      $('sheet-next').textContent = 'Vérifiez internet, puis relisez le solde.';
+      $('sheet-retry').classList.remove('hidden');
+    }
+  }
+  $('sheet-retry').addEventListener('click', () => { if (selected) void refreshSheet(selected); });
 
   async function loadHistory(customer: Customer) {
     const box = $('sheet-history');
@@ -277,11 +307,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     $<HTMLDetailsElement>('sheet-correct').open = false;
     $<HTMLInputElement>('correct-value').value = '1';
     $('sheet-history').innerHTML = '<p class="py-3 text-sm text-slate-600">Chargement...</p>';
-    renderSheet(customer);
+    void refreshSheet(customer);
     sheet.showModal();
     sheet.scrollTop = 0;
     $('sheet-name').focus();
-    void loadHistory(customer);
   }
 
   sheet.addEventListener('close', () => {
@@ -332,7 +361,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       closeConfirm();
       showStatus($('sheet-status'), answered && error instanceof Error
         ? error.message
-        : 'Pas de réponse. Fermez puis rouvrez la fiche pour voir le vrai solde avant de recommencer.', false);
+        : 'Pas de réponse : la modification a peut-être été faite. Vérifiez le solde relu ci-dessus avant de recommencer.', false);
+      void refreshSheet(customer);
     } finally {
       busy = false;
     }
@@ -357,7 +387,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   }
 
   function correct(direction: 1 | -1) {
-    if (!selected || busy) return;
+    if (!selected || busy || !fresh) return;
     const input = $<HTMLInputElement>('correct-value');
     const value = Number(input.value);
     if (!Number.isInteger(value) || value < 1 || value > 1000) {

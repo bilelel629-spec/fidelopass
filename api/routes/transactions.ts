@@ -104,7 +104,8 @@ transactionsRoutes.get('/', async (c) => {
   const userId = c.get('userId') as string;
   const limit = Math.min(Math.max(1, parseInt(c.req.query('limit') ?? '50') || 50), 200);
   const offset = Math.max(0, parseInt(c.req.query('offset') ?? '0') || 0);
-  const types = HISTORY_FAMILIES[c.req.query('famille') ?? ''];
+  const family = c.req.query('famille') ?? '';
+  const types = Object.hasOwn(HISTORY_FAMILIES, family) ? HISTORY_FAMILIES[family] : null;
   const clientId = c.req.query('client_id');
   if (clientId && !z.string().uuid().safeParse(clientId).success) return c.json({ error: 'Client invalide' }, 400);
   const db = createServiceClient();

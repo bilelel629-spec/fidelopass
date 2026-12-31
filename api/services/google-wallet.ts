@@ -204,7 +204,11 @@ async function getAuthClient(): Promise<HttpRequester> {
   return cachedAuthClient;
 }
 
-export async function upsertLoyaltyClass(carte: CarteData): Promise<string> {
+/**
+ * PUT remplace toute la carte chez Google, PATCH ne touche qu'aux champs envoyés.
+ * Après un passage, la position du commerce n'est pas toujours chargée : elle ne doit pas être effacée.
+ */
+export async function upsertLoyaltyClass(carte: CarteData, method: 'PUT' | 'PATCH' = 'PUT'): Promise<string> {
   const issuerId = getIssuerId();
   const classId = `${issuerId}.carte_${carte.id}`;
   const authClient = await getAuthClient();
@@ -244,11 +248,11 @@ export async function upsertLoyaltyClass(carte: CarteData): Promise<string> {
 
   const requester = authClient as unknown as HttpRequester;
 
-  // PUT (upsert). Si 404 → POST (création initiale). Tout autre code est propagé.
+  // Si 404 → POST (création initiale). Tout autre code est propagé.
   try {
     await withTimeout(requester.request({
       url: `${GOOGLE_WALLET_API}/loyaltyClass/${classId}`,
-      method: 'PUT',
+      method,
       data: classData,
     }), GOOGLE_WALLET_TIMEOUT_MS);
   } catch (err: unknown) {
@@ -382,7 +386,7 @@ export async function updateGooglePassObject(
   client: ClientData,
 ): Promise<void> {
   // Propage logo/couleur/nom dans la classe en arrière-plan — ne bloque pas le PATCH score.
-  upsertLoyaltyClass(carte).catch((err) =>
+  upsertLoyaltyClass(carte, 'PATCH').catch((err) =>
     console.error('[Google Wallet] upsertLoyaltyClass échec lors de la mise à jour:', err),
   );
 

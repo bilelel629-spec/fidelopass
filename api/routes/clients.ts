@@ -450,7 +450,8 @@ clientsRoutes.patch('/:id/adjust', authMiddleware, paidMiddleware, async (c) => 
   }
 
   let updated: { points_actuels: number; tampons_actuels: number; recompenses_obtenues: number };
-  if (removal?.ok && removal.takesRewardBack) {
+  if (removal?.ok) {
+    // Refusé si le solde a bougé entre-temps : ni double retrait, ni historique faux.
     const { data: updateData, error: updateError } = await db
       .from('clients')
       .update({

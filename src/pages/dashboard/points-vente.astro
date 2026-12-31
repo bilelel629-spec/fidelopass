@@ -1,114 +1,55 @@
 ---
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
+
+const alerte = 'hidden rounded-xl border px-4 py-3 text-sm';
 ---
 
 <DashboardLayout title="Points de vente — Fidelopass" activeNav="points-vente">
-  <div class="mb-6">
-    <p class="dashboard-kicker">Multi-sites</p>
-    <h1 class="dashboard-title">Gérer vos points de vente</h1>
-    <p class="dashboard-subtitle">Plan Pro: jusqu’à 3 points de vente, chacun avec son propre nom affiché côté client, sa carte et son adresse.</p>
-  </div>
+  <div class="mx-auto max-w-3xl">
+    <h1 class="font-display text-2xl font-extrabold text-slate-950 sm:text-3xl">Points de vente</h1>
+    <p class="mt-1 text-slate-600">Un point de vente par adresse. Chacun a sa carte, son affiche, ses clients et ses notifications.</p>
 
-  <div class="card dashboard-panel mb-6 border-sky-100 bg-gradient-to-br from-sky-50 via-white to-indigo-50/70 p-5">
-    <div class="grid gap-4 lg:grid-cols-3">
-      <div>
-        <p class="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-sky-700/70">Principe</p>
-        <p class="mt-2 text-sm font-bold text-slate-900">1 point de vente = 1 carte indépendante</p>
-        <p class="mt-1 text-xs leading-5 text-slate-600">Chaque lieu peut avoir son nom, son adresse, sa bannière, son QR et ses notifications.</p>
-      </div>
-      <div>
-        <p class="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-violet-700/70">Plan Pro</p>
-        <p class="mt-2 text-sm font-bold text-slate-900">Idéal pour plusieurs commerces</p>
-        <p class="mt-1 text-xs leading-5 text-slate-600">Vous pouvez gérer jusqu’à 3 lieux inclus, même avec des marques différentes.</p>
-      </div>
-      <div>
-        <p class="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-emerald-700/70">Usage</p>
-        <p class="mt-2 text-sm font-bold text-slate-900">Sélectionnez le lieu actif</p>
-        <p class="mt-1 text-xs leading-5 text-slate-600">Toute modification dans Ma carte ou Notifications s’applique au point de vente sélectionné.</p>
-      </div>
+    <div id="ajoute" class="mt-5 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-5" role="status">
+      <p id="ajoute-texte" class="font-bold text-emerald-950"></p>
+      <button id="creer-carte" type="button" class="btn-primary mt-3 px-5 py-3 text-sm">Créer sa carte</button>
     </div>
-  </div>
+    <p id="etat" class={`${alerte} mt-5`} role="status"></p>
 
-  <div class="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-    <section class="card dashboard-panel p-6">
-      <div class="mb-4 flex items-center justify-between gap-4">
-        <div>
-          <h2 class="font-display text-xl font-bold text-slate-900">Vos points de vente</h2>
-          <p class="mt-1 text-sm text-slate-500">Sélectionnez le point actif pour personnaliser sa carte et envoyer ses notifications.</p>
-        </div>
-        <span id="points-vente-usage-badge" class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">Chargement...</span>
-      </div>
-      <div id="points-vente-list" class="space-y-3">
-        <p class="text-sm text-slate-500">Chargement...</p>
-      </div>
-    </section>
+    <div id="liste" class="mt-5 space-y-4"><p class="text-slate-600">Chargement…</p></div>
 
-    <section class="card dashboard-panel p-6">
-      <h2 class="font-display text-xl font-bold text-slate-900">Ajouter un point de vente</h2>
-      <p class="mt-1 text-sm text-slate-500">Ajoutez une adresse supplémentaire dans la limite de votre plan.</p>
-      <form id="add-point-vente-form" class="mt-4 space-y-3">
-        <div>
-          <label class="label" for="new-point-nom">Nom affiché du commerce (pour ce lieu)</label>
-          <input id="new-point-nom" type="text" class="input" placeholder="Ex: BLF Lyon, SomStar Marseille, Studio Nova" required />
-        </div>
-        <div>
-          <label class="label" for="new-point-adresse">Adresse</label>
-          <input id="new-point-adresse" type="text" class="input" placeholder="Ex: 12 rue du Marché, Paris" />
-        </div>
-        <div>
-          <label class="label" for="new-point-rayon">Rayon géolocalisation (m)</label>
-          <input id="new-point-rayon" type="number" min="100" max="50000" value="1000" class="input" />
-        </div>
-        <div id="add-point-vente-error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-        <div id="add-point-vente-success" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"></div>
-        <button type="submit" id="add-point-vente-btn" class="btn-primary w-full py-3">Ajouter ce point de vente</button>
-      </form>
-    </section>
-  </div>
-
-  <div id="edit-point-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-    <button id="edit-point-backdrop" type="button" class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]"></button>
-    <div class="relative w-full max-w-lg rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-[0_32px_80px_-24px_rgba(15,23,42,0.35)]">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="font-display text-xl font-bold text-slate-900">Modifier le point de vente</h3>
-        <button id="edit-point-close" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Fermer</button>
-      </div>
-      <form id="edit-point-form" class="space-y-3">
-        <input id="edit-point-id" type="hidden" />
-        <div>
-          <label class="label" for="edit-point-nom">Nom affiché du commerce</label>
-          <input id="edit-point-nom" type="text" class="input" required />
-        </div>
-        <div>
-          <label class="label" for="edit-point-adresse">Adresse</label>
-          <input id="edit-point-adresse" type="text" class="input" />
-        </div>
-        <div>
-          <label class="label" for="edit-point-rayon">Rayon géolocalisation (m)</label>
-          <input id="edit-point-rayon" type="number" min="100" max="50000" class="input" />
-        </div>
-        <div id="edit-point-error" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-        <div class="flex gap-2">
-          <button type="submit" id="edit-point-submit" class="btn-primary flex-1 py-3">Enregistrer</button>
-          <button type="button" id="edit-point-cancel" class="btn-secondary flex-1 py-3">Annuler</button>
-        </div>
-      </form>
+    <button id="ajouter" type="button" class="mt-4 hidden min-h-14 w-full rounded-2xl border-2 border-dashed border-slate-300 bg-white/70 px-4 py-3 font-bold text-blue-700 transition hover:border-blue-400 hover:bg-blue-50"></button>
+    <div id="complet" class="mt-4 hidden rounded-2xl border border-slate-200 bg-white p-5">
+      <p id="complet-texte" class="text-sm leading-6 text-slate-700"></p>
+      <a href="/dashboard/parametres?tab=abonnement" class="btn-secondary mt-3 px-5 py-3 text-sm">Voir ma formule</a>
     </div>
-  </div>
 
-  <div id="archive-point-modal" class="hidden fixed inset-0 z-[55] flex items-center justify-center p-4">
-    <button id="archive-point-backdrop" type="button" class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]"></button>
-    <div class="relative w-full max-w-md rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-[0_32px_80px_-24px_rgba(15,23,42,0.35)]">
-      <h3 class="font-display text-xl font-bold text-slate-900">Archiver ce point de vente ?</h3>
-      <p id="archive-point-text" class="mt-2 text-sm text-slate-600">Ce point ne sera plus actif dans votre espace commerçant.</p>
-      <div id="archive-point-error" class="mt-4 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-      <div class="mt-5 grid grid-cols-2 gap-2">
-        <button type="button" id="archive-point-cancel" class="btn-secondary py-3">Annuler</button>
-        <button type="button" id="archive-point-confirm" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-700 transition hover:bg-red-100">
-          Archiver
-        </button>
+    <form id="fiche" class="card mt-4 hidden scroll-mt-20 p-5 sm:p-6" novalidate aria-labelledby="fiche-titre" autocomplete="off">
+      <h2 id="fiche-titre" tabindex="-1" class="font-display text-lg font-extrabold text-slate-950 outline-none"></h2>
+      <label class="label mt-4" for="nom">Nom</label>
+      <input id="nom" type="text" class="input" maxlength="255" placeholder="Chez Léo, gare" />
+      <label class="label mt-4" for="adresse">Adresse</label>
+      <input id="adresse" type="text" class="input" maxlength="500" placeholder="12 rue du Marché, Paris" />
+      <p class="mt-1 text-xs leading-5 text-slate-600">Écrivez le début, puis choisissez votre adresse dans la liste.</p>
+      <label class="label mt-4" for="distance">Montrer la carte aux clients qui passent à moins de</label>
+      <select id="distance" class="input"></select>
+      <p class="mt-1 text-xs leading-5 text-slate-600">Près de votre adresse, l’iPhone peut proposer la carte sur l’écran verrouillé.</p>
+      <label id="premier-bloc" class="mt-4 hidden min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-slate-800">
+        <input id="premier" type="checkbox" class="h-5 w-5 accent-blue-600" /> Ouvrir celui-ci quand je me connecte
+      </label>
+      <p id="fiche-erreur" class={`${alerte} mt-4 border-red-200 bg-red-50 text-red-700`} role="alert"></p>
+      <div class="mt-5 grid gap-2 sm:grid-cols-2">
+        <button id="enregistrer" type="submit" class="btn-primary py-3">Enregistrer</button>
+        <button id="annuler" type="button" class="btn-secondary py-3">Annuler</button>
       </div>
-    </div>
+      <button id="retirer" type="button" class="mt-3 hidden min-h-11 text-sm font-bold text-red-700 underline underline-offset-4">Retirer ce point de vente</button>
+      <div id="retirer-confirmer" class="mt-3 hidden rounded-2xl border border-red-200 bg-red-50 p-4">
+        <p id="retirer-texte" class="text-sm font-semibold leading-6 text-slate-900"></p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button id="retirer-non" type="button" class="btn-secondary py-3 text-sm">Annuler</button>
+          <button id="retirer-oui" type="button" class="min-h-11 rounded-xl bg-red-700 px-3 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60">Oui, retirer</button>
+        </div>
+      </div>
+    </form>
   </div>
 </DashboardLayout>
 
@@ -116,356 +57,242 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   import { clearAddressPayload, getAddressPayload, initAddressAutocomplete } from '../../lib/address-autocomplete';
   import { ACTIVE_POINT_VENTE_STORAGE_KEY, authFetch } from '../../lib/api';
 
-  type PointVente = {
-    id: string;
-    nom: string;
-    adresse: string | null;
-    rue?: string | null;
-    ville?: string | null;
-    code_postal?: string | null;
-    pays?: string | null;
-    latitude?: number | null;
-    longitude?: number | null;
-    rayon_geo: number | null;
-    principal: boolean;
-    actif: boolean;
-  };
+  type Point = { id: string; nom: string; adresse: string | null; latitude?: number | null; longitude?: number | null; rayon_geo: number | null; principal: boolean };
 
-  const listContainer = document.getElementById('points-vente-list') as HTMLDivElement;
-  const usageBadge = document.getElementById('points-vente-usage-badge') as HTMLSpanElement;
-  const addForm = document.getElementById('add-point-vente-form') as HTMLFormElement;
-  const addBtn = document.getElementById('add-point-vente-btn') as HTMLButtonElement;
-  const addError = document.getElementById('add-point-vente-error') as HTMLDivElement;
-  const addSuccess = document.getElementById('add-point-vente-success') as HTMLDivElement;
-  const editModal = document.getElementById('edit-point-modal') as HTMLDivElement;
-  const editBackdrop = document.getElementById('edit-point-backdrop') as HTMLButtonElement;
-  const editCloseBtn = document.getElementById('edit-point-close') as HTMLButtonElement;
-  const editCancelBtn = document.getElementById('edit-point-cancel') as HTMLButtonElement;
-  const editForm = document.getElementById('edit-point-form') as HTMLFormElement;
-  const editSubmitBtn = document.getElementById('edit-point-submit') as HTMLButtonElement;
-  const editError = document.getElementById('edit-point-error') as HTMLDivElement;
-  const editPointId = document.getElementById('edit-point-id') as HTMLInputElement;
-  const editPointNom = document.getElementById('edit-point-nom') as HTMLInputElement;
-  const editPointAdresse = document.getElementById('edit-point-adresse') as HTMLInputElement;
-  const editPointRayon = document.getElementById('edit-point-rayon') as HTMLInputElement;
-  const newPointNom = document.getElementById('new-point-nom') as HTMLInputElement;
-  const newPointAdresse = document.getElementById('new-point-adresse') as HTMLInputElement;
-  const archiveModal = document.getElementById('archive-point-modal') as HTMLDivElement;
-  const archiveBackdrop = document.getElementById('archive-point-backdrop') as HTMLButtonElement;
-  const archiveCancelBtn = document.getElementById('archive-point-cancel') as HTMLButtonElement;
-  const archiveConfirmBtn = document.getElementById('archive-point-confirm') as HTMLButtonElement;
-  const archiveText = document.getElementById('archive-point-text') as HTMLParagraphElement;
-  const archiveError = document.getElementById('archive-point-error') as HTMLDivElement;
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const show = (id: string, visible: boolean) => byId(id).classList.toggle('hidden', !visible);
+  const element = (tag: string, className: string, texte = '') => Object.assign(document.createElement(tag), { className, textContent: texte });
 
-  let selectedPointVenteId: string | null = null;
-  let pointsVente: PointVente[] = [];
-  let usage: { current: number; max: number; remaining: number } | null = null;
-  let archivePointId: string | null = null;
-  let suggestedPointName: string | null = null;
-  let newPointNameTouched = false;
+  const fiche = byId<HTMLFormElement>('fiche');
+  const nom = byId<HTMLInputElement>('nom');
+  const adresse = byId<HTMLInputElement>('adresse');
+  const distance = byId<HTMLSelectElement>('distance');
+  const premier = byId<HTMLInputElement>('premier');
+  let points: Point[] = [];
+  let gere: string | null = null;
+  let usage = { max: 1, remaining: 0 };
+  let plan = 'starter';
+  /** Point de vente ouvert dans la fiche ; null pour un ajout. */
+  let ouvert: Point | null = null;
+  let occupe = false;
 
-  initAddressAutocomplete({ input: newPointAdresse });
-  initAddressAutocomplete({ input: editPointAdresse });
-  newPointNom.addEventListener('input', () => {
-    newPointNameTouched = true;
-  });
+  initAddressAutocomplete({ input: adresse });
 
-  function escapeHtml(value: unknown) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    }[char] ?? char));
-  }
-
-  function toNonNegativeNumber(value: unknown, fallback = 0) {
-    const number = Number(value);
-    return Number.isFinite(number) && number >= 0 ? number : fallback;
-  }
-
-  function saveActivePointVente(pointVenteId: string | null) {
+  function remember(id: string | null) {
     try {
-      if (pointVenteId) window.localStorage.setItem(ACTIVE_POINT_VENTE_STORAGE_KEY, pointVenteId);
+      if (id) window.localStorage.setItem(ACTIVE_POINT_VENTE_STORAGE_KEY, id);
       else window.localStorage.removeItem(ACTIVE_POINT_VENTE_STORAGE_KEY);
-    } catch {
-      // best effort
-    }
+    } catch { /* navigation privée */ }
+  }
+  function manage(id: string, page: string) {
+    remember(id);
+    window.location.href = page;
+  }
+  function tell(texte: string, ok = true) {
+    const box = byId('etat');
+    box.textContent = texte;
+    show('etat', Boolean(texte));
+    ['border-emerald-200', 'bg-emerald-50', 'text-emerald-900'].forEach((name) => box.classList.toggle(name, ok));
+    ['border-amber-300', 'bg-amber-50', 'text-amber-900'].forEach((name) => box.classList.toggle(name, !ok));
+  }
+  function showError(texte = '') {
+    byId('fiche-erreur').textContent = texte;
+    show('fiche-erreur', Boolean(texte));
   }
 
-  function renderPointsVente() {
-    if (!pointsVente.length) {
-      listContainer.innerHTML = '<p class="text-sm text-slate-500">Aucun point de vente actif.</p>';
-      return;
-    }
+  async function request(path: string, method = 'GET', body?: unknown) {
+    const response = await authFetch(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(data.error ?? 'Une erreur est survenue. Réessayez.'), { status: response.status });
+    return data;
+  }
+  const reason = (error: unknown) => (error instanceof TypeError ? 'La connexion a échoué. Vérifiez internet, puis réessayez.' : (error as Error).message);
 
-    listContainer.innerHTML = pointsVente.map((point) => {
-      const isActive = point.id === selectedPointVenteId;
-      const radius = toNonNegativeNumber(point.rayon_geo, 1000);
-      return `
-        <article class="rounded-2xl border ${isActive ? 'border-sky-300 bg-sky-50/70' : 'border-slate-200 bg-white'} p-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-sm font-semibold text-slate-900">${escapeHtml(point.nom)}</p>
-              <p class="mt-1 text-xs text-slate-500">${escapeHtml(point.adresse ?? 'Adresse non renseignée')}</p>
-              <p class="mt-1 text-xs text-slate-500">Rayon: ${radius.toLocaleString('fr-FR')} m</p>
-            </div>
-            <div class="flex flex-col items-end gap-1.5">
-              ${point.principal ? '<span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-emerald-700">Principal</span>' : ''}
-              ${isActive ? '<span class="rounded-full border border-sky-200 bg-sky-100 px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-sky-700">Actif</span>' : ''}
-            </div>
-          </div>
+  // ── Liste ───────────────────────────────────────────────────────────
+  function card(point: Point) {
+    const several = points.length > 1;
+    const current = point.id === gere;
+    const article = element('article', `card p-5 ${several && current ? 'ring-2 ring-blue-600' : ''}`);
+    article.dataset.point = point.id;
+    const actions = element('div', 'mt-4 flex flex-wrap gap-2');
+    const button = (texte: string, style: string, action: () => void) => {
+      const el = element('button', `${style} px-5 py-3 text-sm`, texte) as HTMLButtonElement;
+      el.type = 'button';
+      el.addEventListener('click', action);
+      actions.append(el);
+    };
+    if (several && !current) button('Gérer celui-ci', 'btn-primary', () => manage(point.id, '/dashboard'));
+    button('Modifier', 'btn-secondary', () => openForm(point));
+    if (several && current) article.append(element('p', 'mb-1 text-sm font-bold text-blue-700', 'Vous gérez celui-ci en ce moment'));
+    article.append(
+      element('h2', 'break-words font-display text-lg font-extrabold text-slate-950', point.nom),
+      element('p', `mt-0.5 break-words text-sm ${point.adresse ? 'text-slate-600' : 'text-amber-800'}`, point.adresse || 'Adresse à ajouter'),
+      actions,
+    );
+    return article;
+  }
 
-          <div class="mt-3 flex flex-col gap-2">
-            <button type="button" data-action="activate" data-id="${escapeHtml(point.id)}" class="btn-primary w-full py-2.5 text-xs">
-              Utiliser ce point de vente
-            </button>
-            <button type="button" data-action="make-principal" data-id="${escapeHtml(point.id)}" class="btn-secondary w-full py-2.5 text-xs">
-              Définir comme principal
-            </button>
-            <div class="flex justify-end gap-4 mt-1">
-              <button type="button" data-action="edit" data-id="${escapeHtml(point.id)}" class="text-sm text-sky-600 hover:underline transition-colors">Modifier</button>
-              <button type="button" data-action="archive" data-id="${escapeHtml(point.id)}" class="text-sm text-red-500 hover:underline transition-colors">Archiver</button>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
-
-    listContainer.querySelectorAll('button[data-action]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const element = button as HTMLButtonElement;
-        const action = element.dataset.action;
-        const pointId = element.dataset.id;
-        if (!pointId) return;
-
-        if (action === 'activate') {
-          saveActivePointVente(pointId);
-          window.location.href = '/dashboard/carte';
-          return;
-        }
-
-        if (action === 'make-principal') {
-          await authFetch(`/api/commerces/points-vente/${encodeURIComponent(pointId)}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ principal: true }),
-          });
-          await loadPointsVente();
-          return;
-        }
-
-        if (action === 'edit') {
-          const current = pointsVente.find((point) => point.id === pointId);
-          if (!current) return;
-          openEditModal(current);
-          return;
-        }
-
-        if (action === 'archive') {
-          const current = pointsVente.find((point) => point.id === pointId);
-          if (!current) return;
-          openArchiveModal(current);
-        }
-      });
+  function render() {
+    closeForm();
+    byId('liste').replaceChildren(...points.map(card));
+    // Le menu garde sinon l'ancien nom, ou ignore celui qui vient d'être ajouté.
+    document.querySelectorAll<HTMLSelectElement>('#dashboard-point-vente-select, #dashboard-point-vente-select-mobile').forEach((select) => {
+      select.replaceChildren(...points.map((point) => new Option(point.nom, point.id, false, point.id === gere)));
     });
+    const left = usage.remaining;
+    byId('ajouter').replaceChildren('+ Ajouter un point de vente', element('span', 'block text-sm font-normal text-slate-600', `Encore ${left} possible${left > 1 ? 's' : ''}`));
+    show('ajouter', left > 0);
+    byId('complet-texte').textContent = plan === 'starter'
+      ? 'Votre formule comprend 1 point de vente. Avec la formule Pro, vous pouvez en avoir 3.'
+      : `Votre formule comprend ${usage.max} points de vente, et vous les utilisez tous.`;
+    show('complet', left <= 0);
   }
 
-  function openEditModal(point: PointVente) {
-    editError.classList.add('hidden');
-    editPointId.value = point.id;
-    editPointNom.value = point.nom;
-    editPointAdresse.value = point.adresse ?? '';
-    clearAddressPayload(editPointAdresse);
-    if (typeof point.latitude === 'number' && typeof point.longitude === 'number') {
-      editPointAdresse.dataset.latitude = String(point.latitude);
-      editPointAdresse.dataset.longitude = String(point.longitude);
-      editPointAdresse.dataset.rue = point.rue ?? '';
-      editPointAdresse.dataset.ville = point.ville ?? '';
-      editPointAdresse.dataset.codePostal = point.code_postal ?? '';
-      editPointAdresse.dataset.pays = point.pays ?? '';
-    }
-    editPointRayon.value = String(point.rayon_geo ?? 1000);
-    editModal.classList.remove('hidden');
-  }
-
-  function closeEditModal() {
-    editModal.classList.add('hidden');
-    editForm.reset();
-    editError.classList.add('hidden');
-  }
-
-  function openArchiveModal(point: PointVente) {
-    archivePointId = point.id;
-    archiveError.classList.add('hidden');
-    archiveText.textContent = `Le point de vente “${point.nom}” sera archivé. Vous pourrez toujours en créer un nouveau.`;
-    archiveModal.classList.remove('hidden');
-  }
-
-  function closeArchiveModal() {
-    archiveModal.classList.add('hidden');
-    archiveError.classList.add('hidden');
-    archivePointId = null;
-    archiveConfirmBtn.disabled = false;
-    archiveConfirmBtn.textContent = 'Archiver';
-  }
-
-  async function confirmArchivePoint() {
-    if (!archivePointId) return;
-    archiveError.classList.add('hidden');
-    archiveConfirmBtn.disabled = true;
-    const previous = archiveConfirmBtn.textContent;
-    archiveConfirmBtn.textContent = 'Archivage...';
-    const res = await authFetch(`/api/commerces/points-vente/${encodeURIComponent(archivePointId)}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const payload = await res.json().catch(() => null);
-      archiveError.textContent = payload?.error ?? 'Impossible d’archiver ce point de vente.';
-      archiveError.classList.remove('hidden');
-      archiveConfirmBtn.disabled = false;
-      archiveConfirmBtn.textContent = previous ?? 'Archiver';
-      return;
-    }
-    closeArchiveModal();
-    addError.classList.add('hidden');
-    addSuccess.textContent = 'Point de vente archivé avec succès.';
-    addSuccess.classList.remove('hidden');
-    await loadPointsVente();
-  }
-
-  function renderUsage() {
-    if (!usage) {
-      usageBadge.textContent = '—';
-      return;
-    }
-    usageBadge.textContent = `${usage.current}/${usage.max} points`;
-    usageBadge.className = usage.remaining === 0
-      ? 'rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700'
-      : 'rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700';
-  }
-
-  function applyPointNameSuggestion() {
-    if (!suggestedPointName || newPointNameTouched || newPointNom.value.trim()) return;
-    newPointNom.value = suggestedPointName;
-  }
-
-  async function loadCurrentCardNameSuggestion() {
-    const res = await authFetch('/api/cartes').catch(() => null);
-    if (!res?.ok) return;
-    const payload = await res.json().catch(() => null);
-    const cardName = String(payload?.data?.nom ?? '').trim();
-    if (cardName.length < 2) return;
-    suggestedPointName = cardName;
-    newPointNom.placeholder = cardName;
-    editPointNom.placeholder = cardName;
-    applyPointNameSuggestion();
-  }
-
-  async function loadPointsVente() {
-    let response = await authFetch('/api/commerces/points-vente');
-    if (response.status === 403) {
-      saveActivePointVente(null);
-      response = await authFetch('/api/commerces/points-vente');
-    }
-    if (!response.ok) {
-      listContainer.innerHTML = '<p class="text-sm text-red-600">Impossible de charger les points de vente.</p>';
-      return;
-    }
-    const payload = await response.json();
-    pointsVente = Array.isArray(payload?.data) ? payload.data : [];
-    selectedPointVenteId = payload?.selected_point_vente_id ?? pointsVente[0]?.id ?? null;
-    usage = payload?.usage ?? null;
-
-    saveActivePointVente(selectedPointVenteId);
-    renderUsage();
-    renderPointsVente();
-  }
-
-  addForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    addError.classList.add('hidden');
-    addSuccess.classList.add('hidden');
-
-    addBtn.disabled = true;
-    const original = addBtn.textContent;
-    addBtn.textContent = 'Ajout en cours...';
-
+  async function load() {
     try {
-      const payload = {
-        nom: (document.getElementById('new-point-nom') as HTMLInputElement).value.trim(),
-        adresse: (newPointAdresse.value.trim() || null),
-        ...getAddressPayload(newPointAdresse),
-        rayon_geo: Math.max(100, parseInt((document.getElementById('new-point-rayon') as HTMLInputElement).value, 10) || 1000),
-      };
-
-      const res = await authFetch('/api/commerces/points-vente', {
-        method: 'POST',
-        body: JSON.stringify(payload),
+      const data = await request('/api/commerces/points-vente').catch((error) => {
+        if (error.status !== 403) throw error;
+        // Le point de vente gardé sur cet appareil vient d'un autre compte.
+        remember(null);
+        return request('/api/commerces/points-vente');
       });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error ?? 'Impossible de créer ce point de vente.');
-
-      addSuccess.textContent = 'Point de vente ajouté avec succès.';
-      addSuccess.classList.remove('hidden');
-      addForm.reset();
-      newPointNameTouched = false;
-      applyPointNameSuggestion();
-      clearAddressPayload(newPointAdresse);
-      (document.getElementById('new-point-rayon') as HTMLInputElement).value = '1000';
-      await loadPointsVente();
-    } catch (error) {
-      addError.textContent = error instanceof Error ? error.message : 'Erreur réseau.';
-      addError.classList.remove('hidden');
-    } finally {
-      addBtn.disabled = false;
-      addBtn.textContent = original;
+      points = data.data ?? [];
+      gere = data.selected_point_vente_id ?? points[0]?.id ?? null;
+      usage = { max: Number(data.usage?.max ?? 1), remaining: Number(data.usage?.remaining ?? 0) };
+      plan = String(data.plan ?? 'starter');
+      remember(gere);
+      render();
+    } catch {
+      closeForm();
+      show('ajouter', false);
+      const again = element('button', 'btn-secondary mt-3 px-5 py-3 text-sm', 'Réessayer') as HTMLButtonElement;
+      again.addEventListener('click', () => void load());
+      byId('liste').replaceChildren(element('p', 'text-slate-600', 'Vos points de vente ne s’affichent pas pour le moment.'), again);
     }
-  });
+  }
 
-  editForm.addEventListener('submit', async (event) => {
+  // ── Fiche : ajouter ou modifier ─────────────────────────────────────
+  const metres = (value: number) => (value < 1000 ? `${value} mètres` : `${(value / 1000).toLocaleString('fr-FR')} km`);
+
+  function openForm(point: Point | null) {
+    if (occupe) return;
+    closeForm();
+    ouvert = point;
+    tell('');
+    show('ajoute', false);
+    byId('fiche-titre').textContent = point ? `Modifier « ${point.nom} »` : 'Nouveau point de vente';
+    byId('enregistrer').textContent = point ? 'Enregistrer' : 'Ajouter';
+    nom.value = point?.nom ?? '';
+    adresse.value = point?.adresse ?? '';
+    clearAddressPayload(adresse);
+    const chosen = point?.rayon_geo ?? 1000;
+    distance.replaceChildren(...[...new Set([100, 300, 500, 1000, 2000, 5000, chosen])].sort((a, b) => a - b).map((value) => new Option(metres(value), String(value), false, value === chosen)));
+    premier.checked = false;
+    const optional = Boolean(point && points.length > 1);
+    show('premier-bloc', optional && !point!.principal);
+    byId('premier-bloc').classList.toggle('flex', optional && !point!.principal);
+    show('retirer', optional);
+    // La fiche s'ouvre à la place de la carte modifiée, ou à la place du bouton d'ajout.
+    const place = point ? document.querySelector<HTMLElement>(`[data-point="${CSS.escape(point.id)}"]`)! : byId('ajouter');
+    place.classList.add('hidden');
+    place.after(fiche);
+    show('fiche', true);
+    byId('fiche-titre').focus({ preventScroll: true });
+    fiche.scrollIntoView({ block: 'nearest' });
+  }
+
+  function closeForm() {
+    show('fiche', false);
+    show('retirer-confirmer', false);
+    showError();
+    // Sortie de la liste avant que celle-ci soit redessinée, sinon elle disparaîtrait avec.
+    byId('complet').after(fiche);
+    document.querySelectorAll('[data-point]').forEach((el) => el.classList.remove('hidden'));
+    show('ajouter', points.length > 0 && usage.remaining > 0);
+    ouvert = null;
+  }
+
+  function lock(on: boolean) {
+    occupe = on;
+    fiche.querySelectorAll<HTMLInputElement>('input, select, button').forEach((el) => { el.disabled = on; });
+  }
+
+  byId('ajouter').addEventListener('click', () => openForm(null));
+  byId('annuler').addEventListener('click', closeForm);
+  [nom, adresse].forEach((field) => field.addEventListener('input', () => showError()));
+
+  fiche.addEventListener('submit', async (event) => {
     event.preventDefault();
-    editError.classList.add('hidden');
-    editSubmitBtn.disabled = true;
-    const originalLabel = editSubmitBtn.textContent;
-    editSubmitBtn.textContent = 'Enregistrement...';
-
+    if (occupe) return;
+    showError();
+    const point = ouvert;
+    const name = nom.value.trim();
+    const place = adresse.value.trim();
+    if (name.length < 2) { showError('Donnez un nom à ce point de vente.'); nom.focus(); return; }
+    // Une position ne part qu'avec l'adresse choisie dans la liste : jamais celle d'une adresse précédente.
+    if (adresse.dataset.addressLabel !== place) clearAddressPayload(adresse);
+    const placeChanged = !point || place !== (point.adresse ?? '') || Boolean(adresse.dataset.addressLabel);
+    const body = {
+      nom: name,
+      rayon_geo: Number(distance.value),
+      ...(placeChanged ? { adresse: place || null, ...getAddressPayload(adresse) } : {}),
+      ...(premier.checked ? { principal: true } : {}),
+    };
+    const label = byId('enregistrer').textContent;
+    lock(true);
+    byId('enregistrer').textContent = 'Enregistrement…';
     try {
-      const pointId = editPointId.value;
-      const nom = editPointNom.value.trim();
-      if (!pointId || !nom) throw new Error('Nom du point de vente requis.');
-      const adresse = editPointAdresse.value.trim();
-      const rayon = Math.max(100, parseInt(editPointRayon.value, 10) || 1000);
-
-      const res = await authFetch(`/api/commerces/points-vente/${encodeURIComponent(pointId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          nom,
-          adresse: adresse || null,
-          ...getAddressPayload(editPointAdresse),
-          rayon_geo: rayon,
-        }),
-      });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(payload?.error ?? 'Impossible de modifier ce point de vente.');
-
-      closeEditModal();
-      await loadPointsVente();
+      const { data, geo } = await request(`/api/commerces/points-vente${point ? `/${encodeURIComponent(point.id)}` : ''}`, point ? 'PATCH' : 'POST', body);
+      lock(false);
+      await load();
+      const lost = place && geo?.reason === 'coordinates_missing' ? 'Nous n’avons pas trouvé cette adresse sur le plan. Ouvrez « Modifier » et choisissez-la dans la liste.' : '';
+      if (point) {
+        tell(lost ? `C’est enregistré, mais ${lost[0].toLowerCase()}${lost.slice(1)}` : 'C’est enregistré.', !lost);
+      } else {
+        byId('ajoute-texte').textContent = `« ${data.nom} » est ajouté. Il lui faut maintenant sa carte de fidélité.`;
+        byId('creer-carte').onclick = () => manage(data.id, '/dashboard/carte');
+        show('ajoute', true);
+        tell(lost, false);
+        byId('ajoute').scrollIntoView({ block: 'nearest' });
+      }
     } catch (error) {
-      editError.textContent = error instanceof Error ? error.message : 'Erreur réseau.';
-      editError.classList.remove('hidden');
+      lock(false);
+      showError(reason(error));
     } finally {
-      editSubmitBtn.disabled = false;
-      editSubmitBtn.textContent = originalLabel ?? 'Enregistrer';
+      byId('enregistrer').textContent = label;
     }
   });
 
-  [editBackdrop, editCloseBtn, editCancelBtn].forEach((element) => {
-    element?.addEventListener('click', closeEditModal);
+  byId('retirer').addEventListener('click', () => {
+    byId('retirer-texte').textContent = `Retirer « ${ouvert?.nom} » de votre compte ?`;
+    show('retirer-confirmer', true);
+    byId('retirer-confirmer').scrollIntoView({ block: 'nearest' });
+  });
+  byId('retirer-non').addEventListener('click', () => show('retirer-confirmer', false));
+  byId('retirer-oui').addEventListener('click', async () => {
+    const point = ouvert;
+    if (!point || occupe) return;
+    showError();
+    lock(true);
+    try {
+      await request(`/api/commerces/points-vente/${encodeURIComponent(point.id)}`, 'DELETE');
+      lock(false);
+      if (point.id === gere) {
+        // Le menu affiche encore le point de vente retiré : on repart sur un autre.
+        remember(null);
+        window.location.reload();
+        return;
+      }
+      await load();
+      tell(`« ${point.nom} » est retiré.`);
+    } catch (error) {
+      lock(false);
+      show('retirer-confirmer', false);
+      showError((error as { status?: number }).status === 409
+        ? 'Ce point de vente a déjà une carte ou des clients : il ne peut pas être retiré, pour ne rien perdre.'
+        : reason(error));
+    }
   });
 
-  [archiveBackdrop, archiveCancelBtn].forEach((element) => {
-    element?.addEventListener('click', closeArchiveModal);
-  });
-  archiveConfirmBtn.addEventListener('click', confirmArchivePoint);
-
-  await Promise.all([loadPointsVente(), loadCurrentCardNameSuggestion()]);
+  void load();
 </script>

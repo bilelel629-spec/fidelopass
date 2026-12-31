@@ -42,7 +42,7 @@ function injectStyles() {
     .fp-address-current:hover{background:#eff6ff}
     .fp-address-empty{padding:.85rem 1rem;color:#64748b;font-size:.83rem}
     @keyframes fp-address-spin{to{transform:rotate(360deg)}}
-    @media (max-width:640px){.fp-address-menu{position:fixed;left:1rem;right:1rem;top:auto;bottom:1rem;max-height:45vh;overflow:auto;border-radius:1.25rem}.fp-address-option{padding:1rem}.fp-address-option strong{font-size:.95rem}}
+    @media (max-width:640px){.fp-address-menu{max-height:45vh;overflow:auto}.fp-address-option{padding:1rem}.fp-address-option strong{font-size:.95rem}}
   `;
   document.head.appendChild(style);
 }

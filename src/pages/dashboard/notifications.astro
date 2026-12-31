@@ -8,26 +8,26 @@ const IDEES = [
   ['Dernier jour', 'C’est le dernier jour : ____. À tout à l’heure ?'],
   ['Fermeture', 'Fermeture exceptionnelle : ____. À très vite !'],
 ];
-const ONGLETS = [['ecrire', 'Écrire'], ['auto', 'Automatiques'], ['envoyes', 'Envoyés']];
+const ONGLETS = [['ecrire', 'Écrire'], ['auto', 'Automatiques'], ['envoyes', 'Envoyées']];
 const onglet = 'min-h-11 rounded-xl px-1 py-2.5 text-sm font-bold text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-white aria-pressed:text-blue-700 aria-pressed:shadow-sm';
 const alerte = 'rounded-xl border px-4 py-3 text-sm';
 const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 transition after:absolute after:left-1 after:top-1 after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow after:transition-transform aria-checked:bg-blue-600 aria-checked:after:translate-x-6 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
 ---
 
-<DashboardLayout title="Messages — Fidelopass" activeNav="notifications">
+<DashboardLayout title="Notifications — Fidelopass" activeNav="notifications">
   <div class="mx-auto max-w-5xl">
     <header data-tour="notifications-summary">
-      <h1 class="font-display text-2xl font-extrabold text-slate-950 sm:text-3xl">Messages</h1>
+      <h1 class="font-display text-2xl font-extrabold text-slate-950 sm:text-3xl">Notifications</h1>
       <p id="joignables" class="mt-1 min-h-6 text-slate-600"></p>
     </header>
 
-    <div class="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200 p-1 lg:max-w-lg" role="group" aria-label="Messages">
+    <div class="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-slate-200 p-1 lg:max-w-lg" role="group" aria-label="Notifications">
       {ONGLETS.map(([id, label], index) => <button type="button" data-onglet={id} aria-pressed={index === 0 ? 'true' : 'false'} class={onglet}>{label}</button>)}
     </div>
 
     <section data-panneau="ecrire" data-tour="notifications-compose" class="mt-5">
       <div id="personne" class={`${alerte} mb-5 hidden border-amber-300 bg-amber-50 leading-6 text-amber-900`}>
-        <p class="font-bold">Personne ne peut encore recevoir vos messages.</p>
+        <p class="font-bold">Personne ne peut encore recevoir vos notifications.</p>
         <p>Il faut d’abord que des clients ajoutent votre carte à leur téléphone. <a href="/dashboard/qr-client" class="font-bold underline underline-offset-4">Ouvrir mon affiche avec le QR code</a></p>
       </div>
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
@@ -52,7 +52,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
           <div id="confirmer" class="mt-5 hidden scroll-mb-28 rounded-2xl border-2 border-blue-200 bg-blue-50 p-4" role="group" aria-labelledby="confirmer-titre">
             <p id="confirmer-titre" class="font-bold text-slate-950 outline-none" tabindex="-1"></p>
             <p id="confirmer-heure" class="mt-1 hidden text-sm font-semibold text-amber-900"></p>
-            <p class="mt-1 text-sm leading-6 text-slate-700">Relisez bien : une fois parti, un message ne peut plus être modifié ni annulé.</p>
+            <p class="mt-1 text-sm leading-6 text-slate-700">Relisez bien : une fois partie, une notification ne peut plus être modifiée ni annulée.</p>
             <div class="mt-3 grid gap-2 sm:grid-cols-2">
               <button id="envoyer" type="button" class="btn-primary py-3">Oui, envoyer</button>
               <button id="modifier" type="button" class="btn-secondary py-3">Modifier</button>
@@ -78,14 +78,14 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
       <p id="auto-attente" class="text-slate-600" role="status">Chargement…</p>
       <button id="auto-reessayer" type="button" class="btn-secondary mt-3 hidden px-5 py-3 text-sm">Réessayer</button>
       <div id="auto-pro" class="mb-5 hidden rounded-2xl border border-blue-200 bg-blue-50 p-5">
-        <p class="font-bold text-slate-950">Ces deux messages partent tout seuls avec la formule Pro.</p>
+        <p class="font-bold text-slate-950">Ces deux notifications partent toutes seules avec la formule Pro.</p>
         <p class="mt-1 text-sm leading-6 text-slate-700">Avec votre formule, vous pouvez écrire à vos clients quand vous voulez dans « Écrire ».</p>
         <a href="/dashboard/parametres?tab=abonnement" class="btn-secondary mt-3 px-5 py-3 text-sm">Voir ma formule</a>
       </div>
       <div id="auto-reglages" class="hidden gap-5 lg:grid-cols-2 lg:items-start">
         <div class="card p-5 sm:p-6">
           <div class="flex items-start justify-between gap-4">
-            <div><h2 class="font-display text-lg font-extrabold text-slate-950">Demander un avis Google</h2><p class="mt-1 text-sm leading-6 text-slate-600">Une heure après son inscription, le client reçoit un message avec le lien de votre fiche.</p></div>
+            <div><h2 class="font-display text-lg font-extrabold text-slate-950">Demander un avis Google</h2><p class="mt-1 text-sm leading-6 text-slate-600">Une heure après son inscription, le client reçoit une notification avec le lien de votre fiche.</p></div>
             <button id="avis-actif" type="button" role="switch" aria-checked="false" aria-label="Demander un avis Google" class={interrupteur}></button>
           </div>
           <form id="avis-form" class="mt-4" novalidate>
@@ -211,7 +211,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     if (!titre.value.trim() || !message.value.trim()) return showError('Écrivez un titre et un message.');
     if (/____/.test(titre.value + message.value)) return showError('Complétez la partie « ____ » avant d’envoyer.');
     const title = byId('confirmer-titre');
-    title.textContent = `Envoyer ce message à ${joignables === null ? 'tous vos clients' : pluriel(joignables)} ?`;
+    title.textContent = `Envoyer cette notification à ${joignables === null ? 'tous vos clients' : pluriel(joignables)} ?`;
     const now = new Date();
     byId('confirmer-heure').textContent = `Il est ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : vos clients le recevront tout de suite.`;
     show('confirmer-heure', now.getHours() >= 21 || now.getHours() < 8);
@@ -231,8 +231,8 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     lock(true);
     try {
       const { nb_destinataires: total = 0, nb_delivrees: partis = 0 } = await request('/api/notifications', { titre: titre.value.trim(), message: message.value.trim() }, 'POST');
-      byId('parti').textContent = total === 0 ? 'Aucun client ne peut recevoir de message pour le moment.'
-        : partis === total ? `Message envoyé à ${pluriel(total)}.` : `Message envoyé à ${pluriel(partis)} sur ${total.toLocaleString('fr-FR')}.`;
+      byId('parti').textContent = total === 0 ? 'Aucun client ne peut recevoir de notification pour le moment.'
+        : partis === total ? `Notification envoyée à ${pluriel(total)}.` : `Notification envoyée à ${pluriel(partis)} sur ${total.toLocaleString('fr-FR')}.`;
       titre.value = message.value = '';
       refresh();
       show('parti', true);
@@ -240,7 +240,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
       void loadHistory();
     } catch (error) {
       showError(error instanceof TypeError
-        ? 'Pas de réponse. Regardez dans « Envoyés » si le message est parti avant de recommencer.'
+        ? 'Pas de réponse. Regardez dans « Envoyées » si la notification est partie avant de recommencer.'
         : (error as Error).message);
       if (error instanceof TypeError) void loadHistory();
     } finally {
@@ -252,7 +252,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
   async function loadAudience() {
     const answer = await request('/api/notifications/summary').catch(() => null);
     joignables = answer ? Number(answer.data.reachable ?? 0) : null;
-    byId('joignables').textContent = joignables ? `${pluriel(joignables)} ${joignables > 1 ? 'peuvent' : 'peut'} recevoir vos messages sur ${joignables > 1 ? 'leur' : 'son'} téléphone.` : 'Ils s’affichent directement sur le téléphone de vos clients.';
+    byId('joignables').textContent = joignables ? `${pluriel(joignables)} ${joignables > 1 ? 'peuvent' : 'peut'} recevoir vos notifications sur ${joignables > 1 ? 'leur' : 'son'} téléphone.` : 'Elles s’affichent directement sur le téléphone de vos clients.';
     show('personne', joignables === 0);
     verifier.disabled = joignables === 0;
   }
@@ -337,7 +337,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     }
     const data = await saveAuto('avis', '/api/notifications/review-reminder-settings', {
       ...(enabled === undefined ? {} : { enabled }), ...(link && enabled !== false ? { google_maps_url: link } : {}),
-    }, enabled === undefined ? 'Lien enregistré.' : enabled ? 'C’est activé. Le message partira une heure après chaque inscription.' : 'C’est arrêté.');
+    }, enabled === undefined ? 'Lien enregistré.' : enabled ? 'C’est activé. La notification partira une heure après chaque inscription.' : 'C’est arrêté.');
     if (data?.google_maps_url) { lienAvis = data.google_maps_url; if (enabled !== false) avisLien.value = lienAvis; }
     if (data) show('avis-enregistrer', avisLien.value.trim() !== lienAvis);
   }
@@ -354,7 +354,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     if (!bonus.value || !bonus.checkValidity()) { tell('anniv', 'Le cadeau doit être un nombre entre 1 et 50.', false); bonus.focus(); return; }
     const data = await saveAuto('anniv', '/api/notifications/birthday-settings', {
       ...(enabled ? { enabled } : {}), reward_value: Number(bonus.value), push_title: annivTitre.value.trim() || null, push_message: annivTexte.value.trim() || null,
-    }, enabled ? 'C’est activé. Le message part à 10 h le jour de l’anniversaire.' : 'C’est enregistré.');
+    }, enabled ? 'C’est activé. La notification part à 10 h le jour de l’anniversaire.' : 'C’est enregistré.');
     if (data) fillBirthday(data);
   }
   let annivEnregistre = '';
@@ -382,7 +382,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
       lienAvis = avis.google_maps_url ?? '';
       avisLien.value = lienAvis;
       setOn('avis', Boolean(avis.enabled && lienAvis));
-      if (avis.enabled && !lienAvis && pro) tell('avis', 'Il manque le lien de votre fiche Google : aucun message ne part pour le moment.', false);
+      if (avis.enabled && !lienAvis && pro) tell('avis', 'Il manque le lien de votre fiche Google : aucune notification ne part pour le moment.', false);
       setOn('anniv', Boolean(anniv.enabled));
       byId('anniv-bonus-nom').textContent = anniv.type === 'points' ? 'Points offerts' : 'Tampons offerts';
       fillBirthday(anniv);
@@ -405,7 +405,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
 
   function showRecent(last?: Sent) {
     const days = last ? Math.floor((Date.now() - Date.parse(last.created_at)) / 86_400_000) : 99;
-    byId('recent').textContent = `Votre dernier message est parti ${days < 1 ? 'il y a moins de 24 heures' : `il y a ${days} jour${days > 1 ? 's' : ''}`}. Trop de messages lassent vos clients : un par semaine suffit souvent.`;
+    byId('recent').textContent = `Votre dernière notification est partie ${days < 1 ? 'il y a moins de 24 heures' : `il y a ${days} jour${days > 1 ? 's' : ''}`}. Trop de notifications lassent vos clients : une par semaine suffit souvent.`;
     show('recent', days < 3);
   }
 
@@ -414,7 +414,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     try {
       const messages: Sent[] = (await request('/api/notifications?limit=50')).data ?? [];
       showRecent(messages.find((item) => !AUTOMATIC[item.type ?? '']));
-      if (!messages.length) return place.replaceChildren(element('p', 'text-slate-600', 'Vous n’avez encore envoyé aucun message.'));
+      if (!messages.length) return place.replaceChildren(element('p', 'text-slate-600', 'Vous n’avez encore envoyé aucune notification.'));
       place.replaceChildren(...messages.map((item) => {
         const row = element('article', 'card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between');
         const text = element('div', 'min-w-0');
@@ -423,7 +423,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
         text.append(
           element('p', 'break-words font-bold text-slate-950', item.titre),
           element('p', 'mt-0.5 break-words text-sm leading-6 text-slate-700', item.message),
-          element('p', 'mt-1 text-xs text-slate-600', `${date} · envoyé à ${pluriel(item.nb_delivrees ?? 0)}${auto ? ` · ${auto}` : ''}`),
+          element('p', 'mt-1 text-xs text-slate-600', `${date} · envoyée à ${pluriel(item.nb_delivrees ?? 0)}${auto ? ` · ${auto}` : ''}`),
         );
         row.append(text);
         if (!auto) {
@@ -437,7 +437,7 @@ const interrupteur = 'relative h-8 w-14 shrink-0 rounded-full bg-slate-400 trans
     } catch {
       const again = element('button', 'btn-secondary mt-3 px-5 py-3 text-sm', 'Réessayer') as HTMLButtonElement;
       again.addEventListener('click', () => void loadHistory());
-      place.replaceChildren(element('p', 'text-slate-600', 'Vos messages ne s’affichent pas pour le moment.'), again);
+      place.replaceChildren(element('p', 'text-slate-600', 'Vos notifications ne s’affichent pas pour le moment.'), again);
     }
   }
 

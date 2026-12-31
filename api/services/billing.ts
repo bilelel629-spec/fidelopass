@@ -108,9 +108,11 @@ export function buildBillingStatusPayload(record: BillingRecord | null): Billing
 
   const billingStatus = normalizeBillingStatus(record.billing_status);
   const trialActive = isFutureDate(record.trial_ends_at);
-  const oneTimeAccessActive = isFutureDate(record.billing_access_ends_at);
-  const periodAccessActive = Boolean(record.billing_cancel_at_period_end) && isFutureDate(record.billing_current_period_end);
   const hasSubscription = Boolean(record.stripe_subscription_id);
+  // Période en cours non payée : sa date de fin n'ouvre aucun accès, même si l'arrêt est programmé.
+  const periodUnpaid = hasSubscription && ['past_due', 'unpaid'].includes(billingStatus);
+  const oneTimeAccessActive = !periodUnpaid && isFutureDate(record.billing_access_ends_at);
+  const periodAccessActive = !periodUnpaid && Boolean(record.billing_cancel_at_period_end) && isFutureDate(record.billing_current_period_end);
   const isSubscription = hasSubscription && record.billing_interval !== 'one_time';
   const isOneTimeAccess = record.billing_interval === 'one_time' || (!hasSubscription && Boolean(record.billing_access_ends_at));
   const hasAccess = ACTIVE_BILLING_STATUSES.has(billingStatus) || trialActive || oneTimeAccessActive || periodAccessActive;

@@ -112,6 +112,7 @@ function stripeRequest(method: string, path: string, params: any) {
       if (sub.cardDeclined) sub.pending_update = { subscription_items: params.items };
       else sub.items.data[0].price = { id: params.items[0].price, currency: 'eur' };
     }
+    if (method === 'POST' && 'cancel_at_period_end' in params) sub.cancel_at_period_end = params.cancel_at_period_end;
     if (method === 'POST' && params.metadata) {
       if (sub.metadataDown) throw new Error('Stripe ne répond pas');
       sub.metadata = params.metadata;
@@ -383,4 +384,25 @@ test('le nouveau forfait est enregistré même si Stripe tombe en panne à la fi
   starter({ metadataDown: true });
   assert.equal((await changePlan()).status, 200);
   assert.equal(shop().plan, 'pro');
+});
+
+test('programmer l’arrêt garde l’accès déjà payé, mais n’en ouvre pas sur un paiement refusé', async () => {
+  const headers = { Authorization: 'Bearer token-shop' };
+  const status = async () => (await (await app.request('/billing/status', { headers })).json()).data;
+  const end = Math.floor(Date.now() / 1000) + 20 * 86400;
+  const sub = starter();
+  sub.items.data[0].current_period_end = end;
+  assert.equal((await app.request('/billing/cancel', { method: 'POST', headers })).status, 200);
+  assert.deepEqual([(await status()).has_access, (await status()).billing_cancel_at_period_end], [true, true]);
+  // Même demande après un renouvellement refusé.
+  sub.status = 'past_due';
+  sub.cancel_at_period_end = false;
+  shop().billing_status = 'past_due';
+  assert.equal((await app.request('/billing/cancel', { method: 'POST', headers })).status, 200);
+  assert.equal(shop().billing_cancel_at_period_end, true);
+  assert.deepEqual([(await status()).has_access, (await status()).billing_status], [false, 'past_due']);
+  // Facture réglée : l'accès revient, jusqu'à la date d'arrêt.
+  sub.status = 'active';
+  assert.equal(await send('customer.subscription.updated', { id: 'sub_1' }), 200);
+  assert.deepEqual([(await status()).has_access, (await status()).billing_cancel_at_period_end], [true, true]);
 });

@@ -194,6 +194,7 @@ const alerte = 'rounded-xl border px-4 py-3 text-sm leading-6';
 
   /** Demande une confirmation dans la page, juste après l'élément concerné. */
   function ask(after: HTMLElement, titre: string, texte: string, oui: string, non: string, action: () => Promise<void>) {
+    if (document.querySelector('[data-question] button:disabled')) return; // une demande est déjà en cours
     document.querySelectorAll('[data-question]').forEach((other) => other.remove());
     const box = byId<HTMLTemplateElement>('modele-question').content.firstElementChild!.cloneNode(true) as HTMLElement;
     const part = <T extends HTMLElement>(name: string) => box.querySelector<T>(`[data-${name}]`)!;
@@ -307,6 +308,7 @@ const alerte = 'rounded-xl border px-4 py-3 text-sm leading-6';
   let cible: { plan: string; interval: string } | null = null;
   let prixCible = '';
   let actuelle = '';
+  let refus = false;
 
   /** Ce que le commerçant doit comprendre de son abonnement, en une étiquette et une phrase. */
   function describe(data: Record<string, any>): { etat: string; ton: Ton; texte: string } {
@@ -314,7 +316,7 @@ const alerte = 'rounded-xl border px-4 py-3 text-sm leading-6';
     const statut = String(data.billing_status ?? 'unpaid');
     if (data.is_subscription) {
       if (data.billing_cancel_at_period_end && data.has_access) return { etat: 'Arrêt prévu', ton: 'info', texte: `Votre abonnement s’arrête${fin ? ` le ${fin}` : ' à la fin de la période payée'}. Vous gardez tout jusque-là.` };
-      if (['past_due', 'unpaid', 'incomplete'].includes(statut)) return { etat: 'Paiement refusé', ton: 'mal', texte: 'Le dernier paiement n’est pas passé.' };
+      if (['past_due', 'unpaid', 'incomplete'].includes(statut)) return { etat: 'Paiement refusé', ton: 'mal', texte: `Le dernier paiement n’est pas passé.${data.billing_cancel_at_period_end ? ' L’arrêt de votre abonnement est bien noté.' : ''}` };
       if (['canceled', 'incomplete_expired'].includes(statut)) return { etat: 'Terminé', ton: 'mal', texte: 'Votre abonnement est terminé.' };
       if (statut === 'trialing') return { etat: 'Essai gratuit', ton: 'bien', texte: fin ? `Votre essai se termine le ${fin}. L’abonnement commence ensuite.` : 'Votre essai est en cours.' };
       return { etat: 'Actif', ton: 'bien', texte: `${fin ? `Prochain paiement le ${fin}.` : ''}${data.billing_commitment === 'annual-12m-monthly' ? ' Vous êtes engagé sur 12 mois.' : ''}`.trim() };
@@ -349,7 +351,7 @@ const alerte = 'rounded-xl border px-4 py-3 text-sm leading-6';
       byId('formule-etat').textContent = etat;
       tint(byId('formule-etat'), ton);
       show('formule-etat', true);
-      const refus = etat === 'Paiement refusé';
+      refus = etat === 'Paiement refusé';
       const conseil = refus && !app ? ' Changez de carte bancaire, ou réglez la facture en attente.' : '';
       byId('formule-texte').textContent = proprietaire || app ? texte + conseil : `${texte} Seul le propriétaire du commerce peut changer l’abonnement.`.trim();
       byId('formule-inclus').replaceChildren(...liste(plan.inclus));
@@ -429,15 +431,16 @@ const alerte = 'rounded-xl border px-4 py-3 text-sm leading-6';
     const choix = cible;
     const { nom } = FORMULES[choix.plan]!;
     const moins = choix.plan === 'starter' ? 'Vous n’aurez plus qu’un point de vente et 500 clients au maximum, sans notifications ciblées ni automatiques. '
-      : actuelle === 'business' ? 'Vous serez limité à 3 points de vente et 2 000 clients. ' : '';
+      : ['business', 'sur-mesure'].includes(actuelle) ? 'Vous serez limité à 3 points de vente et 2 000 clients. ' : '';
     ask(byId('plans-upgrade-btn'), `Passer à la formule ${nom}, ${prixCible} ?`, `${moins}Le changement est immédiat. La différence de prix est calculée au jour près.`, 'Oui, changer', 'Non, garder ma formule',
       () => billing('/api/billing/change-plan', choix, `Vous êtes maintenant sur la formule ${nom}.`));
   });
-  byId('plans-cancel-btn').addEventListener('click', () => ask(byId('plans-cancel-btn'), 'Arrêter votre abonnement ?', 'Vous gardez tout jusqu’à la fin de la période déjà payée. Vous pourrez changer d’avis avant cette date.', 'Oui, arrêter', 'Non, le garder',
+  byId('plans-cancel-btn').addEventListener('click', () => ask(byId('plans-cancel-btn'), 'Arrêter votre abonnement ?', refus ? 'Il ne sera pas renouvelé. La facture en attente reste à régler, et votre espace reste fermé d’ici là.' : 'Vous gardez tout jusqu’à la fin de la période déjà payée. Vous pourrez changer d’avis avant cette date.', 'Oui, arrêter', 'Non, le garder',
     () => billing('/api/billing/cancel', undefined, 'C’est noté : votre abonnement ne sera pas renouvelé.')));
   byId('plans-reactivate-btn').addEventListener('click', () => ask(byId('plans-reactivate-btn').parentElement!, 'Garder votre abonnement ?', 'Il continuera normalement, avec les prochains paiements aux dates habituelles.', 'Oui, le garder', 'Non',
     () => billing('/api/billing/reactivate', undefined, 'Votre abonnement continue.')));
 
+  if (params.get('billing') === 'payment-updated') say('retour-paiement', 'Si vous avez changé de carte, elle est enregistrée. S’il reste une facture à payer, ouvrez « Voir mes factures ».', 'info');
   if (params.get('checkout') === 'success') say('retour-paiement', 'Paiement terminé, merci.');
   if (params.get('checkout') === 'cancelled') say('retour-paiement', 'Le paiement n’a pas été terminé.', 'info');
 

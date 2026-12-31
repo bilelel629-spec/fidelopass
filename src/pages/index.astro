@@ -91,7 +91,7 @@ const questions = [
   ['Mes clients doivent-ils télécharger une application ?', 'Non, jamais. Sur iPhone la carte s’ajoute à Apple Wallet, sur Android à Google Wallet. Sur tout autre téléphone, elle s’ouvre dans une page web.'],
   ['Comment mes clients reçoivent-ils les notifications ?', 'Dès que la carte est dans leur téléphone, vos messages s’affichent comme ceux de leurs autres applications. Ils n’ont rien à installer, et vous ne payez rien à l’envoi. Google affiche au maximum 3 notifications par carte et par jour. Si la carte s’ouvre dans une page web, le client doit d’abord accepter les notifications.'],
   ['Faut-il du matériel pour scanner ?', 'Non, votre téléphone suffit. Si vous avez déjà une scannette USB ou Bluetooth, vous pouvez aussi l’utiliser avec l’ordinateur de la caisse.'],
-  ['Comment fonctionne l’essai gratuit de 14 jours ?', 'Vous préparez votre carte sans compte. Pour la mettre en service, vous choisissez un forfait et ajoutez votre carte bancaire. Vous pouvez résilier à tout moment pendant les 14 jours. Sans résiliation, l’abonnement démarre automatiquement sur le forfait choisi.'],
+  ['Comment fonctionne l’essai gratuit de 14 jours ?', 'Vous préparez votre carte et vous l’essayez sur votre téléphone, sans compte. Pour la mettre en service, vous choisissez un forfait et ajoutez votre carte bancaire. Vous pouvez résilier à tout moment pendant les 14 jours. Sans résiliation, l’abonnement démarre automatiquement sur le forfait choisi.'],
   ['Je ne suis pas à l’aise avec l’informatique. Pouvez-vous m’aider ?', 'Oui. L’accompagnement est offert : vous pouvez confier la création de votre carte à un designer et ne vous occuper de rien.'],
   ['Puis-je changer de forfait ou arrêter ?', 'Oui, à tout moment. Il n’y a pas d’engagement minimum sur les forfaits mensuels.'],
 ];
@@ -148,7 +148,7 @@ const bouton = 'inline-flex items-center justify-center rounded-2xl bg-blue-600 
             <input id="hero-nom" type="text" maxlength="60" autocomplete="organization" placeholder="Votre commerce" class="min-w-0 flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 shadow-sm placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-100" />
             <button type="submit" class={`${bouton} shrink-0 px-4 sm:px-7`}>Créer ma carte</button>
           </div>
-          <p class="mt-3 text-[0.82rem] leading-snug text-slate-600 sm:text-sm">Créez-la sans compte. Ensuite, essai gratuit de 14 jours avec carte bancaire, puis dès <span data-home-price="29">29&nbsp;€</span> HT par mois.</p>
+          <p class="mt-3 text-[0.82rem] leading-snug text-slate-600 sm:text-sm">Créez-la et essayez-la sur votre téléphone, sans compte. Ensuite, essai gratuit de 14 jours avec carte bancaire, puis dès <span data-home-price="29">29&nbsp;€</span> HT par mois.</p>
         </div>
       </form>
     </section>

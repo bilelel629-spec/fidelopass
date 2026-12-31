@@ -29,6 +29,7 @@ import { assistantCardRoutes } from './routes/assistant-card';
 import { resellerRoutes } from './routes/reseller';
 import { publicResellerRoutes } from './routes/public-reseller';
 import { widgetRoutes } from './routes/widget';
+import { trialCardRoutes } from './routes/trial-card';
 import { createServiceClient } from '../src/lib/supabase';
 import { withCronLock } from './services/cron-lock';
 import { authMiddleware } from './middleware/auth';
@@ -81,6 +82,7 @@ app.route('/api/assistant-card', assistantCardRoutes);
 app.route('/api/reseller', resellerRoutes);
 app.route('/api/public/reseller', publicResellerRoutes);
 app.route('/api/widget', widgetRoutes);
+app.route('/api/essai', trialCardRoutes);
 
 app.get('/api/health', (c) => c.json({ ok: true, ts: new Date().toISOString() }));
 

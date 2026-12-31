@@ -83,7 +83,8 @@ async function fetchBuffer(url: string): Promise<Buffer | null> {
     if (res.ok) result = Buffer.from(await res.arrayBuffer());
   } catch { result = null; }
   // On ne met en cache que les succès (un échec réseau pourra être retenté).
-  if (result) {
+  // Une image transmise directement (carte d'essai) n'a rien à y faire non plus.
+  if (result && !url.startsWith('data:')) {
     if (remoteImageCache.size >= REMOTE_IMAGE_CACHE_MAX) {
       const oldest = remoteImageCache.keys().next().value;
       if (oldest !== undefined) remoteImageCache.delete(oldest);

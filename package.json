@@ -28,7 +28,7 @@
     "test:access": "tsx --test --test-force-exit tests/account-access.test.ts tests/client-privacy.test.ts",
     "test:billing": "tsx --test --test-force-exit tests/billing-events.test.ts",
     "test:connect": "tsx --test tests/connect.test.ts",
-    "test:first-card": "tsx --test --test-force-exit tests/first-card.test.ts",
+    "test:first-card": "tsx --test --test-force-exit tests/first-card.test.ts tests/trial-card.test.ts",
     "test:designer": "tsx --test --test-force-exit tests/assistant-card.test.ts",
     "test:connect:db": "tsx --test tests/connect-db.test.ts",
     "test:e2e": "playwright test"

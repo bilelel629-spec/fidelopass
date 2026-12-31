@@ -484,3 +484,76 @@ export async function sendGoogleWalletMessage(
     throw err;
   }
 }
+
+export type GoogleTrialCard = {
+  id: string;
+  nom: string;
+  recompense: string;
+  total: number;
+  tampons: number;
+  recompenses: number;
+  fond: string;
+  logoUrl: string;
+  banniereUrl: string | null;
+  code: string;
+  expiresAt: Date;
+};
+
+/**
+ * Carte d'essai : une carte « générique » porte elle-même ses couleurs et ses images.
+ * Une vraie carte de fidélité créerait chez Google une classe par essai, impossible à supprimer.
+ */
+function trialObject(carte: GoogleTrialCard): Record<string, unknown> {
+  const text = (value: string) => ({ defaultValue: { language: 'fr-FR', value } });
+  const image = (uri: string) => ({ sourceUri: { uri }, contentDescription: text(carte.nom) });
+  return {
+    id: `${getIssuerId()}.essai_${carte.id}`,
+    classId: `${getIssuerId()}.essai_fidelopass`,
+    state: 'ACTIVE',
+    cardTitle: text(carte.nom),
+    subheader: text('Tampons'),
+    header: text(`${carte.tampons}/${carte.total}`),
+    hexBackgroundColor: carte.fond,
+    logo: image(carte.logoUrl),
+    ...(carte.banniereUrl ? { heroImage: image(carte.banniereUrl) } : {}),
+    textModulesData: [
+      { id: 'recompense', header: 'Récompense', body: carte.recompense },
+      { id: 'recompenses_disponibles', header: 'Récompenses dispo', body: String(carte.recompenses) },
+      { id: 'essai', header: 'Carte d’essai', body: 'Sans valeur, expire au bout de 24 heures.' },
+    ],
+    barcode: { type: 'QR_CODE', value: carte.code, alternateText: 'Carte d’essai' },
+    validTimeInterval: { end: { date: carte.expiresAt.toISOString() } },
+  };
+}
+
+export function googleTrialSaveUrl(carte: GoogleTrialCard): string {
+  const { client_email: iss, private_key: key } = getCredentials();
+  const object = trialObject(carte);
+  return `https://pay.google.com/gp/v/save/${signGoogleWalletJwt({
+    iss,
+    aud: 'google',
+    typ: 'savetowallet',
+    iat: Math.floor(Date.now() / 1000),
+    payload: { genericClasses: [{ id: object.classId }], genericObjects: [object] },
+  }, key)}`;
+}
+
+/** Met à jour la carte d'essai et prévient le téléphone. Faux si elle n'y a pas encore été ajoutée. */
+export async function updateGoogleTrialCard(carte: GoogleTrialCard, message: { titre: string; body: string }): Promise<boolean> {
+  const requester = await getAuthClient();
+  const { id, header, textModulesData } = trialObject(carte);
+  const url = `${GOOGLE_WALLET_API}/genericObject/${id}`;
+  try {
+    await withTimeout(requester.request({ url, method: 'PATCH', data: { header, textModulesData } }), GOOGLE_WALLET_FAST_TIMEOUT_MS);
+  } catch (error) {
+    const { code, status } = error as { code?: number | string; status?: number };
+    if (Number(code ?? status) === 404) return false;
+    throw error;
+  }
+  await withTimeout(requester.request({
+    url: `${url}/addMessage`,
+    method: 'POST',
+    data: { message: { id: `essai_${Date.now()}`, header: message.titre, body: message.body, messageType: 'TEXT_AND_NOTIFY' } },
+  }), GOOGLE_WALLET_FAST_TIMEOUT_MS);
+  return true;
+}

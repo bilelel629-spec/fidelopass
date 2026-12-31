@@ -1,0 +1,171 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  theme="light"
+  title="Essayez votre carte — Fidelopass"
+  description="Ajoutez votre carte de fidélité à votre téléphone et recevez votre premier tampon, sans compte."
+>
+  <main class="min-h-screen bg-[linear-gradient(180deg,#ffffff_0%,#f3f8ff_100%)] px-4 pb-14 pt-5 sm:pt-8">
+    <div class="mx-auto max-w-4xl">
+      <a href="/"><img src="/logo-premium-cropped.webp" alt="Fidelopass" class="h-10 w-auto object-contain sm:h-12" /></a>
+
+      <div id="chargement" class="mt-16 text-center text-slate-600" role="status">Nous préparons votre carte…</div>
+
+      <section id="perdu" class="mx-auto mt-16 hidden max-w-md text-center">
+        <h1 id="perdu-titre" class="font-display text-2xl font-extrabold text-slate-950">Cet essai est terminé</h1>
+        <p id="perdu-texte" class="mt-2 text-slate-600">Reprenez votre carte pour lancer un nouvel essai.</p>
+        <a href="/creer-ma-carte#carte" data-modifier class="btn-primary mt-6 w-full py-3.5">Reprendre ma carte</a>
+      </section>
+
+      <section id="essai" class="mt-6 hidden sm:mt-10">
+        <h1 class="text-center font-display text-[1.7rem] font-extrabold leading-tight text-slate-950 sm:text-4xl">Essayez votre carte</h1>
+        <div class="mt-5 grid gap-6 sm:mt-8 lg:grid-cols-2 lg:gap-12">
+          <div>
+            <div id="apercu" class="mx-auto max-w-sm" role="img" aria-label="Votre carte de fidélité"></div>
+          </div>
+          <div class="mx-auto w-full max-w-md">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5">
+              <p class="font-bold text-slate-950">1. Ajoutez-la à votre téléphone</p>
+              <div id="ordinateur" class="mt-3 hidden items-center gap-4">
+                <img id="qr" alt="QR code pour ouvrir l’essai sur votre téléphone" width="144" height="144" class="h-36 w-36 shrink-0 rounded-xl border border-slate-200 p-1" />
+                <p class="text-sm text-slate-600">Scannez ce code avec l’appareil photo de votre téléphone.</p>
+              </div>
+              <a id="apple" href="#" class="btn-primary mt-3 hidden w-full py-3.5">Ajouter à Apple Wallet</a>
+              <button id="google" type="button" class="btn-primary mt-3 hidden w-full py-3.5">Ajouter à Google Wallet</button>
+              <p id="ajoutee" class="mt-3 hidden text-sm font-semibold text-emerald-700" role="status">✓ Votre carte est sur votre téléphone.</p>
+            </div>
+            <div class="mt-3 rounded-2xl border border-slate-200 bg-white p-5">
+              <p class="font-bold text-slate-950">2. Donnez-vous un tampon</p>
+              <p class="mt-1 text-sm text-slate-600">C’est ce qui se passe quand un client revient&nbsp;: sa carte change et son téléphone le prévient.</p>
+              <button id="tampon" type="button" class="btn-secondary mt-3 w-full py-3.5 font-bold">Ajouter un tampon</button>
+              <div id="message" class="mt-3 hidden rounded-xl bg-slate-100 p-3 text-sm" role="status">
+                <p id="message-titre" class="font-bold text-slate-950"></p>
+                <p id="message-texte" class="mt-0.5 text-slate-700"></p>
+                <p id="message-aide" class="mt-2 text-xs text-slate-600"></p>
+              </div>
+            </div>
+            <p id="erreur" role="alert" class="mt-3 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></p>
+            <button id="garder" type="button" class="btn-primary mt-5 w-full py-3.5">Elle me plaît, je la garde</button>
+            <a href="/creer-ma-carte#carte" data-modifier class="mt-3 block text-center text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">Modifier ma carte</a>
+            <p class="mt-5 text-center text-xs text-slate-500">Cette carte d’essai s’efface au bout de 24 heures. Aucun compte, aucune carte bancaire.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  import { toDataURL } from 'qrcode';
+  import { cardPreviewHtml, loadFirstCard, previewOf, saveFirstCard } from '../lib/first-card';
+  import { startedHere, TRIAL_API, TrialError, trialFetch, type TrialState } from '../lib/trial-card';
+
+  const REFRESH_MS = 3000;
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const id = window.location.hash.slice(1);
+  const path = `/${encodeURIComponent(id)}`;
+  const next = new URLSearchParams(window.location.search).get('next');
+  const suite = next ? `?next=${encodeURIComponent(next)}` : '';
+  const google = byId<HTMLButtonElement>('google');
+  const tampon = byId<HTMLButtonElement>('tampon');
+  let essai: TrialState | null = null;
+
+  const show = (element: HTMLElement, visible = true) => element.classList.toggle('hidden', !visible);
+
+  function showError(message = '') {
+    byId('erreur').textContent = message;
+    show(byId('erreur'), Boolean(message));
+  }
+
+  function render(state: TrialState) {
+    essai = state;
+    byId('apercu').innerHTML = cardPreviewHtml(previewOf(state.carte), state.tampons);
+    show(byId('ajoutee'), state.ajoutee);
+  }
+
+  function lost(error: unknown) {
+    show(byId('chargement'), false);
+    show(byId('essai'), false);
+    show(byId('perdu'));
+    if (error instanceof TrialError && error.status === 404) return;
+    byId('perdu-titre').textContent = 'L’essai ne répond pas';
+    byId('perdu-texte').textContent = 'Vérifiez votre connexion, puis rechargez la page.';
+  }
+
+  /** Suit la carte : le tampon peut être ajouté depuis l'ordinateur et vu sur le téléphone, ou l'inverse. */
+  async function refresh() {
+    if (!document.hidden && !tampon.disabled) {
+      try {
+        const state = await trialFetch<TrialState>(path);
+        if (!tampon.disabled) render(state);
+      } catch (error) {
+        if (error instanceof TrialError && error.status === 404) return lost(error);
+      }
+    }
+    window.setTimeout(refresh, REFRESH_MS);
+  }
+
+  google.addEventListener('click', async () => {
+    showError();
+    google.disabled = true;
+    try {
+      window.location.href = (await trialFetch<{ url: string }>(`${path}/google`, { method: 'POST' })).url;
+    } catch (error) {
+      showError((error as Error).message);
+    }
+    google.disabled = false;
+  });
+
+  tampon.addEventListener('click', async () => {
+    showError();
+    tampon.disabled = true;
+    try {
+      const result = await trialFetch<TrialState & { message: { titre: string; body: string }; prevenu: boolean }>(`${path}/tampon`, { method: 'POST' });
+      render(result);
+      byId('message-titre').textContent = result.message.titre;
+      byId('message-texte').textContent = result.message.body;
+      byId('message-aide').textContent = result.prevenu
+        ? 'Regardez votre téléphone : la notification arrive en quelques secondes.'
+        : result.ajoutee ? 'La notification n’est pas partie cette fois. Réessayez dans quelques instants.'
+        : 'Ajoutez la carte à votre téléphone pour recevoir la vraie notification.';
+      show(byId('message'));
+    } catch (error) {
+      showError((error as Error).message);
+    }
+    tampon.disabled = false;
+  });
+
+  // Ouverte avec le QR code, la page est sur un autre appareil : la carte y est gardée aussi.
+  const keep = () => (startedHere(id) && loadFirstCard()?.pret) || (essai && saveFirstCard({ ...essai.carte, pret: true }));
+  byId('garder').addEventListener('click', () => {
+    if (keep()) window.location.href = `/register${suite}`;
+    else showError('Votre navigateur ne permet pas de garder la carte. Désactivez la navigation privée, puis réessayez.');
+  });
+  document.querySelectorAll<HTMLAnchorElement>('[data-modifier]').forEach((link) => {
+    link.href = `/creer-ma-carte${suite}#carte`;
+    link.addEventListener('click', keep);
+  });
+  // Un nouvel essai ouvert dans la même page ne change que la fin de l'adresse.
+  window.addEventListener('hashchange', () => window.location.reload());
+
+  async function start() {
+    if (!id) throw new TrialError('', 404);
+    render(await trialFetch<TrialState>(path));
+    const agent = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(agent) || (/mac/i.test(agent) && navigator.maxTouchPoints > 1);
+    const android = /android/i.test(agent);
+    byId<HTMLAnchorElement>('apple').href = `${TRIAL_API}${path}/apple`;
+    show(byId('apple'), ios);
+    show(google, android);
+    if (!ios && !android) {
+      byId<HTMLImageElement>('qr').src = await toDataURL(window.location.href, { width: 288, margin: 1 });
+      byId('ordinateur').classList.replace('hidden', 'flex');
+    }
+    show(byId('chargement'), false);
+    show(byId('essai'));
+    window.setTimeout(refresh, REFRESH_MS);
+  }
+  start().catch(lost);
+</script>

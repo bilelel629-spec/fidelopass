@@ -51,7 +51,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   function showCard(carte: any, filled: number) {
     document.getElementById('apercu')!.innerHTML = cardPreviewHtml({
       nom: carte.nom, recompense: carte.recompense_description ?? '', total: Math.min(12, carte.tampons_total ?? 10), logo: carte.logo_url,
-      fond: carte.couleur_fond, texte: carte.couleur_texte, accent: carte.couleur_accent, stamp: carte.tampon_emoji ?? '✓', banner: carte.strip_url,
+      fond: carte.couleur_fond, texte: carte.couleur_texte, accent: carte.couleur_accent, stamp: carte.tampon_emoji ?? '✓', banner: carte.strip_url, voile: carte.banner_overlay_opacity ?? 0,
     }, filled);
   }
 

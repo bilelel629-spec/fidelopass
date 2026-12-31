@@ -163,6 +163,11 @@ function readSecretFileOrEnv(filename: string, envName: string): Buffer {
   return readFileSync(resolve(process.cwd(), 'certs', filename));
 }
 
+/** Adresse publique de l'API, sans barre finale. */
+export function getPublicApiUrl(): string | null {
+  return getAppleWebServiceUrl()?.replace(/\/api\/wallet\/apple$/, '') ?? null;
+}
+
 function getAppleWebServiceUrl(): string | null {
   const explicit = process.env.APPLE_WEB_SERVICE_URL ?? process.env.API_URL ?? process.env.PUBLIC_API_URL;
   if (explicit) {
@@ -227,6 +232,9 @@ async function createPassIcon(buf: Buffer, size: number, backgroundHex: string):
     .toBuffer();
 }
 
+/** Carte d'essai : elle expire, le dit, et se met à jour à sa propre adresse. */
+export type ApplePassTrial = { expiresAt: Date; webServiceUrl: string | null };
+
 const BARCODE_FORMAT_MAP: Record<string, string> = {
   QR: 'PKBarcodeFormatQR',
   PDF417: 'PKBarcodeFormatPDF417',
@@ -244,6 +252,7 @@ export async function generateApplePass(
   walletMessage?: WalletMessage | null,
   /** Le dernier mouvement est un retrait fait par le commerçant. */
   corrected = false,
+  trial: ApplePassTrial | null = null,
 ): Promise<Buffer> {
   const barcodeType = carte.barcode_type ?? 'CODE128';
   const barcodeValue = getWalletScanCode(client);
@@ -342,6 +351,11 @@ export async function generateApplePass(
         }] : []),
       ],
       backFields: [
+        ...(trial ? [{
+          key: 'essai',
+          label: 'Carte d’essai',
+          value: 'Cette carte sert à essayer Fidelopass. Elle ne donne droit à aucun avantage et expire au bout de 24 heures.',
+        }] : []),
         {
           key: 'programme',
           label: 'Programme',
@@ -384,7 +398,8 @@ export async function generateApplePass(
     },
   };
 
-  const webServiceURL = getAppleWebServiceUrl();
+  const webServiceURL = trial ? trial.webServiceUrl : getAppleWebServiceUrl();
+  if (trial) passJson.expirationDate = trial.expiresAt.toISOString().replace(/\.\d+Z$/, 'Z');
   if (webServiceURL) {
     passJson.webServiceURL = webServiceURL;
   }
@@ -396,7 +411,7 @@ export async function generateApplePass(
   // Code-barres
   if (barcodeType !== 'NONE') {
     const format = BARCODE_FORMAT_MAP[barcodeType] ?? 'PKBarcodeFormatQR';
-    const brandingAltText = showBranding ? 'Powered by Fidelopass' : undefined;
+    const brandingAltText = trial ? 'Carte d’essai Fidelopass' : showBranding ? 'Powered by Fidelopass' : undefined;
     passJson.barcode = {
       message: barcodeValue,
       format,
@@ -465,7 +480,7 @@ export async function generateApplePass(
     const bg1x = await sharp(background2x).resize(180, 220, { fit: 'cover' }).png().toBuffer();
     const bg3x = await sharp(background2x).resize(540, 660, { fit: 'cover' }).png().toBuffer();
     design = { logo1x, logo2x, icon1x, icon2x, icon3x, bg1x, bg2x: background2x, bg3x };
-    cacheSet(designAssetCache, designKey, design);
+    if (!trial) cacheSet(designAssetCache, designKey, design);
   }
 
   // ── STRIP (bannière + tampons) — dépend du design ET du nombre de tampons ──
@@ -498,7 +513,7 @@ export async function generateApplePass(
     });
     const strip1x = await sharp(stripBuffer).resize(375, 123, { fit: 'cover' }).png().toBuffer();
     strip = { strip1x, strip2x: stripBuffer };
-    cacheSet(stripAssetCache, stripKey, strip);
+    if (!trial) cacheSet(stripAssetCache, stripKey, strip);
   }
 
   // ── Dossier temporaire .pass ──────────────────────────────────────

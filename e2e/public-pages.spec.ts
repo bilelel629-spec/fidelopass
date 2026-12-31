@@ -4,7 +4,7 @@ test.describe('Pages publiques critiques', () => {
   test('Homepage charge et affiche les CTA principaux', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('button', { name: /essai gratuit|démarrer/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /créer ma carte/i }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /comment ça marche/i }).first()).toBeVisible();
   });
 

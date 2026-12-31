@@ -79,7 +79,7 @@ import { STAMP_CHOICES } from '../lib/first-card';
 </BaseLayout>
 
 <script>
-  import { cardPreviewHtml, loadFirstCard, presetFor, previewOf, readLogo, saveFirstCard, type FirstCard } from '../lib/first-card';
+  import { cardPreviewHtml, EMPTY_FIRST_CARD, loadFirstCard, previewOf, readLogo, saveFirstCard, withMetier, type FirstCard } from '../lib/first-card';
 
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const nom = byId<HTMLInputElement>('carte-nom');
@@ -88,7 +88,7 @@ import { STAMP_CHOICES } from '../lib/first-card';
   const logo = byId<HTMLInputElement>('carte-logo');
   const erreur = byId<HTMLParagraphElement>('carte-erreur');
   const saved = loadFirstCard();
-  let carte: FirstCard = saved ?? { metier: '', nom: '', total: 10, recompense: '', logo: null, pret: false, designer: false };
+  let carte: FirstCard = saved ?? { ...EMPTY_FIRST_CARD };
 
   function showError(message = '') {
     erreur.textContent = message;
@@ -125,15 +125,7 @@ import { STAMP_CHOICES } from '../lib/first-card';
   }
 
   document.querySelectorAll<HTMLButtonElement>('[data-metier]').forEach((button) => button.addEventListener('click', () => {
-    const preset = presetFor(button.dataset.metier ?? '');
-    // Un cadeau déjà personnalisé est gardé ; celui du modèle précédent est remplacé.
-    const previous = presetFor(carte.metier);
-    const personnalise = Boolean(carte.recompense) && carte.recompense !== previous.reward;
-    update({
-      metier: preset.id,
-      recompense: personnalise ? carte.recompense : preset.reward,
-      total: personnalise ? carte.total : preset.total,
-    });
+    update(withMetier(carte, button.dataset.metier ?? ''));
     window.location.hash = 'carte';
   }));
 

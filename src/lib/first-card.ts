@@ -26,6 +26,20 @@ export function presetFor(metier: string): CardPreset {
   return CARD_PRESETS.find((preset) => preset.id === metier) ?? CARD_PRESETS[CARD_PRESETS.length - 1];
 }
 
+export const EMPTY_FIRST_CARD: FirstCard = { metier: '', nom: '', total: 10, recompense: '', logo: null, pret: false, designer: false };
+
+/** Applique un modèle. Un cadeau déjà personnalisé est gardé ; celui du modèle précédent est remplacé. */
+export function withMetier(carte: FirstCard, metier: string): FirstCard {
+  const preset = presetFor(metier);
+  const personnalise = Boolean(carte.recompense) && carte.recompense !== presetFor(carte.metier).reward;
+  return {
+    ...carte,
+    metier: preset.id,
+    recompense: personnalise ? carte.recompense : preset.reward,
+    total: personnalise ? carte.total : preset.total,
+  };
+}
+
 export function parseFirstCard(raw: string | null, now = Date.now()): FirstCard | null {
   try {
     const saved = JSON.parse(raw ?? 'null');

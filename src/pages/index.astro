@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PublicFooter from '../components/marketing/PublicFooter.astro';
 import PublicNav from '../components/marketing/PublicNav.astro';
+import { cardPreviewHtml, EMPTY_FIRST_CARD, presetFor, previewOf, withMetier } from '../lib/first-card';
 
 const homeJsonLd = [
   {
@@ -43,1557 +44,425 @@ const homeJsonLd = [
     },
   },
 ];
+
+const HERO_METIERS = [
+  ['cafe', 'Café'], ['restaurant', 'Restaurant'], ['coiffeur', 'Coiffeur'], ['patisserie', 'Boulangerie'], ['pizzeria', 'Pizzeria'], ['beaute', 'Beauté'],
+];
+const cafe = withMetier(EMPTY_FIRST_CARD, 'cafe');
+const exemples = [
+  ['restaurant', 'Le Comptoir'], ['coiffeur', 'Maison Ciseaux'], ['patisserie', 'Fournil du Marché'], ['fleuriste', 'L’Atelier Floral'],
+  ['cafe', 'Café Pause'], ['beaute', 'Institut Lila'], ['snack', 'Burger Corner'], ['ongles', 'Luna Nails'],
+].map(([metier, nom]) => ({ metier, name: presetFor(metier).name, html: cardPreviewHtml(previewOf({ ...withMetier(EMPTY_FIRST_CARD, metier), nom }), 4) }));
+
+const etapes = [
+  { title: 'Vous créez votre carte', desc: 'Votre logo, vos couleurs, votre cadeau. En tampons ou en points.', image: 'etape-carte.webp', width: 900, height: 507, alt: 'Création d’une carte de fidélité dans Fidelopass' },
+  { title: 'Vos clients la prennent au comptoir', desc: 'Ils scannent votre affiche, et la carte s’ajoute à leur téléphone. Aucune application.', image: 'etape-affiche.webp', width: 900, height: 600, alt: 'Affiche avec QR code posée sur un comptoir' },
+  { title: 'Vous scannez à chaque passage', desc: 'Avec votre téléphone ou une scannette en caisse. Le tampon s’ajoute tout seul.', image: 'etape-passage.webp', width: 900, height: 675, alt: 'Commerçant qui scanne la carte de fidélité d’un client' },
+];
+const notifications = [
+  { quand: 'À chaque passage', titre: '🎉 Nouveau tampon !', texte: 'Merci Marie ! Vous en êtes à 4/10. Encore 6 tampons avant : 1 café offert.' },
+  { quand: 'Quand la carte est pleine', titre: '🎁 Récompense gagnée !', texte: 'Bravo Marie ! À vous : 1 café offert. Montrez votre carte au commerce pour en profiter.' },
+  { quand: 'Quand vous le décidez', titre: '☕ Ce matin seulement', texte: 'Un croissant offert pour tout café acheté avant 11 h.' },
+];
+const inclus = [
+  ['Rappel à proximité', 'La carte peut s’afficher sur le téléphone quand le client passe près de chez vous.'],
+  ['Affiche prête à imprimer', 'Votre QR code et votre carte sur une affiche, à poser au comptoir.'],
+  ['Scanners illimités', 'Toute l’équipe peut scanner, sans supplément.'],
+  ['Suivi des clients', 'Qui revient, combien de fois, et quelles récompenses sont données.'],
+  ['Avis Google automatique', 'Une demande d’avis après le passage. Dès le forfait Pro.'],
+  ['Anniversaires', 'Un message et un cadeau le jour J. Dès le forfait Pro.'],
+];
+const comparaison = [
+  ['Perdue ou oubliée à la maison', 'Toujours dans le téléphone'],
+  ['Vous ne savez pas qui revient', 'Vous voyez chaque passage'],
+  ['Impossible de prévenir vos clients', 'Vous leur envoyez un message en 1 minute'],
+  ['À réimprimer sans arrêt', 'Rien à imprimer, sauf une affiche'],
+];
+const forfaits = [
+  { name: 'Starter', price: '29', annual: '295', saving: '15%', desc: 'Pour lancer votre première carte.', features: ['Jusqu’à 500 cartes actives', '1 point de vente', 'Notifications illimitées', 'Tampons, points ou paliers'] },
+  { name: 'Pro', price: '69', annual: '699', saving: '15%', desc: 'Pour faire revenir vos clients plus souvent.', highlight: true, features: ['Jusqu’à 2 000 cartes actives', '3 points de vente', 'Messages ciblés et campagnes', 'Avis Google automatique', 'Anniversaire automatique'] },
+  { name: 'Business', price: '199', annual: '1990', saving: '16%', desc: 'Pour les commerces à fort passage.', features: ['Cartes actives illimitées', 'Tout le forfait Pro', 'Automatisations incluses', 'Support prioritaire'] },
+];
+const questions = [
+  ['Mes clients doivent-ils télécharger une application ?', 'Non, jamais. Sur iPhone la carte s’ajoute à Apple Wallet, sur Android à Google Wallet. Sur tout autre téléphone, elle s’ouvre dans une page web.'],
+  ['Faut-il du matériel pour scanner ?', 'Non, votre téléphone suffit. Si vous avez déjà une scannette USB ou Bluetooth, vous pouvez aussi l’utiliser avec l’ordinateur de la caisse.'],
+  ['Comment fonctionne l’essai gratuit de 14 jours ?', 'Vous préparez votre carte sans compte. Pour la mettre en service, vous choisissez un forfait et ajoutez votre carte bancaire. Vous pouvez résilier à tout moment pendant les 14 jours. Sans résiliation, l’abonnement démarre automatiquement sur le forfait choisi.'],
+  ['Je ne suis pas à l’aise avec l’informatique. Pouvez-vous m’aider ?', 'Oui. L’accompagnement est offert : vous pouvez confier la création de votre carte à un designer et ne vous occuper de rien.'],
+  ['Puis-je changer de forfait ou arrêter ?', 'Oui, à tout moment. Il n’y a pas d’engagement minimum sur les forfaits mensuels.'],
+];
+const titre = 'font-display text-[1.75rem] font-bold leading-tight tracking-[-0.03em] text-slate-900 sm:text-[2.6rem]';
+const bouton = 'inline-flex items-center justify-center rounded-2xl bg-blue-600 py-4 text-base font-bold text-white shadow-[0_18px_38px_-14px_rgba(37,99,235,0.7)] transition hover:bg-blue-700';
 ---
 
 <BaseLayout
   theme="light"
   title="Fidelopass — La solution française de fidélité nouvelle génération"
-  description="La solution française de fidélité nouvelle génération, déjà plus de 2 000 commerces. Créez votre carte dans Apple Wallet et Google Wallet en 5 minutes, sans application pour vos clients. Essai gratuit 14 jours."
+  description="Créez la carte de fidélité de votre commerce et voyez-la tout de suite. Elle va dans Apple Wallet et Google Wallet, sans application pour vos clients. Essai gratuit 14 jours."
   jsonLd={homeJsonLd}
 >
   <PublicNav currentPath="/" />
 
-  <!-- HERO -->
-  <section class="relative overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#f6f9ff_58%,#ffffff_100%)] pt-4 pb-12 sm:pt-14 sm:pb-20 dark:bg-[linear-gradient(180deg,#020617_0%,#0b1120_58%,#020617_100%)]">
-    <div class="pointer-events-none absolute inset-0">
-      <div class="absolute -top-16 right-0 h-72 w-72 rounded-full bg-sky-200/35 blur-3xl"></div>
-      <div class="absolute top-24 left-0 h-64 w-64 rounded-full bg-indigo-200/25 blur-3xl"></div>
-      <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white dark:to-slate-950"></div>
-    </div>
-    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-[1.02fr_0.98fr] gap-7 lg:gap-12 items-center">
-      <div class="relative">
-        <span class="mb-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-500 px-4 py-2 text-sm font-extrabold text-white shadow-[0_14px_30px_-12px_rgba(79,70,229,0.7)] ring-1 ring-white/20 sm:px-5 sm:py-2.5 sm:text-base">
-          <span class="text-lg sm:text-xl" aria-hidden="true">🇫🇷</span>
-          <span>La solution française de fidélité nouvelle génération</span>
-        </span>
-        <h1 class="font-display text-[2.35rem] sm:text-[4.15rem] font-bold text-slate-900 leading-[0.98] tracking-[-0.04em] dark:text-slate-100">
-          Transformez vos
-          <br />
-          <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-500">
-            clients en habitués.
-          </span>
-        </h1>
-        <p class="mt-4 max-w-lg text-base leading-relaxed text-slate-500 sm:mt-6 sm:text-lg dark:text-slate-300">
-          Créez une carte de fidélité directement dans Apple Wallet et Google Wallet.
-          Vos clients l'ajoutent en 20 secondes — sans compte, sans téléchargement.
-        </p>
-
-        <!-- Visuel mobile (placé avant le CTA principal) -->
-        <div class="relative mt-5 mb-1 flex justify-center lg:hidden">
-          <div class="hero-phone-wrap hero-phone-wrap--compact">
-            <div class="hero-phone">
-              <div class="hero-phone__screen">
-                <div class="hero-phone__status"><span>9:41</span><span>Wallet</span></div>
-                <div class="hero-wallet-card hero-wallet-card--real" aria-label="Aperçu d'une carte fidélité Fidelopass dans Wallet">
-                  <img src="/images/hero/somstar-wallet-card.png" alt="Carte fidélité Somstar dans Apple Wallet" />
-                </div>
-                <div class="hero-phone__timeline">
-                  <span></span>
-                  <div>
-                    <strong>Ajoutée au Wallet</strong>
-                    <small>Prête à scanner en caisse</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="hero-float hero-float--one"><strong>20 sec</strong><span>pour ajouter la carte</span></div>
-            <div class="hero-float hero-float--two"><strong>+27%</strong><span>de rétention</span></div>
-            <div class="hero-float hero-float--three"><strong>0 app</strong><span>à télécharger</span></div>
-          </div>
-        </div>
-
-        <div class="mt-5 flex flex-col gap-3 sm:mt-8 sm:flex-row">
-          <a href="/creer-ma-carte" class="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-7 py-3.5 text-base font-semibold text-white shadow-[0_18px_40px_rgba(15,23,42,0.18)] transition-all hover:-translate-y-0.5 hover:bg-slate-900">
-            Essai gratuit — 14 jours
-          </a>
-          <a href="/comment-ca-fonctionne" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-7 py-3.5 text-base font-medium text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:text-slate-900 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white">
-            Comment ça marche →
-          </a>
-        </div>
-
-        <p class="mt-3 text-sm text-slate-400 sm:mt-4 dark:text-slate-400">
-          Carte bancaire requise pour l’essai · Aucune application pour vos clients · Prêt en 5 minutes
-        </p>
-
-        <div class="mt-5 flex flex-wrap gap-x-4 gap-y-3 sm:mt-8 sm:gap-5">
-          <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
-            <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold">✓</span>
-            Apple Wallet natif
-          </div>
-          <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
-            <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold">✓</span>
-            Google Wallet natif
-          </div>
-          <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
-            <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold">✓</span>
-            +27% de rétention clients
-          </div>
-        </div>
-      </div>
-
-      <!-- Visuel principal (desktop only) -->
-      <div class="relative hidden justify-center lg:flex">
-        <div class="hero-phone-wrap">
-          <div class="hero-phone">
-            <div class="hero-phone__screen">
-              <div class="hero-phone__status"><span>9:41</span><span>Wallet</span></div>
-              <div class="hero-wallet-card hero-wallet-card--real" aria-label="Aperçu d'une carte fidélité Fidelopass dans Wallet">
-                <img src="/images/hero/somstar-wallet-card.png" alt="Carte fidélité Somstar dans Apple Wallet" />
-              </div>
-              <div class="hero-phone__timeline">
-                <span></span>
-                <div>
-                  <strong>Ajoutée au Wallet</strong>
-                  <small>Prête à scanner en caisse</small>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="hero-float hero-float--one"><strong>20 sec</strong><span>pour ajouter la carte</span></div>
-          <div class="hero-float hero-float--two"><strong>+27%</strong><span>de rétention</span></div>
-          <div class="hero-float hero-float--three"><strong>0 app</strong><span>à télécharger</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- BARRE RÉASSURANCE -->
-  <div class="bg-white py-3 sm:py-6 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 xl:grid-cols-5">
-        {[
-          { eyebrow: 'Compatibilité', value: 'Apple Wallet', detail: 'Ajout natif sur iPhone', icon: '/apple-wallet-logo.png' },
-          { eyebrow: 'Compatibilité', value: 'Google Wallet', detail: 'Ajout natif sur Android', icon: '/google-wallet-logo.png' },
-          { eyebrow: 'Expérience client', value: 'Aucune application', detail: 'Scan, ajout et fidélisation fluide', icon: '/client-experience-icon.svg' },
-          { eyebrow: 'Mise en place', value: 'Prêt en 5 minutes', detail: 'QR, carte et scanner inclus', icon: '/setup-watch-icon.svg' },
-          { eyebrow: 'Performance', value: '+27% de rétention', detail: 'Moyenne observée sur les cartes Wallet', icon: '/growth-arrow-icon.svg' },
-        ].map((item) => (
-          <div class="min-w-[15.2rem] rounded-[1.2rem] border border-slate-200 bg-white px-4 py-3.5 shadow-sm sm:min-w-0 sm:rounded-[1.35rem] sm:px-5 sm:py-4 dark:border-slate-700 dark:bg-slate-900">
-            <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-              <img src={item.icon} alt={item.value} class="h-10 w-10 object-contain" />
-            </div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-400">{item.eyebrow}</p>
-            <p class="mt-2 text-base font-semibold text-slate-900 dark:text-slate-100">{item.value}</p>
-            <p class="mt-1 text-sm text-slate-500 leading-relaxed dark:text-slate-300">{item.detail}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-
-  <section id="tutoriel" aria-labelledby="home-tutorial-title" class="bg-slate-50/70 py-12 sm:py-20 dark:bg-slate-950">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-      <h2 id="home-tutorial-title" class="text-center font-display text-3xl font-bold text-slate-900 sm:text-5xl dark:text-slate-100">
-        Fidelopass de A à Z
-      </h2>
-      <video
-        aria-labelledby="home-tutorial-title"
-        class="mt-6 block h-auto w-full rounded-2xl bg-slate-950 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.5)] sm:mt-9 sm:rounded-[1.75rem]"
-        controls
-        playsinline
-        preload="none"
-        width="1920"
-        height="1080"
-        poster="/videos/fidelopass-de-a-a-z.webp"
-      >
-        <source src="/videos/fidelopass-de-a-a-z.mp4" type="video/mp4" />
-        <a href="/videos/fidelopass-de-a-a-z.mp4">Ouvrir le tutoriel vidéo</a>
-      </video>
-    </div>
-  </section>
-
-  <!-- TYPES DE CARTES -->
-  <section class="bg-white py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-9 max-w-3xl sm:mb-12">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Deux mécaniques simples</span>
-        <h2 class="font-display text-4xl sm:text-5xl font-bold text-slate-900 mt-2 dark:text-slate-100">Choisissez le programme qui colle à votre commerce</h2>
-        <p class="mt-4 text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Tampons pour créer un réflexe de retour rapide, points pour récompenser les dépenses et faire monter la valeur client.
-        </p>
-      </div>
-
-      <div class="grid gap-6 lg:grid-cols-2">
-        <article class="group overflow-hidden rounded-[2rem] border border-slate-200 bg-[linear-gradient(135deg,#ffffff_0%,#ecfeff_100%)] p-5 shadow-[0_22px_55px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-1 hover:shadow-[0_30px_70px_rgba(15,23,42,0.12)] sm:p-7 dark:border-slate-700 dark:bg-slate-900">
-          <div class="grid gap-6 md:grid-cols-[0.92fr_1.08fr] md:items-center">
-            <div>
-              <p class="text-xs font-bold uppercase tracking-[0.22em] text-sky-700">Carte à tampons</p>
-              <h3 class="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-slate-900 dark:text-slate-100">Idéale pour les visites régulières</h3>
-              <p class="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-300">
-                Le client cumule un tampon à chaque passage et débloque une récompense claire, visible directement dans son Wallet.
-              </p>
-              <div class="mt-5 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                Exemple : 10 passages = 1 café, 1 coupe ou 1 plat offert.
-              </div>
-            </div>
-            <div class="rounded-[1.75rem] bg-[#064e3b] p-5 text-white shadow-[0_20px_50px_rgba(6,78,59,0.24)]">
-              <div class="flex items-start justify-between">
-                <div>
-                  <p class="text-lg font-bold">Restaurant</p>
-                  <p class="text-xs uppercase tracking-[0.18em] text-emerald-200">Tampons</p>
-                </div>
-                <p class="text-2xl font-bold">6/10</p>
-              </div>
-              <div class="mt-6 grid grid-cols-5 gap-3">
-                {Array.from({ length: 10 }).map((_, index) => (
-                  <span class={`flex aspect-square items-center justify-center rounded-full border ${index < 6 ? 'border-emerald-300 bg-emerald-400 text-amber-300' : 'border-white/35 bg-white/10 text-white/45'}`}>
-                    ★
-                  </span>
-                ))}
-              </div>
-              <div class="mt-7 grid grid-cols-2 gap-3 text-sm">
-                <div class="rounded-2xl bg-white/10 p-3">
-                  <p class="text-[10px] uppercase tracking-[0.2em] text-emerald-200">Récompense</p>
-                  <p class="mt-1 font-semibold">1 plat offert</p>
-                </div>
-                <div class="rounded-2xl bg-white/10 p-3">
-                  <p class="text-[10px] uppercase tracking-[0.2em] text-emerald-200">Statut</p>
-                  <p class="mt-1 font-semibold">4 tampons restants</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <article class="group overflow-hidden rounded-[2rem] border border-slate-200 bg-[linear-gradient(135deg,#ffffff_0%,#eef2ff_100%)] p-5 shadow-[0_22px_55px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-1 hover:shadow-[0_30px_70px_rgba(15,23,42,0.12)] sm:p-7 dark:border-slate-700 dark:bg-slate-900">
-          <div class="grid gap-6 md:grid-cols-[0.92fr_1.08fr] md:items-center">
-            <div>
-              <p class="text-xs font-bold uppercase tracking-[0.22em] text-indigo-700">Carte à points</p>
-              <h3 class="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-slate-900 dark:text-slate-100">Parfaite pour augmenter le panier moyen</h3>
-              <p class="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-300">
-                Le client gagne des points selon ses achats, suit son solde et revient pour atteindre le prochain avantage.
-              </p>
-              <div class="mt-5 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                Exemple : 1€ dépensé = 1 point, puis 150 points = 10€ offerts.
-              </div>
-            </div>
-            <div class="rounded-[1.75rem] bg-[#111827] p-5 text-white shadow-[0_20px_50px_rgba(17,24,39,0.24)]">
-              <div class="flex items-start justify-between">
-                <div>
-                  <p class="text-lg font-bold">Boutique</p>
-                  <p class="text-xs uppercase tracking-[0.18em] text-indigo-200">Points</p>
-                </div>
-                <p class="text-2xl font-bold">128</p>
-              </div>
-              <div class="mt-6 grid grid-cols-2 gap-3 text-xs text-slate-300">
-                <div class="rounded-2xl border border-white/10 bg-white/10 p-3">
-                  <span class="block uppercase tracking-[0.18em] text-indigo-200">Solde</span>
-                  <span class="mt-1 block text-lg font-bold text-white">128 pts</span>
-                </div>
-                <div class="rounded-2xl border border-white/10 bg-white/10 p-3">
-                  <span class="block uppercase tracking-[0.18em] text-indigo-200">Objectif</span>
-                  <span class="mt-1 block text-lg font-bold text-white">150 pts</span>
-                </div>
-              </div>
-              <div class="mt-7 grid grid-cols-2 gap-3 text-sm">
-                <div class="rounded-2xl bg-white/10 p-3">
-                  <p class="text-[10px] uppercase tracking-[0.2em] text-indigo-200">Prochain gain</p>
-                  <p class="mt-1 font-semibold">10€ offerts</p>
-                </div>
-                <div class="rounded-2xl bg-white/10 p-3">
-                  <p class="text-[10px] uppercase tracking-[0.2em] text-indigo-200">À gagner</p>
-                  <p class="mt-1 font-semibold">22 points</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- SHOWCASE CARTES WALLET -->
-  <section class="bg-[linear-gradient(180deg,#f6f9ff_0%,#ffffff_100%)] py-12 sm:py-20 dark:bg-[linear-gradient(180deg,#020617_0%,#0b1120_100%)]">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6">
-      <div class="text-center max-w-2xl mx-auto">
-        <span class="inline-flex items-center rounded-full border border-sky-200 bg-white px-3.5 py-1.5 text-[0.67rem] font-semibold uppercase tracking-[0.22em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Des cartes à votre image</span>
-        <h2 class="font-display text-4xl sm:text-5xl font-bold text-slate-900 mt-3 dark:text-slate-100">Une carte unique pour chaque commerce</h2>
-        <p class="text-slate-500 text-base sm:text-lg mt-4 leading-relaxed dark:text-slate-300">
-          Couleurs, logo, visuel, récompenses : chaque carte reflète votre identité.
-          Restaurant, boucherie, coiffeur, fleuriste, pizzeria, café, sport… elle s'adapte à tous les métiers, dans Apple Wallet et Google Wallet.
-        </p>
-      </div>
-      <div class="mt-8 sm:mt-12 overflow-hidden rounded-[1.75rem] border border-slate-200/70 bg-white shadow-[0_30px_80px_-40px_rgba(15,23,42,0.4)] dark:border-slate-800 dark:bg-slate-900">
-        <img
-          src="/images/showcase-cartes-wallet.jpeg"
-          alt="Exemples de cartes de fidélité Fidelopass personnalisées dans Apple Wallet et Google Wallet : restaurant, boucherie, coiffeur, fleuriste, nail salon, pizzeria, sport, café"
-          loading="lazy"
-          class="w-full h-auto"
-        />
-      </div>
-    </div>
-  </section>
-
-  <!-- EXPÉRIENCE CLIENT -->
-  <section class="bg-white py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 text-center sm:mb-16">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Expérience fluide</span>
-        <h2 class="font-display text-4xl sm:text-5xl font-bold text-slate-900 mt-2 dark:text-slate-100">Vos clients adorent. Vous ne levez pas le petit doigt.</h2>
-        <p class="text-slate-500 text-lg mt-4 max-w-2xl mx-auto dark:text-slate-300">
-          Le parcours est pensé pour le comptoir: rapide à comprendre, simple à ajouter, facile à suivre dans le Wallet.
-        </p>
-      </div>
-      <div class="grid gap-5 lg:grid-cols-3 lg:gap-8">
-        {[
-          {
-            num: '01',
-            tag: 'Vous configurez',
-            title: 'Votre carte est prête en quelques minutes',
-            desc: 'Choisissez tampons ou points, ajoutez votre logo, vos couleurs et la récompense. Fidelopass prépare le QR code et la carte Wallet.',
-            accent: 'from-sky-500 to-blue-600',
-            image: '/images/how-it-works/etape-dashboard-premium.png',
-            alt: 'Configuration de carte dans Fidelopass',
-          },
-          {
-            num: '02',
-            tag: 'Ils ajoutent',
-            title: 'Le client scanne et ajoute sans application',
-            desc: 'Un QR code au comptoir suffit. Le client ajoute sa carte dans Apple Wallet ou Google Wallet sans créer de compte compliqué.',
-            accent: 'from-violet-500 to-fuchsia-500',
-            image: '/images/how-it-works/etape-diffusion-premium.png',
-            alt: 'Ajout Wallet depuis un QR code Fidelopass',
-          },
-          {
-            num: '03',
-            tag: 'Vous fidélisez',
-            title: 'Chaque passage devient mesurable',
-            desc: 'Votre équipe scanne, les points se mettent à jour, les récompenses se déclenchent et le dashboard suit l’activité.',
-            accent: 'from-emerald-500 to-teal-500',
-            image: '/images/how-it-works/etape-activation-premium.png',
-            alt: 'Scan Fidelopass en caisse avec carte Wallet',
-          },
-        ].map((s) => (
-          <div class="group overflow-hidden rounded-[1.55rem] border border-slate-200 bg-white shadow-[0_22px_55px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-1 hover:shadow-[0_28px_70px_rgba(15,23,42,0.12)] sm:rounded-[1.75rem] dark:border-slate-700 dark:bg-slate-900">
-            <div class={`relative min-h-[13.5rem] overflow-hidden bg-gradient-to-br ${s.accent} p-3`}>
-              <div class="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.42),transparent_32%),radial-gradient(circle_at_80%_75%,rgba(255,255,255,0.28),transparent_28%)]"></div>
-              <figure class="relative h-[13.5rem] overflow-hidden rounded-[1.25rem] border border-white/60 bg-white/92 shadow-[0_24px_52px_rgba(15,23,42,0.22)]">
-                <img src={s.image} alt={s.alt} class="h-full w-full object-cover" loading="lazy" />
-              </figure>
-            </div>
-            <div class="p-6 sm:p-8">
-              <div class="flex items-center justify-between gap-4 mb-6">
-                <span class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-[0_14px_30px_rgba(15,23,42,0.16)]">{s.num}</span>
-                <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{s.tag}</span>
-              </div>
-              <h3 class="font-display text-xl font-bold text-slate-900 dark:text-slate-100">{s.title}</h3>
-              <p class="text-slate-500 text-sm leading-relaxed mt-3 dark:text-slate-300">{s.desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div class="mt-8 text-center sm:mt-10">
-        <a href="/comment-ca-fonctionne" class="btn-secondary px-6 py-2.5 text-sm">Voir le détail complet →</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- SIMULATEUR -->
-  <section class="bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_100%)] py-12 sm:py-18 dark:bg-slate-950">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6">
-      <div class="rounded-[2rem] border border-sky-100 bg-white p-5 shadow-[0_24px_70px_-52px_rgba(37,99,235,0.45)] sm:p-7 dark:border-slate-700 dark:bg-slate-900">
-        <div class="grid gap-8 lg:grid-cols-[1fr_0.95fr] lg:items-center">
-          <div>
-            <p class="text-[0.7rem] font-bold uppercase tracking-[0.24em] text-sky-700 dark:text-sky-300">Simulateur de revenus</p>
-            <h2 class="mt-3 font-display text-3xl font-bold tracking-[-0.04em] text-slate-950 sm:text-4xl dark:text-white">Combien Fidelopass peut vous rapporter ?</h2>
-            <p class="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
-              Indiquez votre nombre de clients fidélisés, votre panier moyen et le pourcentage de clients susceptibles de revenir grâce à Fidelopass.
-            </p>
-
-            <div class="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                { id: 'starter', name: 'Starter', price: 29 },
-                { id: 'pro', name: 'Pro', price: 69 },
-                { id: 'business', name: 'Business', price: 199 },
-              ].map((plan) => (
-                <button
-                  type="button"
-                  class:list={[
-                    'home-roi-plan rounded-2xl border px-4 py-3 text-left transition',
-                    plan.id === 'pro' ? 'border-indigo-200 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100',
-                  ]}
-                  data-home-roi-plan={plan.id}
-                  data-home-roi-cost={plan.price}
-                >
-                  <span class="block text-sm font-bold">{plan.name}</span>
-                  <span class="home-roi-plan-price mt-1 block text-xs text-slate-500">{plan.price}€ / mois</span>
-                </button>
-              ))}
-            </div>
-
-            <div class="mt-6 grid gap-5">
-              <label class="grid gap-2">
-                <span class="flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-900 dark:text-slate-100"><strong>Clients fidélisés</strong><em id="home-roi-cards-label" class="text-slate-500">500 clients</em></span>
-                <small class="text-xs leading-5 text-slate-500 dark:text-slate-400">Nombre de clients ayant une carte Fidelopass active.</small>
-                <input id="home-roi-cards" type="range" min="50" max="5000" step="50" value="500" class="accent-blue-600" />
-              </label>
-              <label class="grid gap-2">
-                <span class="flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-900 dark:text-slate-100"><strong>Panier moyen client</strong><em id="home-roi-basket-label" class="text-slate-500">25€</em></span>
-                <small class="text-xs leading-5 text-slate-500 dark:text-slate-400">Montant moyen dépensé à chaque visite.</small>
-                <input id="home-roi-basket" type="range" min="5" max="150" step="1" value="25" class="accent-blue-600" />
-              </label>
-              <label class="grid gap-2">
-                <span class="flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-900 dark:text-slate-100"><strong>Taux de retour estimé</strong><em id="home-roi-return-label" class="text-slate-500">27%</em></span>
-                <small class="text-xs leading-5 text-slate-500 dark:text-slate-400">Part des clients qui reviennent une fois de plus dans le mois.</small>
-                <input id="home-roi-return" type="range" min="5" max="50" step="1" value="27" class="accent-blue-600" />
-              </label>
-            </div>
-          </div>
-
-          <div class="rounded-[1.8rem] border border-slate-200 bg-[linear-gradient(155deg,#0f172a_0%,#1e3a8a_62%,#0891b2_100%)] p-6 text-white shadow-[0_28px_70px_-42px_rgba(15,23,42,0.75)]">
-            <p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-100/80">Votre gain estimé</p>
-            <div class="mt-4 rounded-3xl bg-white p-5 text-slate-950 shadow-[0_24px_55px_-34px_rgba(15,23,42,0.75)]">
-              <p id="home-roi-profit" class="font-display text-5xl font-extrabold tracking-[-0.06em] text-emerald-600">3 306€ / mois</p>
-              <p id="home-roi-yearly" class="mt-2 text-sm font-bold text-slate-500">≈ 39 672€ / an</p>
-            </div>
-            <div class="mt-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/15">
-              <p class="text-sm font-bold text-white">Détail du calcul</p>
-              <ul class="mt-3 space-y-2 text-sm leading-6 text-blue-50">
-                <li id="home-roi-detail-clients">500 clients fidélisés</li>
-                <li id="home-roi-detail-return">27% reviennent 1 fois dans le mois</li>
-                <li id="home-roi-detail-visits">135 visites supplémentaires</li>
-                <li id="home-roi-detail-basket">Panier moyen : 25€</li>
-                <li id="home-roi-detail-revenue">CA généré : +3 375€</li>
-                <li id="home-roi-plan-cost">Abonnement Pro : -69€</li>
-              </ul>
-            </div>
-            <div class="mt-4 rounded-2xl bg-cyan-50/95 p-4 text-slate-950">
-              <p id="home-roi-roi" class="text-lg font-extrabold text-blue-700">ROI : x49</p>
-              <p id="home-roi-roi-text" class="mt-1 text-xs leading-5 text-slate-600">Pour 1€ investi dans Fidelopass, vous pourriez générer environ 49€ de chiffre d’affaires supplémentaire.</p>
-            </div>
-            <p class="mt-4 text-xs leading-5 text-blue-100/80">Simulation à titre indicatif — résultats non garantis. Le taux de retour (27% par défaut) est une hypothèse que vous pouvez ajuster ; les résultats réels dépendent de votre activité, de votre fréquence de passage et de vos campagnes.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- AVANTAGES -->
-  <section class="bg-slate-50/70 py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 text-center sm:mb-16">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Pourquoi Fidelopass</span>
-        <h2 class="font-display text-4xl sm:text-5xl font-bold text-slate-900 mt-2 dark:text-slate-100">Tout pour fidéliser efficacement</h2>
-        <p class="text-slate-500 text-lg mt-4 max-w-2xl mx-auto dark:text-slate-300">
-          Une solution complète, pensée pour les commerçants de proximité.
-        </p>
-      </div>
-      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-        {[
-          { label: 'Personnalisation', title: 'Une carte à votre image, pas un modèle générique', desc: 'Logo, couleurs, bannière, programme à points ou à tampons : chaque carte renforce votre marque et donne envie de revenir.' },
-          { label: 'Relance', title: 'Faites revenir vos clients avec des messages qui comptent', desc: 'Relancez au bon moment depuis Wallet avec des messages utiles, visibles et directement liés à la carte du client.' },
-          { label: 'Proximité', title: 'Restez présent quand le client passe près du commerce', desc: 'La carte peut remonter à proximité du point de vente pour recréer un réflexe de visite sans friction.' },
-          { label: 'Terrain', title: 'Recrutez des porteurs de carte directement au comptoir', desc: 'Vos affiches QR et liens d’inscription transforment chaque visite en opportunité de fidélisation immédiate.' },
-          { label: 'Pilotage', title: 'Transformez chaque scan en signal exploitable', desc: 'Suivez les passages, récompenses, clients actifs et campagnes pour comprendre ce qui fait réellement revenir.' },
-          { label: 'Adoption', title: 'Le client comprend instantanément quoi faire', desc: 'Pas d’application à télécharger, pas de création de compte complexe : le parcours est simple, rapide et rassurant.' },
-        ].map((a) => (
-          <div class="rounded-[1.5rem] border border-white/80 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(15,23,42,0.12)] sm:rounded-[1.75rem] sm:p-7 dark:border-slate-700 dark:bg-slate-900">
-            <div class="mb-5 inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{a.label}</div>
-            <h3 class="font-display text-lg font-bold text-slate-900 mb-2 dark:text-slate-100">{a.title}</h3>
-            <p class="text-slate-500 text-sm leading-relaxed dark:text-slate-300">{a.desc}</p>
-          </div>
-        ))}
-      </div>
-      <div class="mt-8 rounded-[1.6rem] bg-[linear-gradient(135deg,#0f172a_0%,#312e81_58%,#0284c7_100%)] p-6 text-center shadow-[0_30px_70px_rgba(49,46,129,0.28)] sm:mt-10 sm:rounded-[2rem] sm:p-8">
-        <p class="text-indigo-200 text-sm font-medium uppercase tracking-widest mb-2">Résultat moyen constaté</p>
-        <p class="font-display text-5xl font-bold text-white">+27%</p>
-        <p class="text-indigo-200 text-lg mt-2">de rétention clients avec une carte de fidélité Wallet</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- DASHBOARD -->
-  <section class="bg-white py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="grid gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:items-center">
-        <div>
-          <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Votre dashboard</span>
-          <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">
-            Pilotez votre fidélité avec des chiffres utiles.
-          </h2>
-          <p class="mt-4 text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-            Suivez les visites, les cartes actives, les récompenses déclenchées et les clients à relancer. L’objectif: comprendre rapidement ce qui fait revenir.
+  <main>
+    <!-- La carte du commerçant, tout de suite -->
+    <section class="overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#eef4ff_100%)] pb-10 pt-5 sm:pb-20 sm:pt-14">
+      <form id="hero-form" class="mx-auto grid max-w-7xl grid-cols-1 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-x-14" novalidate>
+        <div class="lg:self-end">
+          <p class="text-[0.8rem] font-semibold text-indigo-700 sm:text-base"><span aria-hidden="true">🇫🇷</span> La solution française de fidélité</p>
+          <h1 class="mt-2 font-display text-[clamp(1.7rem,9.1vw,2.15rem)] font-bold leading-[1.04] tracking-[-0.04em] text-slate-900 sm:mt-4 sm:text-[3.9rem]">
+            Transformez vos <span class="block bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">clients en habitués.</span>
+          </h1>
+          <p class="mt-3 max-w-lg text-[0.97rem] leading-relaxed text-slate-600 sm:mt-6 sm:text-lg">
+            Une carte de fidélité dans leur téléphone, sans application. Voyez la vôtre&nbsp;:
           </p>
-          <div class="mt-7 grid gap-3 sm:grid-cols-2">
-            {[
-              { label: 'Visites scannées', value: '+18%', color: 'bg-blue-50 text-blue-700 border-blue-100' },
-              { label: 'Cartes actives', value: '842', color: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-              { label: 'Récompenses', value: '64', color: 'bg-violet-50 text-violet-700 border-violet-100' },
-              { label: 'Clients à relancer', value: '129', color: 'bg-amber-50 text-amber-700 border-amber-100' },
-            ].map((item) => (
-              <div class={`rounded-[1.35rem] border p-4 ${item.color}`}>
-                <p class="text-2xl font-bold tracking-[-0.03em]">{item.value}</p>
-                <p class="mt-1 text-sm font-medium">{item.label}</p>
+        </div>
+
+        <div class="mt-3 lg:order-3 lg:mt-7 lg:self-start">
+          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]" role="group" aria-label="Votre métier">
+            {HERO_METIERS.map(([id, label]) => (
+              <button type="button" data-hero-metier={id} aria-pressed="false" class="shrink-0 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-blue-500 aria-pressed:border-blue-600 aria-pressed:bg-blue-600 aria-pressed:text-white">{label}</button>
+            ))}
+            <a href="/creer-ma-carte" class="shrink-0 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-500">Autre…</a>
+          </div>
+        </div>
+
+        <div class="mt-3 lg:order-2 lg:row-span-3 lg:mt-0 lg:self-center">
+          <div class="hero-phone mx-auto w-full max-w-[21rem]">
+            <p class="hero-phone__status" aria-hidden="true"><span>9:41</span><span>Wallet</span></p>
+            <div id="hero-carte" role="img" aria-label="Aperçu de votre carte de fidélité" set:html={cardPreviewHtml(previewOf(cafe), 4)} />
+            <div class="hero-phone__notification">
+              <p class="text-[0.7rem] font-semibold text-slate-500"><span id="hero-nom-notification">Votre commerce</span> · maintenant</p>
+              <p class="mt-0.5 text-sm font-bold text-slate-900">🎉 Nouveau tampon !</p>
+              <p id="hero-notification" class="text-[0.8rem] leading-snug text-slate-700">Merci Marie ! Encore 6 tampons avant : 1 café offert.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 lg:order-4 lg:mt-5">
+          <div class="flex gap-2 sm:max-w-xl sm:gap-3">
+            <label for="hero-nom" class="sr-only">Nom de votre commerce</label>
+            <input id="hero-nom" type="text" maxlength="60" autocomplete="organization" placeholder="Votre commerce" class="min-w-0 flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 shadow-sm placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-100" />
+            <button type="submit" class={`${bouton} shrink-0 px-4 sm:px-7`}>Créer ma carte</button>
+          </div>
+          <p class="mt-3 text-[0.82rem] leading-snug text-slate-600 sm:text-sm">Créez-la sans compte. Ensuite, essai gratuit de 14 jours avec carte bancaire, puis dès <span data-home-price="29">29&nbsp;€</span> HT par mois.</p>
+        </div>
+      </form>
+    </section>
+
+    <!-- L'essentiel en une ligne -->
+    <div class="border-y border-slate-200 bg-white">
+      <ul class="mx-auto grid max-w-7xl grid-cols-2 gap-x-4 gap-y-3 px-4 py-5 text-sm font-semibold text-slate-800 sm:flex sm:flex-wrap sm:justify-between sm:px-6">
+        <li class="flex items-center gap-2"><img src="/apple-wallet-logo.png" alt="" width="28" height="28" class="h-7 w-7 object-contain" />Apple Wallet</li>
+        <li class="flex items-center gap-2"><img src="/google-wallet-logo.png" alt="" width="28" height="28" class="h-7 w-7 object-contain" />Google Wallet</li>
+        <li class="flex items-center gap-2"><img src="/setup-watch-icon.svg" alt="" width="28" height="28" class="h-7 w-7" />Prêt en 5 minutes</li>
+        <li class="flex items-center gap-2"><img src="/growth-arrow-icon.svg" alt="" width="28" height="28" class="h-7 w-7" />+27 % de rétention</li>
+      </ul>
+    </div>
+
+    <!-- Comment ça marche, avec la vidéo -->
+    <section id="tutoriel" aria-labelledby="etapes-titre" class="bg-slate-50 py-12 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <h2 id="etapes-titre" class={`${titre} text-center`}>Comment ça marche</h2>
+        <ol class="mt-7 grid gap-4 sm:mt-10 md:grid-cols-3 md:gap-6">
+          {etapes.map((etape, index) => (
+            <li class="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+              <img src={`/images/how-it-works/${etape.image}`} alt={etape.alt} width={etape.width} height={etape.height} loading="lazy" class="aspect-[16/9] w-full object-cover md:aspect-[4/3]" />
+              <div class="p-5">
+                <h3 class="font-display text-lg font-bold text-slate-900"><span class="text-blue-600">{index + 1}.</span> {etape.title}</h3>
+                <p class="mt-1.5 text-[0.95rem] leading-relaxed text-slate-600">{etape.desc}</p>
               </div>
+            </li>
+          ))}
+        </ol>
+        <div class="mx-auto mt-10 max-w-4xl sm:mt-14">
+          <h3 id="video-titre" class="text-center font-display text-xl font-bold text-slate-900 sm:text-2xl">Fidelopass de A à Z, en 2 minutes 20</h3>
+          <video aria-labelledby="video-titre" class="mt-4 block h-auto w-full rounded-2xl bg-slate-950 sm:mt-6 sm:rounded-3xl" controls playsinline preload="none" width="1920" height="1080" poster="/videos/fidelopass-de-a-a-z.webp">
+            <source src="/videos/fidelopass-de-a-a-z.mp4" type="video/mp4" />
+            <a href="/videos/fidelopass-de-a-a-z.mp4">Ouvrir le tutoriel vidéo</a>
+          </video>
+        </div>
+      </div>
+    </section>
+
+    <!-- Des cartes par métier -->
+    <section aria-labelledby="cartes-titre" class="bg-white py-12 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <h2 id="cartes-titre" class={titre}>Une carte à l’image de votre commerce</h2>
+        <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">Partez d’un modèle, puis changez ce que vous voulez. Touchez une carte pour commencer.</p>
+        <div class="-mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-5 sm:mx-0 sm:mt-9 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
+          {exemples.map((exemple) => (
+            <button type="button" data-exemple={exemple.metier} class="relative w-[78%] shrink-0 snap-center rounded-[1.2rem] text-left transition hover:-translate-y-1 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-blue-600 sm:w-auto">
+              <span aria-hidden="true" class="block" set:html={exemple.html} />
+              <span class="mt-3 block text-center text-sm font-semibold text-slate-700">{exemple.name}<span class="sr-only"> : créer ma carte avec ce modèle</span></span>
+            </button>
+          ))}
+        </div>
+        <div class="mt-5 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5">
+          <p class="rounded-2xl bg-slate-50 p-5 text-[0.95rem] leading-relaxed text-slate-600"><strong class="text-slate-900">En tampons</strong>, pour les visites régulières. 10 passages = 1 café offert.</p>
+          <p class="rounded-2xl bg-slate-50 p-5 text-[0.95rem] leading-relaxed text-slate-600"><strong class="text-slate-900">En points</strong>, pour récompenser les achats. 1 € = 1 point, 150 points = 10 € offerts.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ce qui fait revenir les clients -->
+    <section aria-labelledby="revenir-titre" class="bg-slate-50 py-12 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <h2 id="revenir-titre" class={titre}>Votre commerce reste dans leur poche</h2>
+        <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">Vos clients reçoivent vos messages sur leur téléphone. Les envois sont inclus, sans coût par message.</p>
+        <div class="mt-7 grid gap-8 sm:mt-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+          <ul class="space-y-3 rounded-3xl bg-[linear-gradient(160deg,#312e81_0%,#1d4ed8_100%)] p-4 sm:p-7">
+            {notifications.map((notification) => (
+              <li>
+                <p class="mb-1.5 text-xs font-semibold text-blue-100">{notification.quand}</p>
+                <div class="rounded-2xl bg-white p-4">
+                  <p class="text-sm font-bold text-slate-900">{notification.titre}</p>
+                  <p class="mt-0.5 text-sm leading-snug text-slate-700">{notification.texte}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <dl class="grid content-center gap-x-8 gap-y-5 sm:grid-cols-2 sm:gap-y-8">
+            {inclus.map(([nom, texte]) => (
+              <div>
+                <dt class="font-display text-base font-bold text-slate-900 sm:text-lg">{nom}</dt>
+                <dd class="mt-1 text-[0.95rem] leading-relaxed text-slate-600">{texte}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Papier ou téléphone -->
+    <section aria-labelledby="papier-titre" class="bg-white py-12 sm:py-20">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6">
+        <h2 id="papier-titre" class={`${titre} text-center`}>Pourquoi quitter la carte papier ?</h2>
+        <table class="mt-7 w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-3xl border border-slate-200 text-left text-[0.9rem] sm:mt-10 sm:text-base">
+          <thead><tr>
+            <th scope="col" class="bg-slate-50 px-4 py-4 font-semibold text-slate-600 sm:px-7">Carte papier</th>
+            <th scope="col" class="bg-emerald-50 px-4 py-4 font-bold text-emerald-900 sm:px-7">Avec Fidelopass</th>
+          </tr></thead>
+          <tbody>
+            {comparaison.map(([papier, telephone]) => (
+              <tr>
+                <td class="border-t border-slate-200 px-4 py-4 align-top text-slate-600 sm:px-7">{papier}</td>
+                <td class="border-t border-emerald-100 bg-emerald-50/60 px-4 py-4 align-top font-semibold text-slate-900 sm:px-7">{telephone}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Exemple et simulateur -->
+    <section aria-labelledby="gain-titre" class="bg-[linear-gradient(150deg,#0f172a_0%,#1e3a8a_100%)] py-12 sm:py-20">
+      <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14">
+        <div>
+          <h2 id="gain-titre" class="font-display text-[1.75rem] font-bold leading-tight tracking-[-0.03em] text-white sm:text-[2.6rem]">Dreams Donuts Annemasse&nbsp;: 324 clients inscrits</h2>
+          <p class="mt-4 text-base leading-relaxed text-blue-100 sm:text-lg">Le client ajoute sa carte au comptoir, l’équipe la scanne à chaque passage. Résultat estimé en 30 jours&nbsp;: <strong class="text-white">75 clients revenus une fois de plus, soit +1 875 € de chiffre d’affaires.</strong></p>
+          <p class="mt-4 text-sm leading-relaxed text-blue-200">Estimation : 27 % des 324 inscrits, panier moyen de 25 €. Les résultats dépendent de votre activité.</p>
+        </div>
+        <div class="rounded-3xl bg-white p-5 sm:p-8">
+          <h3 class="font-display text-xl font-bold text-slate-900">Et chez vous ?</h3>
+          <div class="mt-5 grid gap-5">
+            {[
+              { id: 'cards', label: 'Clients avec votre carte', min: 50, max: 3000, step: 50, value: 150 },
+              { id: 'basket', label: 'Panier moyen', min: 5, max: 150, step: 1, value: 15 },
+              { id: 'return', label: 'Clients qui reviennent une fois de plus par mois', min: 5, max: 50, step: 1, value: 27 },
+            ].map((champ) => (
+              <label class="block">
+                <span class="flex items-baseline justify-between gap-3 text-sm font-semibold text-slate-700">{champ.label}<output id={`home-roi-${champ.id}-label`} class="shrink-0 text-base font-bold text-slate-900"></output></span>
+                <input id={`home-roi-${champ.id}`} type="range" min={champ.min} max={champ.max} step={champ.step} value={champ.value} class="mt-2 h-7 w-full accent-blue-600" />
+              </label>
+            ))}
+          </div>
+          <div class="mt-5 rounded-2xl bg-emerald-50 p-5" aria-live="polite">
+            <p class="text-sm font-semibold text-emerald-900">Ventes en plus, abonnement déduit</p>
+            <p id="home-roi-profit" class="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-emerald-700 sm:text-4xl"></p>
+            <p id="home-roi-detail" class="mt-2 text-sm leading-relaxed text-slate-700"></p>
+          </div>
+          <p class="mt-3 text-xs leading-relaxed text-slate-600">Simulation indicative, non garantie. Le taux de 27 % est une hypothèse que vous pouvez changer.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tarifs -->
+    <section id="tarifs" aria-labelledby="tarifs-titre" class="bg-slate-50 py-12 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="text-center">
+          <h2 id="tarifs-titre" class={titre}>14 jours gratuits, puis un prix simple</h2>
+          <p class="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">Scanners illimités et aide à la mise en place offerte dans tous les forfaits. Carte bancaire demandée pour l’essai, résiliable à tout moment.</p>
+          <div class="mt-5 inline-flex rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="Pays et devise">
+            {[['eur', 'France · €'], ['chf', 'Suisse · CHF']].map(([id, label]) => (
+              <button type="button" data-home-currency={id} aria-pressed="false" class="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 aria-pressed:bg-slate-900 aria-pressed:text-white">{label}</button>
             ))}
           </div>
         </div>
-
-        <div class="rounded-[2rem] border border-slate-200 bg-white p-4 shadow-[0_30px_80px_rgba(15,23,42,0.12)] sm:p-6 dark:border-slate-700 dark:bg-slate-900">
-          <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p class="text-sm font-semibold text-slate-500 dark:text-slate-300">Performance fidélité</p>
-              <h3 class="mt-1 font-display text-2xl font-bold text-slate-950 dark:text-white">Visites par jour</h3>
-            </div>
-            <div class="flex gap-2">
-              <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">7 jours</span>
-              <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">30 jours</span>
-            </div>
-          </div>
-          <div class="dashboard-chart" aria-hidden="true">
-            <svg viewBox="0 0 720 260" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="visitsFillHome" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#4f6bff" stop-opacity="0.34" />
-                  <stop offset="100%" stop-color="#4f6bff" stop-opacity="0.02" />
-                </linearGradient>
-              </defs>
-              <path d="M0 208 L60 176 L120 190 L180 145 L240 158 L300 108 L360 124 L420 82 L480 104 L540 54 L600 76 L660 44 L720 20 L720 260 L0 260 Z" fill="url(#visitsFillHome)" />
-              <path d="M0 208 L60 176 L120 190 L180 145 L240 158 L300 108 L360 124 L420 82 L480 104 L540 54 L600 76 L660 44 L720 20" fill="none" stroke="#3158ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="720" cy="20" r="8" fill="#3158ff" />
-            </svg>
-          </div>
-          <div class="mt-6 grid gap-3 sm:grid-cols-3">
-            {[
-              { label: 'Meilleur jour', value: 'Samedi' },
-              { label: 'Taux retour', value: '37%' },
-              { label: 'Gain à déclencher', value: '23' },
-            ].map((item) => (
-              <div class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
-                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{item.label}</p>
-                <p class="mt-2 text-lg font-bold text-slate-950 dark:text-white">{item.value}</p>
+        <div class="mt-7 grid gap-4 sm:mt-10 lg:grid-cols-3 lg:gap-6">
+          {forfaits.map((forfait) => (
+            <article class:list={['flex flex-col rounded-3xl border bg-white p-6 sm:p-7', forfait.highlight ? 'border-blue-600 ring-2 ring-blue-600' : 'border-slate-200']}>
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="font-display text-xl font-bold text-slate-900">{forfait.name}</h3>
+                {forfait.highlight && <span class="rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white">Populaire</span>}
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ÉTUDE DE CAS -->
-  <section class="home-case-section relative overflow-hidden bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_100%)] py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="home-case-card overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_28px_75px_rgba(15,23,42,0.1)] dark:border-slate-700 dark:bg-slate-900">
-        <div class="grid lg:grid-cols-[0.92fr_1.08fr]">
-          <div class="home-case-visual relative overflow-hidden p-7 text-white sm:p-10">
-            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/24 blur-3xl"></div>
-            <div class="pointer-events-none absolute -bottom-28 left-0 h-80 w-80 rounded-full bg-cyan-200/24 blur-3xl"></div>
-            <div class="pointer-events-none absolute inset-y-0 right-[-4rem] w-40 bg-gradient-to-l from-white/18 to-transparent blur-2xl"></div>
-            <div class="relative">
-              <span class="inline-flex rounded-full border border-white/18 bg-white/12 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-sky-100 shadow-inner backdrop-blur">Étude de cas</span>
-              <h2 class="mt-7 font-display text-4xl font-extrabold leading-[0.94] tracking-[-0.045em] sm:text-5xl lg:text-6xl">
-                <span class="block">Dreams Donuts</span>
-                <span class="block text-[0.86em] text-sky-100/95">Annemasse</span>
-              </h2>
-              <p class="mt-6 max-w-xl font-display text-3xl font-extrabold leading-tight tracking-[-0.045em] text-white sm:text-4xl">
-                +1 875€ de chiffre d’affaires estimé en 30 jours
-              </p>
-            </div>
-            <p class="relative mt-5 max-w-xl text-lg leading-relaxed text-sky-100">
-              Avec Fidelopass, Dreams Donuts Annemasse transforme les passages au comptoir en retours clients mesurables : carte ajoutée au Wallet, scan simple à chaque visite et récompense claire.
-            </p>
-            <div class="relative mt-8 grid gap-3 sm:grid-cols-3">
-              {[
-                { value: '20 sec', label: 'pour ajouter la carte' },
-                { value: '0 app', label: 'à installer' },
-                { value: '1 scan', label: 'à chaque passage' },
-              ].map((item) => (
-                <div class="home-case-kpi rounded-2xl border border-white/15 bg-white/10 p-4">
-                  <p class="font-display text-3xl font-extrabold tracking-[-0.05em] text-white">{item.value}</p>
-                  <p class="mt-1 text-xs font-extrabold uppercase tracking-[0.18em] text-sky-100">{item.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div class="home-case-content p-7 sm:p-10">
-            <div class="mb-5 grid gap-3 sm:grid-cols-3">
-              {[
-                { value: '324', label: 'clients inscrits' },
-                { value: '75', label: 'retours clients estimés' },
-                { value: '+1 875€', label: 'CA supplémentaire estimé' },
-              ].map((item) => (
-                <div class="home-case-proof rounded-[1.25rem] border border-blue-100 bg-blue-50/70 p-4">
-                  <p class="font-display text-2xl font-extrabold tracking-[-0.04em] text-blue-700">{item.value}</p>
-                  <p class="mt-1 text-[0.68rem] font-extrabold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                </div>
-              ))}
-            </div>
-            <div class="grid gap-4 sm:grid-cols-3">
-              {[
-                { title: 'Avant Fidelopass', items: ['Carte papier oubliée', 'Peu de suivi client', 'Retours difficiles à mesurer'], icon: 'M6 6l12 12 M18 6L6 18' },
-                { title: 'Après Fidelopass', items: ['Carte dans Apple Wallet / Google Wallet', 'Clients relancés plus facilement', 'Passages et récompenses suivis'], icon: 'M5 13l4 4L19 7' },
-                { title: 'Résultat', items: ['324 clients inscrits', '75 retours estimés', '+1 875€ de CA estimé'], icon: 'M4 18V8 M10 18V5 M16 18v-8 M21 18H3' },
-              ].map((item) => (
-                <article class="home-case-info rounded-[1.4rem] border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800">
-                  <span class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d={item.icon}></path>
-                    </svg>
-                  </span>
-                  <h3 class="font-display text-lg font-bold text-slate-950 dark:text-white">{item.title}</h3>
-                  <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-500 dark:text-slate-300">
-                    {item.items.map((line) => (
-                      <li class="flex gap-2"><span class="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-blue-500"></span><span>{line}</span></li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
-            </div>
-            <div class="home-case-info mt-6 rounded-[1.5rem] border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-              <div class="grid gap-5 lg:grid-cols-[1fr_15rem] lg:items-center">
-                <div>
-                  <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Comment le résultat est calculé</p>
-                  <div class="mt-3 grid gap-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    <div class="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-700">
-                      <strong class="text-slate-950 dark:text-white">324 clients inscrits × 27% de retours clients = 75 clients revenus</strong>
-                    </div>
-                    <div class="rounded-2xl bg-blue-50 p-4 text-blue-950 ring-1 ring-blue-100">
-                      <strong>75 retours × 25€ de panier moyen = +1 875€ de CA estimé</strong>
-                    </div>
-                  </div>
-                  <p class="mt-3 text-xs leading-5 text-slate-400">Estimation basée sur une visite supplémentaire par client revenu. Les résultats peuvent varier selon l’activité, la fréquence de passage et les campagnes.</p>
-                </div>
-                <div class="home-case-flow hidden rounded-[1.25rem] border border-blue-100 bg-blue-50/60 p-4 lg:block">
-                  {[
-                    ['Jour 1', 'Carte Fidelopass mise en place'],
-                    ['Semaine 1', 'Clients ajoutent leur carte au Wallet'],
-                    ['Semaine 2-3', 'Premiers retours clients mesurés'],
-                    ['30 jours', 'CA supplémentaire estimé'],
-                  ].map((step, index) => (
-                    <div class="relative pb-4 pl-5 last:pb-0">
-                      {index < 3 && <span class="absolute left-[0.28rem] top-3 h-full w-px bg-blue-200"></span>}
-                      <span class="absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full bg-blue-600"></span>
-                      <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-700">{step[0]}</p>
-                      <p class="mt-1 text-xs leading-5 text-slate-600">{step[1]}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- CE QUI EST INCLUS -->
-  <section class="bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_100%)] py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 max-w-3xl">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Inclus dans Fidelopass</span>
-        <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">
-          Tout ce qu’il faut pour lancer, scanner et faire revenir.
-        </h2>
-        <p class="mt-4 text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Vous ne payez pas seulement une carte digitale: vous avez l’espace commerçant, les supports magasin, le scanner, les messages et le suivi.
-        </p>
-      </div>
-
-      <div class="grid gap-5 lg:grid-cols-4">
-        {[
-          {
-            title: 'Création de carte guidée',
-            items: ['Modèles rapides par métier', 'Carte tampons ou points', 'Logo, couleurs, bannière et récompense', 'Aperçu Wallet en temps réel'],
-          },
-          {
-            title: 'Activation en magasin',
-            items: ['QR code client prêt à afficher', 'Affiches A4 imprimables', 'Scanner équipe sur téléphone', 'Mode caisse scannette USB/Bluetooth'],
-          },
-          {
-            title: 'Relance & pilotage',
-            items: ['Notifications Wallet', 'Avis Google automatique en Pro', 'Anniversaire client en Pro', 'Historique, clients et exports CSV'],
-          },
-        ].map((block) => (
-          <article class="rounded-[1.7rem] border border-slate-200 bg-white p-6 shadow-[0_22px_55px_rgba(15,23,42,0.07)] dark:border-slate-700 dark:bg-slate-900">
-            <h3 class="font-display text-xl font-bold text-slate-900 dark:text-slate-100">{block.title}</h3>
-            <ul class="mt-5 space-y-3">
-              {block.items.map((item) => (
-                <li class="flex gap-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  <span class="mt-1 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">✓</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- CARTES PAPIER -->
-  <section class="bg-white py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 text-center">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Cartes papier</span>
-        <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">
-          La carte papier coûte cher en fidélité perdue.
-        </h2>
-        <p class="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Quand la carte reste dans un tiroir, le client ne revient pas plus souvent et le commerçant ne mesure rien.
-        </p>
-      </div>
-
-      <div class="grid gap-5 lg:grid-cols-2">
-        <article class="rounded-[1.8rem] border border-red-100 bg-red-50/60 p-6 sm:p-8 dark:border-red-900/40 dark:bg-red-950/20">
-          <p class="text-xs font-bold uppercase tracking-[0.24em] text-red-500">Sans Fidelopass</p>
-          <h3 class="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-slate-100">Une carte papier qu’on perd, oublie ou ne suit pas</h3>
-          <ul class="mt-6 space-y-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            <li>• Le client oublie sa carte ou ne sait plus où il en est.</li>
-            <li>• Le commerçant n’a pas de vision claire sur les passages.</li>
-            <li>• Les relances sont difficiles, manuelles ou inexistantes.</li>
-            <li>• L’expérience paraît moins moderne qu’une grande enseigne.</li>
-          </ul>
-        </article>
-
-        <article class="rounded-[1.8rem] border border-emerald-100 bg-emerald-50/70 p-6 shadow-[0_24px_60px_rgba(16,185,129,0.12)] sm:p-8 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-          <p class="text-xs font-bold uppercase tracking-[0.24em] text-emerald-600">Avec Fidelopass</p>
-          <h3 class="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-slate-100">Une carte Wallet visible, mesurable et prête à relancer</h3>
-          <ul class="mt-6 space-y-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            <li>• La carte reste dans Apple Wallet ou Google Wallet.</li>
-            <li>• Le client voit ses tampons, points et récompenses.</li>
-            <li>• Le commerçant scanne, suit l’activité et exporte ses clients.</li>
-            <li>• Les messages Wallet aident à faire revenir au bon moment.</li>
-          </ul>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- MODÈLES RAPIDES -->
-  <section class="bg-[linear-gradient(180deg,#ffffff_0%,#f6fbff_100%)] py-12 sm:py-20 dark:bg-slate-950">
-    <div class="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:items-center">
-      <div>
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Personnalisation rapide</span>
-        <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">
-          Un modèle métier, puis votre vraie identité.
-        </h2>
-        <p class="mt-4 max-w-xl text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Le commerçant choisit un modèle café, restaurant, nail salon ou sport pour partir vite. Fidelopass applique le style, mais conserve le nom, le logo et l’identité du commerce.
-        </p>
-      </div>
-
-      <div class="rounded-[2rem] border border-slate-200 bg-white p-4 shadow-[0_32px_90px_rgba(15,23,42,0.10)] sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.24em] text-blue-600">Modèles rapides</p>
-            <h3 class="mt-1 font-display text-2xl font-bold text-slate-950 dark:text-white">Aperçu réel avant personnalisation</h3>
-          </div>
-          <span class="w-fit rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-emerald-700 ring-1 ring-emerald-100">Nom conservé</span>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          {[
-            { name: 'Café cosy', emoji: '☕', fond: '#2b1608', fond2: '#5f3214', accent: '#d97706', text: '#fff7ed', reward: '1 boisson offerte' },
-            { name: 'Restaurant', emoji: '🍽️', fond: '#064e3b', fond2: '#0f766e', accent: '#34d399', text: '#ffffff', reward: '1 dessert offert' },
-            { name: 'Nail salon', emoji: '💅', fond: '#fff0e5', fond2: '#fee1d0', accent: '#f5be9e', text: '#df652a', reward: '1 nail art offert' },
-            { name: 'Sport & coaching', emoji: '🏆', fond: '#045698', fond2: '#0ea5e9', accent: '#dee7e6', text: '#ffffff', reward: '1 séance offerte' },
-          ].map((model) => (
-            <article class="group rounded-[1.4rem] border border-slate-200 bg-slate-50 p-3 transition-all hover:-translate-y-1 hover:shadow-[0_22px_50px_rgba(15,23,42,0.10)] dark:border-slate-700 dark:bg-slate-800">
-              <div
-                class="relative min-h-[210px] overflow-hidden rounded-[1.1rem] p-4 shadow-inner"
-                style={`background: radial-gradient(circle at 85% 20%, ${model.accent}44, transparent 34%), linear-gradient(135deg, ${model.fond}, ${model.fond2}); color: ${model.text};`}
-              >
-                <div class="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-2xl"></div>
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-[0.62rem] font-black uppercase tracking-[0.26em] opacity-80">Carte Wallet</p>
-                    <h4 class="mt-2 font-display text-2xl font-black tracking-[-0.04em]">Votre commerce</h4>
-                  </div>
-                  <span class="grid h-12 w-12 place-items-center rounded-2xl bg-white/90 text-2xl shadow-sm">{model.emoji}</span>
-                </div>
-                <div class="mt-10 rounded-2xl border border-white/25 bg-white/15 px-4 py-3 backdrop-blur">
-                  <p class="text-[0.62rem] font-black uppercase tracking-[0.24em] opacity-80">Récompense</p>
-                  <p class="mt-1 text-lg font-black">{model.reward}</p>
-                </div>
-                <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-white/90 px-4 py-3 text-slate-950">
-                  <span class="text-sm font-bold">{model.name}</span>
-                  <span class="h-3 w-3 rounded-full" style={`background:${model.accent}`}></span>
-                </div>
-              </div>
+              <p class="mt-1 text-sm text-slate-600">{forfait.desc}</p>
+              <p class="mt-4 text-slate-600"><span class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900" data-home-price={forfait.price}>{forfait.price} €</span> HT par mois</p>
+              <p class="mt-1 text-sm text-slate-600">ou <span data-home-price={forfait.annual}>{forfait.annual} €</span> par an, {forfait.saving.replace('%', ' %')} d’économie</p>
+              <ul class="mb-6 mt-5 space-y-2.5">
+                {forfait.features.map((feature) => <li class="flex gap-2.5 text-[0.95rem] text-slate-700"><span class="font-bold text-emerald-700" aria-hidden="true">✓</span>{feature}</li>)}
+              </ul>
+              <a href="/creer-ma-carte" class:list={['mt-auto inline-flex justify-center rounded-2xl px-5 py-3.5 text-base font-bold transition', forfait.highlight ? 'bg-blue-600 text-white hover:bg-blue-700' : 'border border-slate-300 bg-white text-slate-900 hover:border-slate-500']}>Démarrer l’essai gratuit</a>
             </article>
           ))}
         </div>
+        <p class="mt-6 text-center text-[0.95rem] text-slate-600">Plusieurs établissements ou une franchise ? <a href="/contact" class="font-semibold text-blue-700 underline underline-offset-4">Demandez un devis</a>. Le détail est sur la page <a href="/pricing" class="font-semibold text-blue-700 underline underline-offset-4">Tarifs</a>.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- MÉTIERS -->
-  <section class="bg-slate-50/70 py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 max-w-3xl">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Cas d’usage</span>
-        <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">Des exemples concrets par métier</h2>
-        <p class="mt-4 text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Chaque commerce peut adapter sa récompense, son visuel et son rythme de fidélité.
-        </p>
-      </div>
-
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { title: 'Restaurant & snack', desc: '10 passages = 1 plat offert, relance avant les heures creuses.' },
-          { title: 'Café & pâtisserie', desc: 'Carte tampons rapide: café, dessert ou formule offerte.' },
-          { title: 'Coiffeur & beauté', desc: 'Points ou paliers pour récompenser la fréquence et les prestations premium.' },
-          { title: 'Sport & bien-être', desc: 'Carte membre, paliers de fidélité et rappels pour entretenir l’engagement.' },
-        ].map((usecase) => (
-          <article class="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-900">
-            <h3 class="font-display text-lg font-bold text-slate-900 dark:text-slate-100">{usecase.title}</h3>
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-300">{usecase.desc}</p>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- TARIFS -->
-  <section class="bg-white py-12 sm:py-20 dark:bg-slate-950">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-10 text-center sm:mb-14">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">Tarifs</span>
-        <h2 class="font-display text-4xl font-bold tracking-[-0.04em] text-slate-900 sm:text-5xl dark:text-slate-100">Des plans simples, scanners illimités inclus.</h2>
-        <p class="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-slate-500 dark:text-slate-300">
-          Commencez avec l’essai gratuit, choisissez ensuite le plan adapté à votre volume de cartes et à vos besoins de relance.
-        </p>
-        <div class="mt-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label="Pays et devise">
-          <button id="home-currency-eur" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">France · EUR</button>
-          <button id="home-currency-chf" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold">Suisse · CHF</button>
+    <!-- Questions -->
+    <section aria-labelledby="faq-titre" class="bg-white py-12 sm:py-20">
+      <div class="mx-auto max-w-3xl px-4 sm:px-6">
+        <h2 id="faq-titre" class={`${titre} text-center`}>Vos questions</h2>
+        <div class="mt-6 divide-y divide-slate-200 border-y border-slate-200 sm:mt-9">
+          {questions.map(([question, reponse]) => (
+            <details class="group">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">{question}<span class="shrink-0 text-2xl font-light text-slate-500 transition group-open:rotate-45" aria-hidden="true">+</span></summary>
+              <p class="pb-5 text-[0.95rem] leading-relaxed text-slate-600">{reponse}</p>
+            </details>
+          ))}
         </div>
-        <p id="home-currency-caption" class="mt-2 text-sm font-medium text-slate-500">Prix affichés en EUR.</p>
       </div>
+    </section>
 
-      <div class="grid gap-5 lg:grid-cols-4">
-        {[
-          {
-            name: 'Starter',
-            price: '29€',
-            annualValue: '295',
-            note: 'par mois',
-            monthly: '295€/an · économisez 15%',
-            desc: 'Pour lancer une carte de fidélité Wallet rapidement.',
-            highlight: false,
-            features: ['Jusqu’à 500 cartes actives', '1 point de vente', 'Scanners illimités', 'Tampons, points ou paliers', 'Notifications push illimitées', 'Analytics de base'],
-          },
-          {
-            name: 'Pro',
-            price: '69€',
-            annualValue: '699',
-            note: 'par mois',
-            monthly: '699€/an · économisez 15%',
-            desc: 'Pour piloter plus finement vos relances et votre croissance.',
-            highlight: true,
-            features: ['Jusqu’à 2000 cartes actives', '3 points de vente', 'Scanners illimités', 'Push ciblées & campagnes', 'Avis Google automatique', 'Analytics avancés'],
-          },
-          {
-            name: 'Business',
-            price: '199€',
-            annualValue: '1990',
-            note: 'par mois',
-            monthly: '1990€/an · économisez 16%',
-            desc: 'Pour les équipes qui veulent cartes illimitées et accompagnement inclus.',
-            highlight: false,
-            features: ['Cartes actives illimitées', 'Scanners illimités', 'Accompagnement setup offert', 'Automatisations incluses', 'Analytics avancés', 'Support prioritaire'],
-          },
-          {
-            name: 'Sur mesure',
-            price: 'Sur devis',
-            annualValue: '',
-            note: 'réseau ou franchise',
-            monthly: 'Accompagnement dédié',
-            desc: 'Pour les enseignes avec plusieurs établissements ou besoins spécifiques.',
-            highlight: false,
-            features: ['Cartes actives adaptées', 'Multi-établissements', 'Scanners illimités', 'Paramétrage avancé', 'Support prioritaire', 'Déploiement accompagné'],
-          },
-        ].map((plan) => (
-          <article class={`relative rounded-[1.8rem] border p-6 shadow-[0_22px_55px_rgba(15,23,42,0.08)] sm:p-7 ${plan.highlight ? 'border-blue-200 bg-[linear-gradient(180deg,#eff6ff_0%,#ffffff_100%)] ring-2 ring-blue-100 dark:border-blue-500/40 dark:bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
-            {plan.highlight && (
-              <span class="absolute right-5 top-5 rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white">Populaire</span>
-            )}
-            <h3 class="font-display text-2xl font-bold text-slate-950 dark:text-white">{plan.name}</h3>
-            <p class="mt-3 min-h-[3rem] text-sm leading-6 text-slate-500 dark:text-slate-300">{plan.desc}</p>
-            <div class="mt-6">
-              <div class="flex items-end gap-2">
-                <span
-                  class="font-display text-5xl font-bold tracking-[-0.06em] text-slate-950 dark:text-white"
-                  data-home-plan-price={plan.price !== 'Sur devis' ? plan.price.replace(/[^\d]/g, '') : undefined}
-                >{plan.price}</span>
-                {plan.price !== 'Sur devis' && <span class="pb-2 text-sm font-semibold text-slate-500">HT</span>}
-              </div>
-              <p class="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{plan.note}</p>
-              <p
-                class="mt-1 text-sm text-slate-400"
-                data-home-plan-annual={plan.price !== 'Sur devis' ? plan.annualValue : undefined}
-                data-home-plan-saving={plan.name === 'Business' ? '16%' : '15%'}
-              >{plan.monthly}</p>
-            </div>
-            <ul class="mt-6 space-y-3">
-              {plan.features.map((feature) => (
-                <li class="flex gap-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  <span class="mt-1 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">✓</span>
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-            {plan.name !== 'Sur mesure' && (
-              <p class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-xs font-extrabold uppercase tracking-[0.12em] text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
-                Accompagnement offert · <span class="line-through opacity-70" data-home-setup-value>90 €</span>
-              </p>
-            )}
-            <a data-home-pricing-cta={plan.name === 'Sur mesure' ? undefined : 'true'} href={plan.name === 'Sur mesure' ? '/contact' : '/creer-ma-carte'} class={`mt-7 inline-flex w-full items-center justify-center rounded-2xl px-5 py-3.5 text-sm font-bold transition-all ${plan.highlight ? 'bg-blue-600 text-white shadow-[0_18px_38px_rgba(37,99,235,0.25)] hover:bg-blue-700' : 'border border-slate-200 bg-white text-slate-800 hover:border-blue-200 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
-              {plan.name === 'Sur mesure' ? 'Demander une démo' : 'Démarrer l’essai gratuit'}
-            </a>
-          </article>
-        ))}
+    <section class="bg-[linear-gradient(135deg,#312e81_0%,#1d4ed8_100%)] py-14 text-center sm:py-20">
+      <div class="mx-auto max-w-3xl px-4 sm:px-6">
+        <h2 class="font-display text-[1.9rem] font-bold leading-tight tracking-[-0.03em] text-white sm:text-[2.8rem]">Voyez votre carte maintenant</h2>
+        <p class="mt-3 text-base leading-relaxed text-blue-100 sm:text-lg">Choisissez votre métier, elle apparaît tout de suite. Sans compte ni carte bancaire.</p>
+        <a href="/creer-ma-carte" class="mt-7 inline-flex justify-center rounded-2xl bg-white px-8 py-4 text-base font-bold text-blue-800 transition hover:bg-blue-50">Créer ma carte</a>
       </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section class="bg-white py-14 sm:py-24 dark:bg-slate-950">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6">
-      <div class="mb-9 text-center sm:mb-12">
-        <span class="mb-4 inline-flex items-center rounded-full border border-sky-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300">FAQ</span>
-        <h2 class="font-display text-4xl sm:text-5xl font-bold text-slate-900 mt-2 dark:text-slate-100">On répond à vos questions</h2>
-      </div>
-      <div class="space-y-3" id="faq-list">
-        {[
-          { q: 'Mes clients doivent-ils télécharger une application ?', a: 'Non, jamais. Sur iPhone la carte s’ajoute à Apple Wallet, sur Android à Google Wallet, et sur tout autre téléphone elle reste accessible via une version web. Résultat : elle fonctionne sur 100% des smartphones, sans aucune application à installer.' },
-          { q: 'Comment fonctionne l\'essai gratuit de 14 jours ?', a: 'Vous choisissez un forfait et ajoutez votre carte bancaire pour activer l’essai. Vous pouvez résilier à tout moment pendant les 14 jours. Sans résiliation, l’abonnement démarre automatiquement sur le forfait choisi.' },
-          { q: 'La carte fonctionne-t-elle sur iPhone et Android ?', a: 'Oui, sur les deux — et au-delà. Fidelopass génère automatiquement une carte Apple Wallet (iPhone) et Google Wallet (Android), et propose une version web pour tout autre téléphone. Aucun client n’est exclu, quel que soit son appareil.' },
-          { q: 'Combien de temps pour créer sa première carte ?', a: 'Moins de 5 minutes. Choisissez le type (tampons, points ou paliers), personnalisez couleurs et logo — votre carte est prête.' },
-          { q: 'Puis-je changer de plan à tout moment ?', a: 'Oui. Passez à un plan supérieur ou résiliez à tout moment. Pas d\'engagement minimum sur les plans mensuels.' },
-        ].map((item, i) => (
-          <div class="overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" data-faq={i}>
-            <button class="w-full px-6 py-5 text-left flex items-center justify-between gap-4" aria-expanded="false">
-              <span class="font-semibold text-slate-900 text-sm sm:text-base dark:text-slate-100">{item.q}</span>
-              <span class="faq-icon text-slate-400 text-xl flex-shrink-0 font-light dark:text-slate-300">+</span>
-            </button>
-            <div class="faq-answer hidden px-6 pb-5">
-              <p class="text-slate-500 text-sm leading-relaxed dark:text-slate-300">{item.a}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- CTA FINAL -->
-  <section class="bg-[linear-gradient(135deg,#0f172a_0%,#312e81_55%,#0284c7_100%)] py-14 sm:py-20">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 text-center">
-      <h2 class="font-display text-4xl sm:text-5xl font-bold text-white leading-tight">
-        Prêt à faire revenir vos clients ?
-      </h2>
-      <p class="text-indigo-200 text-lg mt-5 leading-relaxed">
-        Essai gratuit de 14 jours avec carte bancaire, résiliable à tout moment pendant l'essai.<br/>
-        Aucune application pour vos clients. Installation en 5 minutes.
-      </p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center mt-8">
-        <a href="/creer-ma-carte" class="inline-flex items-center justify-center bg-white text-indigo-700 font-bold px-8 py-4 rounded-xl hover:bg-indigo-50 transition-colors text-base shadow-lg">
-          Démarrer l'essai gratuit
-        </a>
-        <a href="/pricing" class="inline-flex items-center justify-center bg-white/10 text-white font-medium px-8 py-4 rounded-xl hover:bg-white/20 border border-white/20 transition-colors text-base">
-          Voir les tarifs
-        </a>
-      </div>
-      <p class="text-indigo-300 text-sm mt-5">Sans engagement · Annulation à tout moment</p>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <PublicFooter />
 </BaseLayout>
 
 <style>
-  .hero-phone-wrap {
-    position: relative;
-    width: min(100%, 36rem);
-    min-height: 37rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    isolation: isolate;
-  }
+  .hero-phone__status, .hero-phone__notification { display: none; }
 
-  .hero-phone-wrap::before {
-    content: '';
-    position: absolute;
-    inset: 2rem 0;
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(99, 102, 241, 0.2));
-    filter: blur(52px);
-    z-index: -1;
-  }
-
-  .hero-phone-wrap--compact {
-    min-height: 28rem;
-    transform: scale(0.86);
-    transform-origin: center top;
-  }
-
-  .hero-phone {
-    width: 18.5rem;
-    min-height: 36rem;
-    border-radius: 3.1rem;
-    padding: 0.85rem;
-    background: linear-gradient(145deg, #111827, #020617);
-    box-shadow: 0 34px 70px rgba(15, 23, 42, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-    animation: phone-float 6s ease-in-out infinite;
-  }
-
-  .hero-phone__screen {
-    position: relative;
-    min-height: 34.2rem;
-    overflow: hidden;
-    border-radius: 2.35rem;
-    background: linear-gradient(180deg, #f8fbff 0%, #eef6ff 48%, #ffffff 100%);
-    padding: 1.1rem;
-  }
-
-  .hero-phone__screen::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 0.7rem;
-    width: 5rem;
-    height: 1.3rem;
-    transform: translateX(-50%);
-    border-radius: 999px;
-    background: #020617;
-  }
-
-  .hero-phone__status {
-    margin-top: 1.7rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: #0f172a;
-    font-size: 0.78rem;
-    font-weight: 800;
-  }
-
-  .hero-wallet-card {
-    position: relative;
-    margin-top: 1.4rem;
-    min-height: 18.5rem;
-    border-radius: 2rem;
-    padding: 1.25rem;
-    color: white;
-    background:
-      radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.28), transparent 28%),
-      linear-gradient(135deg, #1d4ed8 0%, #7c3aed 58%, #0f172a 100%);
-    box-shadow: 0 24px 48px rgba(37, 99, 235, 0.26);
-  }
-
-  .hero-wallet-card__eyebrow {
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.72);
-  }
-
-  .hero-wallet-card__title {
-    margin-top: 0.25rem;
-    font-size: 1.3rem;
-    font-weight: 900;
-    letter-spacing: -0.03em;
-  }
-
-  .hero-wallet-card__badge {
-    position: absolute;
-    right: 1.1rem;
-    top: 1.2rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    padding: 0.45rem 0.65rem;
-    font-size: 0.78rem;
-    font-weight: 900;
-  }
-
-  .hero-wallet-card__stamps {
-    margin-top: 4.5rem;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-
-  .hero-wallet-card__stamps span {
-    display: grid;
-    aspect-ratio: 1;
-    place-items: center;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.42);
-    font-size: 0.78rem;
-  }
-
-  .hero-wallet-card__stamps .is-filled {
-    background: #fbbf24;
-    border-color: #fde68a;
-    color: #7c2d12;
-  }
-
-  .hero-wallet-card__reward {
-    margin-top: 1.3rem;
-    border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.14);
-    padding: 0.8rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    line-height: 1.45;
-  }
-
-  .hero-wallet-card--real {
-    min-height: auto;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid rgba(15, 23, 42, 0.1);
-    border-radius: 1.65rem;
-    background: #064936;
-    box-shadow:
-      0 28px 58px rgba(2, 48, 43, 0.28),
-      0 0 0 1px rgba(255, 255, 255, 0.28) inset;
-  }
-
-  .hero-wallet-card--real::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 34%, rgba(255, 255, 255, 0.08) 68%, transparent);
-    pointer-events: none;
-    mix-blend-mode: screen;
-  }
-
-  .hero-wallet-card--real img {
-    display: block;
-    width: 100%;
-    height: auto;
-    object-fit: contain;
-  }
-
-  .hero-phone__timeline {
-    margin-top: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    border-radius: 1.35rem;
-    background: white;
-    padding: 0.9rem;
-    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
-  }
-
-  .hero-phone__timeline span {
-    width: 2.4rem;
-    height: 2.4rem;
-    flex: 0 0 auto;
-    border-radius: 1rem;
-    background: linear-gradient(135deg, #22c55e, #14b8a6);
-  }
-
-  .hero-phone__timeline strong,
-  .hero-phone__timeline small {
-    display: block;
-  }
-
-  .hero-phone__timeline strong {
-    color: #0f172a;
-    font-size: 0.9rem;
-  }
-
-  .hero-phone__timeline small {
-    margin-top: 0.1rem;
-    color: #64748b;
-    font-size: 0.72rem;
-  }
-
-  .hero-float {
-    position: absolute;
-    border: 1px solid rgba(226, 232, 240, 0.92);
-    border-radius: 1.25rem;
-    background: rgba(255, 255, 255, 0.9);
-    padding: 0.8rem 1rem;
-    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.12);
-    backdrop-filter: blur(14px);
-    animation: float-card 5.5s ease-in-out infinite;
-  }
-
-  .hero-float strong,
-  .hero-float span {
-    display: block;
-  }
-
-  .hero-float strong {
-    color: #0f172a;
-    font-size: 1.25rem;
-    line-height: 1;
-  }
-
-  .hero-float span {
-    margin-top: 0.25rem;
-    color: #64748b;
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-
-  .hero-float--one {
-    left: 0.8rem;
-    top: 7.2rem;
-  }
-
-  .hero-float--two {
-    right: 0.3rem;
-    top: 15rem;
-    animation-delay: -1.4s;
-  }
-
-  .hero-float--three {
-    left: 2rem;
-    bottom: 5rem;
-    animation-delay: -2.7s;
-  }
-
-  .dashboard-chart {
-    height: 17.5rem;
-    overflow: hidden;
-    border-radius: 1.55rem;
-    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
-  }
-
-  .dashboard-chart svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .home-case-section::before,
-  .home-case-section::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    border-radius: 999px;
-    filter: blur(54px);
-  }
-
-  .home-case-section::before {
-    inset: 5rem auto auto 8%;
-    width: 24rem;
-    height: 24rem;
-    background: rgba(56, 189, 248, 0.16);
-  }
-
-  .home-case-section::after {
-    right: 10%;
-    bottom: 4rem;
-    width: 28rem;
-    height: 28rem;
-    background: rgba(37, 99, 235, 0.1);
-  }
-
-  .home-case-card {
-    position: relative;
-    isolation: isolate;
-    box-shadow:
-      0 42px 110px -68px rgba(15, 23, 42, 0.55),
-      0 1px 0 rgba(255, 255, 255, 0.8) inset;
-    animation: premium-rise 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .home-case-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background-image:
-      radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.55), transparent 22%),
-      radial-gradient(circle at 58% 8%, rgba(56, 189, 248, 0.12), transparent 28%),
-      linear-gradient(90deg, transparent 44%, rgba(37, 99, 235, 0.08) 50%, transparent 58%);
-  }
-
-  .home-case-visual {
-    background:
-      radial-gradient(circle at 18% 16%, rgba(255, 255, 255, 0.18), transparent 22%),
-      radial-gradient(circle at 84% 28%, rgba(125, 211, 252, 0.22), transparent 26%),
-      linear-gradient(135deg, #081a4a 0%, #1d3fa7 48%, #38bdf8 100%);
-    box-shadow:
-      inset -1px 0 0 rgba(255, 255, 255, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 -38px 90px rgba(15, 23, 42, 0.18);
-  }
-
-  .home-case-visual::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.18;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 28px 28px;
-    mask-image: linear-gradient(135deg, #000 0%, transparent 78%);
-  }
-
-  .home-case-kpi {
-    backdrop-filter: blur(18px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      inset 0 -20px 42px rgba(15, 23, 42, 0.12),
-      0 24px 55px -34px rgba(15, 23, 42, 0.8);
-    transition: transform 260ms ease, background 260ms ease, box-shadow 260ms ease;
-  }
-
-  .home-case-kpi:hover {
-    transform: translateY(-3px);
-    background: rgba(255, 255, 255, 0.16);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.26),
-      0 28px 64px -34px rgba(8, 47, 73, 0.9);
-  }
-
-  .home-case-content {
-    position: relative;
-    background:
-      radial-gradient(circle at 0% 22%, rgba(37, 99, 235, 0.08), transparent 30%),
-      linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-  }
-
-  .home-case-info {
-    box-shadow:
-      0 20px 55px -42px rgba(15, 23, 42, 0.44),
-      0 1px 0 rgba(255, 255, 255, 0.88) inset;
-    transition: transform 260ms ease, border-color 260ms ease, box-shadow 260ms ease;
-  }
-
-  .home-case-info:hover {
-    transform: translateY(-3px);
-    border-color: rgba(147, 197, 253, 0.8);
-    box-shadow: 0 28px 70px -46px rgba(37, 99, 235, 0.5);
-  }
-
-  .home-case-proof {
-    box-shadow:
-      0 18px 45px -36px rgba(37, 99, 235, 0.52),
-      inset 0 1px 0 rgba(255, 255, 255, 0.86);
-    transition: transform 260ms ease, border-color 260ms ease, box-shadow 260ms ease;
-  }
-
-  .home-case-proof:hover {
-    transform: translateY(-2px);
-    border-color: rgba(59, 130, 246, 0.35);
-    box-shadow: 0 24px 58px -40px rgba(37, 99, 235, 0.58);
-  }
-
-  .home-case-flow {
-    animation: premium-rise 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
-  }
-
-  @keyframes premium-rise {
-    from {
-      opacity: 0;
-      transform: translateY(18px);
+  /* Sur téléphone, seule la carte reste : elle doit tenir avec le bouton au premier regard. */
+  @media (min-width: 64rem) {
+    .hero-phone {
+      position: relative;
+      padding: 1.1rem 0.9rem 4.5rem;
+      border: 11px solid #0f172a;
+      border-radius: 3rem;
+      background: linear-gradient(180deg, #eaf1ff, #ffffff);
+      box-shadow: 0 50px 90px -45px rgb(30 58 138 / 0.55);
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
+    .hero-phone__status {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 0.7rem 1.6rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0f172a;
     }
-  }
-
-  @keyframes phone-float {
-    0%,
-    100% {
-      transform: translateY(0) rotate(-1deg);
-    }
-    50% {
-      transform: translateY(-14px) rotate(1deg);
-    }
-  }
-
-  @keyframes float-card {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-10px);
-    }
-  }
-
-  @media (max-width: 640px) {
-    .hero-phone-wrap--compact {
-      min-height: 25rem;
-      transform: scale(0.74);
-    }
-
-    .hero-float--one {
-      left: -0.6rem;
-    }
-
-    .hero-float--two {
-      right: -0.4rem;
-    }
-
-    .hero-float--three {
-      left: 0.2rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-phone,
-    .hero-float,
-    .home-case-card,
-    .home-case-flow {
-      animation: none;
-    }
-
-    .home-case-kpi,
-    .home-case-info {
-      transition: none;
+    .hero-phone__notification {
+      display: block;
+      margin-top: 1.4rem;
+      padding: 0.85rem 1rem;
+      border-radius: 1.1rem;
+      background: #ffffff;
+      box-shadow: 0 14px 34px -18px rgb(15 23 42 / 0.45);
     }
   }
 </style>
 
 <script>
-  const billingCurrencyKey = 'fidelopass.billing.currency';
-  const homeCurrencyEur = document.getElementById('home-currency-eur') as HTMLButtonElement | null;
-  const homeCurrencyChf = document.getElementById('home-currency-chf') as HTMLButtonElement | null;
-  const homeCurrencyCaption = document.getElementById('home-currency-caption');
-  const storedHomeCurrency = localStorage.getItem(billingCurrencyKey);
-  let homeBillingCurrency: 'eur' | 'chf' = storedHomeCurrency === 'chf'
-    ? 'chf'
-    : storedHomeCurrency === 'eur'
-      ? 'eur'
-      : (/[-_](CH)$/i.test(navigator.language) || Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Zurich' ? 'chf' : 'eur');
+  import { cardPreviewHtml, EMPTY_FIRST_CARD, loadFirstCard, previewOf, saveFirstCard, withMetier, type FirstCard } from '../lib/first-card';
 
-  function updateHomeCurrency() {
-    const active = 'bg-slate-950 text-white shadow-sm dark:bg-white dark:text-slate-950';
-    const inactive = 'text-slate-500 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800';
-    if (homeCurrencyEur) homeCurrencyEur.className = `rounded-lg px-3 py-2 text-sm font-semibold ${homeBillingCurrency === 'eur' ? active : inactive}`;
-    if (homeCurrencyChf) homeCurrencyChf.className = `rounded-lg px-3 py-2 text-sm font-semibold ${homeBillingCurrency === 'chf' ? active : inactive}`;
-    if (homeCurrencyCaption) {
-      homeCurrencyCaption.textContent = homeBillingCurrency === 'chf'
-        ? 'Prix affichés en CHF pour les commerces suisses.'
-        : 'Prix affichés en EUR pour les commerces français et européens.';
-    }
-    document.querySelectorAll<HTMLElement>('[data-home-plan-price]').forEach((element) => {
-      const value = element.dataset.homePlanPrice ?? '0';
-      element.textContent = homeBillingCurrency === 'chf' ? `${value} CHF` : `${value} €`;
-    });
-    document.querySelectorAll<HTMLElement>('[data-home-plan-annual]').forEach((element) => {
-      const value = element.dataset.homePlanAnnual ?? '0';
-      const saving = element.dataset.homePlanSaving ?? '15%';
-      element.textContent = `${homeBillingCurrency === 'chf' ? `${value} CHF` : `${value} €`}/an · économisez ${saving}`;
-    });
-    document.querySelectorAll<HTMLElement>('[data-home-setup-value]').forEach((element) => {
-      element.textContent = homeBillingCurrency === 'chf' ? '90 CHF' : '90 €';
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  // ── La carte en direct ──
+  const FILLED = 4;
+  const nom = byId<HTMLInputElement>('hero-nom');
+  const saved = loadFirstCard();
+  let carte: FirstCard = saved ?? { ...EMPTY_FIRST_CARD };
+  let metierChoisi = Boolean(saved?.recompense);
+  let modifie = false;
+
+  function renderCard() {
+    // Sans métier choisi, l'aperçu montre un café, sans décider à la place du commerçant.
+    const visible = metierChoisi ? carte : withMetier({ ...carte, recompense: '' }, 'cafe');
+    const reste = visible.total - FILLED;
+    byId('hero-carte').innerHTML = cardPreviewHtml(previewOf(visible), FILLED);
+    byId('hero-nom-notification').textContent = visible.nom.trim() || 'Votre commerce';
+    byId('hero-notification').textContent = `Merci Marie ! Encore ${reste} tampon${reste > 1 ? 's' : ''} avant : ${visible.recompense}.`;
+    document.querySelectorAll<HTMLElement>('[data-hero-metier]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(metierChoisi && button.dataset.heroMetier === carte.metier));
     });
   }
 
-  homeCurrencyEur?.addEventListener('click', () => {
-    homeBillingCurrency = 'eur';
-    localStorage.setItem(billingCurrencyKey, homeBillingCurrency);
-    updateHomeCurrency();
-    updateHomeRoi();
-  });
-  homeCurrencyChf?.addEventListener('click', () => {
-    homeBillingCurrency = 'chf';
-    localStorage.setItem(billingCurrencyKey, homeBillingCurrency);
-    updateHomeCurrency();
-    updateHomeRoi();
-  });
-  document.querySelectorAll<HTMLElement>('[data-home-pricing-cta]').forEach((link) => {
-    link.addEventListener('click', () => localStorage.setItem(billingCurrencyKey, homeBillingCurrency));
-  });
-  updateHomeCurrency();
-
-  document.querySelectorAll('#faq-list [data-faq]').forEach((item) => {
-    const btn = item.querySelector('button');
-    const answer = item.querySelector('.faq-answer');
-    const icon = item.querySelector('.faq-icon');
-    if (!btn || !answer || !icon) return;
-    btn.addEventListener('click', () => {
-      const open = btn.getAttribute('aria-expanded') === 'true';
-      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-      answer.classList.toggle('hidden', open);
-      icon.textContent = open ? '+' : '×';
-    });
-  });
-
-  const homeRoiButtons = Array.from(document.querySelectorAll<HTMLElement>('[data-home-roi-plan]'));
-  const homeRoiCards = document.getElementById('home-roi-cards') as HTMLInputElement | null;
-  const homeRoiBasket = document.getElementById('home-roi-basket') as HTMLInputElement | null;
-  const homeRoiReturn = document.getElementById('home-roi-return') as HTMLInputElement | null;
-  const homeRoiCardsLabel = document.getElementById('home-roi-cards-label');
-  const homeRoiBasketLabel = document.getElementById('home-roi-basket-label');
-  const homeRoiReturnLabel = document.getElementById('home-roi-return-label');
-  const homeRoiPlanCost = document.getElementById('home-roi-plan-cost');
-  const homeRoiProfit = document.getElementById('home-roi-profit');
-  const homeRoiYearly = document.getElementById('home-roi-yearly');
-  const homeRoiDetailClients = document.getElementById('home-roi-detail-clients');
-  const homeRoiDetailReturn = document.getElementById('home-roi-detail-return');
-  const homeRoiDetailVisits = document.getElementById('home-roi-detail-visits');
-  const homeRoiDetailBasket = document.getElementById('home-roi-detail-basket');
-  const homeRoiDetailRevenue = document.getElementById('home-roi-detail-revenue');
-  const homeRoiRoi = document.getElementById('home-roi-roi');
-  const homeRoiRoiText = document.getElementById('home-roi-roi-text');
-  let selectedHomeRoiPlan = 'pro';
-
-  function homeEuro(value: number) {
-    const amount = Math.round(value).toLocaleString('fr-FR');
-    return homeBillingCurrency === 'chf' ? `${amount} CHF` : `${amount} €`;
+  function change(next: FirstCard) {
+    carte = { ...next, pret: false };
+    modifie = true;
+    renderCard();
   }
 
-  function updateHomeRoi() {
-    if (!homeRoiButtons.length) return;
-    const cards = Number(homeRoiCards?.value ?? 500);
-    const basket = Number(homeRoiBasket?.value ?? 25);
-    const returnRate = Number(homeRoiReturn?.value ?? 27);
-    const activeButton = homeRoiButtons.find((button) => button.dataset.homeRoiPlan === selectedHomeRoiPlan) ?? homeRoiButtons[0];
-    const cost = Number(activeButton?.dataset.homeRoiCost ?? 69);
-    const planName = activeButton?.querySelector('span')?.textContent?.trim() ?? 'Pro';
-    const returnClients = Math.round(cards * returnRate / 100);
-    const revenue = returnClients * basket;
-    const profit = revenue - cost;
-    const roi = cost > 0 ? Math.max(1, Math.round(revenue / cost)) : 0;
-
-    homeRoiButtons.forEach((button) => {
-      const active = button.dataset.homeRoiPlan === selectedHomeRoiPlan;
-      button.classList.toggle('border-indigo-500', active);
-      button.classList.toggle('bg-indigo-50', active);
-      button.classList.toggle('shadow-[0_16px_36px_-28px_rgba(79,70,229,0.65)]', active);
-      const price = button.querySelector<HTMLElement>('.home-roi-plan-price');
-      if (price) {
-        const amount = button.dataset.homeRoiCost ?? '0';
-        price.textContent = `${homeBillingCurrency === 'chf' ? `${amount} CHF` : `${amount} €`} / mois`;
-      }
-    });
-
-    if (homeRoiCardsLabel) homeRoiCardsLabel.textContent = `${cards.toLocaleString('fr-FR')} clients`;
-    if (homeRoiBasketLabel) homeRoiBasketLabel.textContent = homeEuro(basket);
-    if (homeRoiReturnLabel) homeRoiReturnLabel.textContent = `${returnRate}%`;
-    if (homeRoiProfit) homeRoiProfit.textContent = `${homeEuro(profit)} / mois`;
-    if (homeRoiYearly) homeRoiYearly.textContent = `≈ ${homeEuro(profit * 12)} / an`;
-    if (homeRoiDetailClients) homeRoiDetailClients.textContent = `${cards.toLocaleString('fr-FR')} clients fidélisés`;
-    if (homeRoiDetailReturn) homeRoiDetailReturn.textContent = `${returnRate}% reviennent 1 fois dans le mois`;
-    if (homeRoiDetailVisits) homeRoiDetailVisits.textContent = `${returnClients.toLocaleString('fr-FR')} visites supplémentaires`;
-    if (homeRoiDetailBasket) homeRoiDetailBasket.textContent = `Panier moyen : ${homeEuro(basket)}`;
-    if (homeRoiDetailRevenue) homeRoiDetailRevenue.textContent = `CA généré : +${homeEuro(revenue)}`;
-    if (homeRoiPlanCost) homeRoiPlanCost.textContent = `Abonnement ${planName} : -${homeEuro(cost)}`;
-    if (homeRoiRoi) homeRoiRoi.textContent = `ROI : x${roi}`;
-    if (homeRoiRoiText) {
-      const unit = homeBillingCurrency === 'chf' ? '1 CHF' : '1 €';
-      const generated = homeBillingCurrency === 'chf' ? `${roi} CHF` : `${roi} €`;
-      homeRoiRoiText.textContent = `Pour ${unit} investi dans Fidelopass, vous pourriez générer environ ${generated} de chiffre d’affaires supplémentaire.`;
-    }
+  function openEditor() {
+    // Une carte déjà confirmée n'est pas touchée tant que rien n'a changé ici.
+    if (modifie) saveFirstCard(carte);
+    window.location.href = metierChoisi ? '/creer-ma-carte#carte' : '/creer-ma-carte';
   }
 
-  homeRoiButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      selectedHomeRoiPlan = button.dataset.homeRoiPlan ?? 'pro';
-      updateHomeRoi();
-    });
-  });
-  homeRoiCards?.addEventListener('input', updateHomeRoi);
-  homeRoiBasket?.addEventListener('input', updateHomeRoi);
-  homeRoiReturn?.addEventListener('input', updateHomeRoi);
-  updateHomeRoi();
+  nom.addEventListener('input', () => change({ ...carte, nom: nom.value }));
+  document.querySelectorAll<HTMLElement>('[data-hero-metier]').forEach((button) => button.addEventListener('click', () => {
+    metierChoisi = true;
+    change(withMetier(carte, button.dataset.heroMetier ?? ''));
+  }));
+  document.querySelectorAll<HTMLElement>('[data-exemple]').forEach((button) => button.addEventListener('click', () => {
+    metierChoisi = true;
+    change(withMetier(carte, button.dataset.exemple ?? ''));
+    openEditor();
+  }));
+  byId<HTMLFormElement>('hero-form').addEventListener('submit', (event) => { event.preventDefault(); openEditor(); });
+  // Le navigateur peut remettre l'ancien texte dans le champ quand on revient en arrière.
+  if (saved?.nom) nom.value = saved.nom;
+  else if (nom.value) change({ ...carte, nom: nom.value });
+  renderCard();
+
+  // ── Devise et simulateur ──
+  const CURRENCY_KEY = 'fidelopass.billing.currency';
+  const stored = (() => { try { return localStorage.getItem(CURRENCY_KEY); } catch { return null; } })();
+  const suisse = /[-_]CH$/i.test(navigator.language) || Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Zurich';
+  let currency = stored === 'eur' || stored === 'chf' ? stored : suisse ? 'chf' : 'eur';
+  const money = (value: number) => `${Math.round(value).toLocaleString('fr-FR')}\u00a0${currency === 'chf' ? 'CHF' : '€'}`;
+  const cards = byId<HTMLInputElement>('home-roi-cards');
+  const basket = byId<HTMLInputElement>('home-roi-basket');
+  const rate = byId<HTMLInputElement>('home-roi-return');
+
+  function renderRoi() {
+    const clients = Number(cards.value);
+    const plan = clients <= 500 ? { nom: 'Starter', prix: 29 } : clients <= 2000 ? { nom: 'Pro', prix: 69 } : { nom: 'Business', prix: 199 };
+    const visites = Math.round(clients * Number(rate.value) / 100);
+    const ventes = visites * Number(basket.value);
+    byId('home-roi-cards-label').textContent = clients.toLocaleString('fr-FR');
+    byId('home-roi-basket-label').textContent = money(Number(basket.value));
+    byId('home-roi-return-label').textContent = `${rate.value} %`;
+    byId('home-roi-profit').textContent = `${money(ventes - plan.prix)} par mois`;
+    byId('home-roi-detail').textContent = `${visites.toLocaleString('fr-FR')} visites de plus × ${money(Number(basket.value))} = ${money(ventes)}, moins ${money(plan.prix)} de forfait ${plan.nom}.`;
+  }
+
+  function renderCurrency() {
+    document.querySelectorAll<HTMLElement>('[data-home-price]').forEach((element) => { element.textContent = money(Number(element.dataset.homePrice)); });
+    document.querySelectorAll<HTMLElement>('[data-home-currency]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.homeCurrency === currency)));
+    renderRoi();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-home-currency]').forEach((button) => button.addEventListener('click', () => {
+    currency = button.dataset.homeCurrency === 'chf' ? 'chf' : 'eur';
+    try { localStorage.setItem(CURRENCY_KEY, currency); } catch { /* le choix vaut pour cette visite */ }
+    renderCurrency();
+  }));
+  [cards, basket, rate].forEach((input) => input.addEventListener('input', renderRoi));
+  renderCurrency();
 </script>

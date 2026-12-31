@@ -13,14 +13,14 @@ const apiBase = (
     <header class="poster-ui creator-header sticky top-0 z-40 border-b border-slate-200/80 bg-white/86 px-4 py-3 backdrop-blur-2xl">
       <div class="mx-auto flex max-w-[1720px] items-center justify-between gap-4">
         <div class="flex min-w-0 items-center gap-3">
-          <a href="/dashboard" class="icon-btn" aria-label="Retour au dashboard">
+          <a href="/dashboard" class="icon-btn" aria-label="Retour à mon espace">
             <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
           </a>
           <img src="/logo-premium.png" alt="Fidelopass" class="h-9 w-36 object-cover object-center" />
           <span class="hidden rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.18em] text-blue-700 sm:inline-flex">Affiches</span>
         </div>
         <nav class="hidden items-center gap-1 text-sm font-semibold text-slate-500 lg:flex">
-          <a href="/dashboard" class="rounded-full px-3 py-2 transition hover:bg-slate-100 hover:text-slate-950">Dashboard</a>
+          <a href="/dashboard" class="rounded-full px-3 py-2 transition hover:bg-slate-100 hover:text-slate-950">Accueil</a>
           <a href="/dashboard/carte" class="rounded-full px-3 py-2 transition hover:bg-slate-100 hover:text-slate-950">Ma carte</a>
           <a href="/dashboard/notifications" class="rounded-full px-3 py-2 transition hover:bg-slate-100 hover:text-slate-950">Notifications</a>
         </nav>
@@ -31,26 +31,18 @@ const apiBase = (
     </header>
 
     <div class="poster-ui mobile-poster-switch mx-auto mt-3 grid max-w-[1720px] grid-cols-2 gap-2 px-4 lg:hidden">
-      <button id="mobile-editor-jump" type="button" class="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-extrabold text-white">Modifier</button>
-      <button id="mobile-preview-jump" type="button" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-extrabold text-slate-700">Aperçu</button>
+      <button id="mobile-preview-jump" type="button" class="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-extrabold text-white">Mon affiche</button>
+      <button id="mobile-editor-jump" type="button" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-extrabold text-slate-700">La modifier</button>
     </div>
 
     <div class="creator-workspace mx-auto grid max-w-[1720px] gap-6 px-4 py-6 lg:grid-cols-[420px_minmax(0,1fr)]">
       <aside id="poster-editor-panel" class="poster-ui editor-panel lg:sticky lg:top-[76px]">
         <div class="editor-scroll">
           <div class="mb-6">
-            <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.28em] text-blue-600">Création d'affiche</p>
-            <h1 class="mt-3 font-display text-3xl font-extrabold tracking-[-0.04em] text-slate-950">Studio affiche</h1>
-            <p class="mt-2 text-sm leading-6 text-slate-500">Choisissez un modèle, personnalisez les textes et exportez une affiche prête à imprimer.</p>
+            <p class="text-[0.68rem] font-extrabold uppercase tracking-[0.28em] text-blue-600">Votre affiche</p>
+            <h1 class="mt-3 font-display text-3xl font-extrabold tracking-[-0.04em] text-slate-950">Elle est prête</h1>
+            <p class="mt-2 text-sm leading-6 text-slate-500">Téléchargez-la et imprimez-la telle quelle, ou changez ce que vous voulez ici.</p>
           </div>
-
-          <section class="editor-card">
-            <div class="stepper">
-              <div class="step is-active"><span>1</span><div><strong>Choisir un modèle</strong><small>Base visuelle de l'affiche</small></div></div>
-              <div class="step is-active"><span>2</span><div><strong>Personnaliser</strong><small>Textes, couleurs et logo</small></div></div>
-              <div class="step"><span>3</span><div><strong>Aperçu & export</strong><small>PDF imprimable A4 ou A5</small></div></div>
-            </div>
-          </section>
 
           <section class="editor-card">
             <div class="section-head">
@@ -62,7 +54,11 @@ const apiBase = (
             <div class="template-grid">
               <button type="button" class="template-card is-selected" data-template="affiche">
                 <span class="mini-poster beaute"></span>
-                <strong>Modèle affiche</strong>
+                <strong>Grande affiche</strong>
+              </button>
+              <button type="button" class="template-card" data-template="classique">
+                <span class="mini-poster classique"></span>
+                <strong>Affiche classique</strong>
               </button>
               <button type="button" class="template-card" data-template="qr">
                 <span class="mini-poster qr"></span>
@@ -100,7 +96,7 @@ const apiBase = (
             </div>
             <div class="form-grid">
               <label class="field full"><span>Nom commerce</span><input id="field-commerce" type="text" placeholder="Votre commerce" /></label>
-              <label class="field full"><span>Slogan</span><input id="field-title" type="text" placeholder="SCANNEZ & PROFITEZ" /></label>
+              <label class="field full"><span>Titre</span><input id="field-title" type="text" placeholder="Votre carte de fidélité" /></label>
               <label class="field full"><span>Texte court</span><textarea id="field-subtitle" rows="3" placeholder="Ajoutez notre carte fidélité à votre téléphone"></textarea></label>
               <label class="field full"><span>Récompense</span><input id="field-reward" type="text" placeholder="1 café offert" /></label>
               <label class="field"><span>Téléphone</span><input id="field-phone" type="text" placeholder="04 00 00 00 00" /></label>
@@ -178,7 +174,7 @@ const apiBase = (
         <div id="poster-stage" class="hidden w-full">
           <div class="preview-toolbar poster-ui">
             <div>
-              <p class="text-xs font-extrabold uppercase tracking-[0.22em] text-slate-400">Aperçu temps réel</p>
+              <p class="text-xs font-extrabold uppercase tracking-[0.22em] text-slate-400">Votre affiche</p>
               <h2 id="poster-preview-title" class="font-display text-xl font-extrabold text-slate-950">Affiche A4</h2>
             </div>
             <div class="format-switch" aria-label="Format d'affiche">
@@ -386,7 +382,7 @@ const apiBase = (
 
   .template-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
   }
 
@@ -413,6 +409,7 @@ const apiBase = (
   }
 
   .mini-poster {
+    position: relative;
     display: block;
     height: 7.6rem;
     border-radius: 0.8rem;
@@ -420,7 +417,9 @@ const apiBase = (
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
   }
 
-  .mini-poster.beaute { background: linear-gradient(145deg, #fff1f2, #f9a8d4 56%, #be185d); }
+  .mini-poster.beaute { background: linear-gradient(#0f766e 26%, #f0fdfa 26%); }
+  .mini-poster.beaute::after { content: ''; position: absolute; left: 32%; top: 44%; width: 36%; height: 38%; border-radius: 0.4rem; background: repeating-conic-gradient(#0f172a 0 25%, #fff 0 50%) 0 0 / 34% 34%; border: 4px solid #fff; }
+  .mini-poster.classique { background: linear-gradient(145deg, #fff1f2, #f9a8d4 56%, #be185d); }
   .mini-poster.qr {
     background:
       linear-gradient(90deg, transparent 46%, #0f172a 46% 54%, transparent 54%),
@@ -1411,6 +1410,7 @@ const apiBase = (
     }
 
     .preview-area {
+      order: -1;
       border-radius: 1.35rem;
     }
   }
@@ -1419,7 +1419,7 @@ const apiBase = (
     .poster-creator {
       --poster-preview-width: min(100%, 330px);
       --poster-preview-width-a5: min(100%, 300px);
-      padding-bottom: 11rem;
+      padding-bottom: 6rem;
     }
 
     .creator-header nav,
@@ -1428,8 +1428,7 @@ const apiBase = (
     }
 
     .form-grid,
-    .color-grid,
-    .template-grid {
+    .color-grid {
       grid-template-columns: 1fr;
     }
 
@@ -1440,7 +1439,7 @@ const apiBase = (
       z-index: 50;
       margin: auto;
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: 1fr 1fr;
     }
 
     .poster-sheet {
@@ -1481,7 +1480,7 @@ const apiBase = (
 
     .poster-preview-shell {
       min-height: auto;
-      padding-bottom: 10rem;
+      padding-bottom: 0;
     }
   }
 </style>
@@ -1490,20 +1489,22 @@ const apiBase = (
   // @ts-nocheck
   import QRCode from 'qrcode';
   import { jsPDF } from 'jspdf';
+  import { initials, readableOn } from '../../lib/first-card';
 
   const creatorRoot = document.querySelector('[data-poster-creator]');
   const API = creatorRoot?.dataset.apiBase || '';
   const carteId = creatorRoot?.dataset.carteId || '';
   const defaultFont = "Inter, Arial, ui-sans-serif, system-ui, sans-serif";
   const templatePresets = {
-    affiche: { primary: '#fff0e5', secondary: '#df652a', text: '#1f2937', titleColor: '#df652a', image: '/banner-templates/nail-art.png', title: 'SCANNEZ & PROFITEZ' },
+    affiche: { primary: '#fff0e5', secondary: '#df652a', text: '#1f2937', titleColor: '#1f2937', image: '', title: 'Votre carte de fidélité' },
+    classique: { primary: '#fff0e5', secondary: '#df652a', text: '#1f2937', titleColor: '#df652a', image: '/banner-templates/nail-art.png', title: 'SCANNEZ & PROFITEZ' },
     qr: { primary: '#ffffff', secondary: '#2563eb', text: '#0f172a', titleColor: '#0f172a', image: '', title: 'SCANNEZ ICI' },
   };
   const templateAliases = {
     essential: 'affiche', signature: 'affiche', impact: 'affiche', premium: 'affiche',
     modern: 'affiche', elegant: 'affiche', elegante: 'affiche', restaurant: 'affiche',
     cafe: 'affiche', beaute: 'affiche', beauty: 'affiche', minimal: 'qr',
-    moderne: 'affiche', affiche: 'affiche', qr: 'qr',
+    moderne: 'affiche', affiche: 'affiche', classique: 'classique', qr: 'qr',
   };
   const exportSizes = {
     a4: { jsPdfFormat: 'a4', pdfWidth: 210, pdfHeight: 297, pixelWidth: 1240, pixelHeight: 1754 },
@@ -1519,8 +1520,11 @@ const apiBase = (
     logoData: '',
     commerce: 'Votre commerce',
     title: initialPreset.title,
-    subtitle: 'Ajoutez notre carte fidélité à votre téléphone',
-    reward: '1 CAFÉ OFFERT',
+    subtitle: 'Elle s’ajoute à votre téléphone, sans application',
+    goal: '',
+    cardColors: null,
+    cardImage: '',
+    reward: 'Une récompense offerte',
     phone: '',
     instagram: '',
     address: '',
@@ -1576,7 +1580,14 @@ const apiBase = (
   }
 
   function readableFont(font) {
-    return String(font || defaultFont).split(',')[0].replace(/["']/g, '').trim() || 'Inter';
+    return posterFont(font);
+  }
+
+  // Le PDF est dessiné hors de la page : la police du site n'y est pas chargée. On garde donc
+  // des polices présentes partout, avec un repli, pour que l'impression soit identique à l'aperçu.
+  function posterFont(font) {
+    const names = String(font || defaultFont).split(',').map((name) => name.replace(/["']/g, '').trim());
+    return [...new Set([...names.filter((name) => name && !['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont'].includes(name)), 'Arial', 'sans-serif'])].join(', ');
   }
 
   function wrapText(text, maxChars, maxLines = 3) {
@@ -1703,8 +1714,8 @@ const apiBase = (
 
   function readFields() {
     state.commerce = $('field-commerce')?.value?.trim() || 'Votre commerce';
-    state.title = $('field-title')?.value?.trim() || 'SCANNEZ & PROFITEZ';
-    state.subtitle = $('field-subtitle')?.value?.trim() || 'Ajoutez notre carte fidélité à votre téléphone';
+    state.title = $('field-title')?.value?.trim() || templatePresets[state.template].title;
+    state.subtitle = $('field-subtitle')?.value?.trim() || 'Elle s’ajoute à votre téléphone, sans application';
     state.reward = $('field-reward')?.value?.trim() || 'Récompense fidélité';
     state.phone = $('field-phone')?.value?.trim() || '';
     state.instagram = $('field-instagram')?.value?.trim() || '';
@@ -1734,6 +1745,42 @@ const apiBase = (
       ${qr ? `<image href="${qr}" x="315" y="525" width="610" height="610"/>` : ''}
       <text x="620" y="1285" text-anchor="middle" fill="${state.text}" font-family="${escapeXml(readableFont(state.fontFamily))}" font-size="34" font-weight="850">Ouvrez l'appareil photo</text>
       <text x="620" y="1465" text-anchor="middle" fill="${hexToRgba(state.text, 0.48)}" font-family="${escapeXml(readableFont(state.fontFamily))}" font-size="26" font-weight="750">Powered by Fidelopass</text>
+    `;
+  }
+
+  // Grande affiche : l'image de la carte, le cadeau, puis un QR code lisible de loin.
+  function renderGrandeSvg() {
+    const font = escapeXml(posterFont(state.fontFamily));
+    const titleFont = escapeXml(posterFont(state.titleFontFamily));
+    const fit = (text, max, width) => Math.min(max, Math.floor(width / (Math.max(1, text.length) * 0.6)));
+    const line = (text, y, size, fill, family, weight = 800) => `<text x="620" y="${y}" text-anchor="middle" fill="${fill}" font-family="${family}" font-size="${size}" font-weight="${weight}">${escapeXml(text)}</text>`;
+    const reward = state.goal ? `${state.goal} = ${state.reward}` : state.reward;
+    const rewardLines = wrapText(reward, 40, 2);
+    const rewardSize = Math.min(...rewardLines.map((text) => fit(text, rewardLines.length > 1 ? 40 : 52, 980)));
+    const rewardHeight = rewardLines.length > 1 ? 136 : 104;
+    const contact = [state.phone, state.instagram, state.address].filter(Boolean).join('  ·  ');
+    const subtitleLines = wrapText(state.subtitle, 58, 2);
+    return `
+      <defs>
+        <clipPath id="bandeau"><rect width="1240" height="370"/></clipPath>
+        <clipPath id="logoRond"><circle cx="620" cy="370" r="88"/></clipPath>
+      </defs>
+      <rect width="1240" height="1754" fill="${state.primary}"/>
+      <rect width="1240" height="370" fill="${state.secondary}"/>
+      ${state.imageData ? `<image href="${state.imageData}" width="1240" height="407" y="-18" preserveAspectRatio="xMidYMid slice" clip-path="url(#bandeau)"/>` : ''}
+      <circle cx="620" cy="370" r="100" fill="${state.primary}"/>
+      <circle cx="620" cy="370" r="88" fill="${state.logoData ? '#ffffff' : state.secondary}"/>
+      ${state.logoData ? `<image href="${state.logoData}" x="532" y="282" width="176" height="176" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoRond)"/>` : line(initials(state.commerce), 394, 68, readableOn(state.secondary), titleFont, 900)}
+      ${line(state.commerce, 540, fit(state.commerce, 54, 1080), state.text, font, 700)}
+      ${line(state.title, 640, fit(state.title, 88, 1100), state.titleColor, titleFont, 900)}
+      <rect x="90" y="686" width="1060" height="${rewardHeight}" rx="${rewardHeight / 2}" fill="${state.secondary}"/>
+      ${rewardLines.map((text, index) => line(text, (rewardLines.length > 1 ? 741 : 756) + index * 50, rewardSize, readableOn(state.secondary), titleFont, 900)).join('')}
+      <rect x="330" y="${860 + (rewardLines.length > 1 ? 14 : 0)}" width="580" height="580" rx="48" fill="#ffffff" stroke="${hexToRgba(state.text, 0.16)}" stroke-width="3"/>
+      ${state.qrData ? `<image href="${state.qrData}" x="360" y="${890 + (rewardLines.length > 1 ? 14 : 0)}" width="520" height="520"/>` : ''}
+      ${line('Scannez avec l’appareil photo', 1528, 48, state.text, titleFont, 900)}
+      ${subtitleLines.map((text, index) => line(text, 1584 + index * 42, 34, state.text, font, 500)).join('')}
+      ${contact ? line(contact, 1680, fit(contact, 28, 1080), state.text, font, 500) : ''}
+      ${line('Fidelopass', 1724, 22, hexToRgba(state.text, 0.6), font, 700)}
     `;
   }
 
@@ -1801,7 +1848,7 @@ const apiBase = (
   }
 
   function renderPosterSvgMarkup() {
-    const body = state.template === 'qr' ? renderQrOnlySvg() : renderAfficheSvg();
+    const body = state.template === 'qr' ? renderQrOnlySvg() : state.template === 'classique' ? renderAfficheSvg() : renderGrandeSvg();
     return `<svg id="poster-svg" class="poster-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1754" role="img" aria-label="Aperçu affiche Fidelopass">${body}</svg>`;
   }
 
@@ -1856,11 +1903,13 @@ const apiBase = (
     const normalizedName = normalizeTemplate(name);
     const preset = templatePresets[normalizedName] || templatePresets.affiche;
     state.template = normalizedName;
-    state.primary = preset.primary;
-    state.secondary = preset.secondary;
-    state.text = preset.text;
-    state.titleColor = preset.titleColor;
-    state.image = preset.image;
+    // La grande affiche reprend toujours les couleurs et l'image de la carte.
+    const colors = normalizedName === 'affiche' && state.cardColors ? state.cardColors : preset;
+    state.primary = colors.primary;
+    state.secondary = colors.secondary;
+    state.text = colors.text;
+    state.titleColor = colors.titleColor;
+    state.image = normalizedName === 'affiche' ? state.cardImage : preset.image;
     state.imageData = '';
     if (!keepText) state.title = preset.title;
     setField('field-primary', state.primary);
@@ -1952,12 +2001,18 @@ const apiBase = (
       const { data } = await response.json();
       state.logo = data.carte.logo_url || data.commerce.logo_url || '';
       state.commerce = data.commerce.nom || 'Votre commerce';
-      state.subtitle = data.carte.welcome_message || 'Ajoutez notre carte fidélité à votre téléphone';
+      const tiers = data.carte.rewards_multi_enabled === true && data.carte.rewards_config?.length;
+      state.goal = tiers ? '' : data.carte.type === 'points'
+        ? (data.carte.points_recompense ? `${data.carte.points_recompense} points` : '')
+        : (data.carte.tampons_total ? `${data.carte.tampons_total} tampons` : '');
       state.reward = rewardSummary(data);
       state.primary = data.carte.couleur_fond || state.primary;
       state.secondary = data.carte.couleur_accent || state.secondary;
       state.text = data.carte.couleur_texte || state.text;
       state.titleColor = data.carte.couleur_texte || state.titleColor;
+      state.cardColors = { primary: state.primary, secondary: state.secondary, text: state.text, titleColor: state.titleColor };
+      state.cardImage = data.carte.strip_url || '';
+      if (state.template === 'affiche') state.image = state.cardImage;
       state.phone = data.commerce.telephone || '';
       state.instagram = data.commerce.instagram || '';
       state.address = data.commerce.adresse || '';

@@ -20,7 +20,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         </div>
         <div id="reussi" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900" role="status">
           <p class="font-bold">Bravo, votre carte fonctionne.</p>
-          <p class="mt-1 text-sm">Il ne reste plus qu’à la proposer à vos clients.</p>
+          <p id="reussi-texte" class="mt-1 text-sm">Il ne reste plus qu’à la proposer à vos clients.</p>
+          <button id="tampon" type="button" class="btn-primary mt-4 hidden w-full py-3"></button>
+          <p id="tampon-erreur" class="mt-2 hidden text-sm font-semibold text-red-700"></p>
         </div>
         <div class="mt-5 border-t border-slate-200 pt-5">
           <p class="text-sm font-bold text-slate-900">Ensuite, au comptoir</p>
@@ -46,14 +48,55 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   const CHECK_EVERY_MS = 5000;
   const STOP_AFTER_MS = 15 * 60 * 1000;
 
+  function showCard(carte: any, filled: number) {
+    document.getElementById('apercu')!.innerHTML = cardPreviewHtml({
+      nom: carte.nom, recompense: carte.recompense_description ?? '', total: Math.min(12, carte.tampons_total ?? 10), logo: carte.logo_url,
+      fond: carte.couleur_fond, texte: carte.couleur_texte, accent: carte.couleur_accent, stamp: carte.tampon_emoji ?? '✓', banner: carte.strip_url,
+    }, filled);
+  }
+
   async function clientCount(): Promise<number> {
     const response = await authFetch('/api/dashboard/stats');
     return response.ok ? Number((await response.json()).totalClients ?? 0) : 0;
   }
 
-  function showSuccess() {
+  // Le tout premier client est presque toujours le commerçant : il voit ce que vivra le sien.
+  async function offerFirstStamp(carte: any) {
+    const response = await authFetch('/api/clients?limit=1');
+    if (!response.ok) return;
+    const client = (await response.json()).data?.[0];
+    if (!client || client.tampons_actuels || client.recompenses_obtenues) return;
+    const text = document.getElementById('reussi-texte')!;
+    const button = document.getElementById('tampon') as HTMLButtonElement;
+    const error = document.getElementById('tampon-erreur')!;
+    text.textContent = 'Essayez maintenant ce qui se passe quand un client revient.';
+    button.textContent = `Ajouter un tampon à ${client.nom}`;
+    button.classList.remove('hidden');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      error.classList.add('hidden');
+      try {
+        const added = await authFetch('/api/transactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_id: client.id, type: 'ajout_tampon', valeur: 1 }),
+        });
+        if (!added.ok) throw new Error((await added.json().catch(() => null))?.error);
+        button.classList.add('hidden');
+        showCard(carte, 1);
+        text.textContent = `Tampon ajouté : la carte passe à 1/${carte.tampons_total ?? 10} sur le téléphone. En caisse, vous ferez pareil avec le scanner.`;
+      } catch (reason) {
+        error.textContent = (reason instanceof Error && reason.message) || 'Le tampon n’a pas été ajouté. Réessayez.';
+        error.classList.remove('hidden');
+        button.disabled = false;
+      }
+    });
+  }
+
+  function showSuccess(clients: number, carte: { type: string; tampons_total?: number }) {
     document.getElementById('essai')!.classList.add('hidden');
     document.getElementById('reussi')!.classList.remove('hidden');
+    if (clients === 1 && carte.type === 'tampons') offerFirstStamp(carte).catch(() => {});
   }
 
   async function start() {
@@ -66,19 +109,15 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
     const url = `${window.location.origin}/carte/${carte.id}`;
     // Une carte à points n'a pas la même image : on montre alors seulement le QR code.
-    if (carte.type === 'tampons') {
-      document.getElementById('apercu')!.innerHTML = cardPreviewHtml({
-        nom: carte.nom, recompense: carte.recompense_description ?? '', total: Math.min(12, carte.tampons_total ?? 10), logo: carte.logo_url,
-        fond: carte.couleur_fond, texte: carte.couleur_texte, accent: carte.couleur_accent, stamp: carte.tampon_emoji ?? '✓', banner: carte.strip_url,
-      }, 0);
-    }
+    if (carte.type === 'tampons') showCard(carte, 0);
     (document.getElementById('ajouter') as HTMLAnchorElement).href = url;
-    (document.getElementById('affiche') as HTMLAnchorElement).href = `/poster/${carte.id}?template=signature`;
+    (document.getElementById('affiche') as HTMLAnchorElement).href = `/poster/${carte.id}`;
     (document.getElementById('qr') as HTMLImageElement).src = await toDataURL(url, { width: 384, margin: 1 });
 
     const startedAt = Date.now();
     const check = async () => {
-      if (!document.hidden && await clientCount().catch(() => 0) > 0) return showSuccess();
+      const clients = document.hidden ? 0 : await clientCount().catch(() => 0);
+      if (clients > 0) return showSuccess(clients, carte);
       if (Date.now() - startedAt < STOP_AFTER_MS) window.setTimeout(check, CHECK_EVERY_MS);
     };
     await check();

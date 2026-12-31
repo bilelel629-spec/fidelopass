@@ -10,111 +10,75 @@ import AppLayout from '../../layouts/AppLayout.astro';
         <span>Retour à l’espace commerçant</span>
       </a>
 
-      <header class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.28em] text-sky-700/75">Scanner mobile</p>
-          <h1 class="mt-3 font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Ouvrir le scanner Fidelopass</h1>
-          <p class="mt-4 max-w-2xl text-base leading-7 text-slate-600">
-            Scanners illimités inclus. Toute personne connectée au compte commerçant peut ouvrir la caméra et scanner les cartes clients.
-          </p>
-        </div>
-        <div class="flex h-20 w-20 items-center justify-center rounded-[1.5rem] border border-sky-100 bg-white shadow-[0_24px_60px_-40px_rgba(59,130,246,0.55)]">
-          <img src="/favicon.png" alt="Icône Fidelopass" class="h-16 w-16 rounded-[1.15rem]" />
-        </div>
+      <header class="mt-6">
+        <h1 class="font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Votre scanner</h1>
+        <p class="mt-2 max-w-2xl text-base leading-7 text-slate-600">
+          Le téléphone de la caisse lit la carte du client et ajoute son passage. Vous pouvez en utiliser autant que vous voulez.
+        </p>
       </header>
 
-      <main class="mt-7 grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section class="card overflow-hidden p-5 sm:p-7">
-          <div class="rounded-[1.35rem] border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Accès direct</p>
-            <p class="mt-1 text-sm leading-6 text-emerald-900">
-              Aucun téléphone à associer, aucune limite de scanner. Il suffit d’être connecté au compte commerçant.
+      <main class="mt-6 grid items-start gap-5 lg:grid-cols-2">
+        <section class="card p-5 sm:p-7">
+          <div class="hidden text-center lg:block">
+            <img id="scanner-install-qr" src="" alt="QR code pour ouvrir le scanner Fidelopass" class="mx-auto h-48 w-48 rounded-2xl border border-slate-200 bg-white p-2" />
+            <h2 class="mt-4 font-display text-xl font-bold text-slate-950">Ouvrez-le sur le téléphone de la caisse</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">
+              Scannez ce code avec son appareil photo, puis connectez-vous avec votre compte Fidelopass.
             </p>
           </div>
-
-          <div class="mt-6 grid gap-3 sm:grid-cols-2">
-            <a href="/app/scan" class="btn-primary flex min-h-14 items-center justify-center px-4 py-4 text-center text-base">
-              Ouvrir le scanner caméra
-            </a>
-            <a href="/dashboard/scan" class="btn-secondary flex min-h-14 items-center justify-center px-4 py-4 text-center text-base">
-              Mode scannette ordinateur
-            </a>
+          <div class="lg:hidden">
+            <a href="/app/scan" class="btn-primary flex min-h-14 w-full items-center justify-center px-4 py-4 text-center text-base">Ouvrir le scanner</a>
+            <p class="mt-3 text-center text-sm leading-6 text-slate-600">Acceptez l’accès à la caméra quand le téléphone le demande.</p>
           </div>
-
-          <div class="mt-6 grid gap-3 md:grid-cols-3">
-            <div class="rounded-2xl border border-slate-200 bg-white px-4 py-4">
-              <p class="text-sm font-bold text-slate-950">1. Connectez-vous</p>
-              <p class="mt-2 text-sm leading-6 text-slate-500">Utilisez le même compte commerçant que sur le dashboard.</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-white px-4 py-4">
-              <p class="text-sm font-bold text-slate-950">2. Autorisez la caméra</p>
-              <p class="mt-2 text-sm leading-6 text-slate-500">Touchez “Démarrer le scanner”, puis acceptez la demande du navigateur.</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-white px-4 py-4">
-              <p class="text-sm font-bold text-slate-950">3. Scannez la carte</p>
-              <p class="mt-2 text-sm leading-6 text-slate-500">Ajoutez un passage, des points ou utilisez une récompense.</p>
-            </div>
+          <div class="mt-5 border-t border-slate-200 pt-5 text-center">
+            <a href="/dashboard/scan" class="text-sm font-semibold text-blue-700 hover:underline">J’ai une scannette branchée à mon ordinateur</a>
           </div>
-
-          <section aria-labelledby="scanner-tutorial-title" class="mt-7 border-t border-slate-200 pt-6">
-            <h2 id="scanner-tutorial-title" class="font-display text-xl font-bold text-slate-950">
-              Installer le scanner sur iPhone
-            </h2>
-            <video
-              aria-labelledby="scanner-tutorial-title"
-              class="mx-auto mt-4 block h-auto w-full max-w-[19rem] rounded-2xl bg-slate-950"
-              controls
-              playsinline
-              preload="none"
-              width="720"
-              height="1280"
-              poster="/videos/installer-scanner-fidelopass.webp"
-            >
-              <source src="/videos/installer-scanner-fidelopass.mp4" type="video/mp4" />
-              <a href="/videos/installer-scanner-fidelopass.mp4">Ouvrir le tutoriel vidéo</a>
-            </video>
-          </section>
         </section>
 
-        <aside class="space-y-5">
-          <section class="rounded-[1.5rem] border border-slate-200 bg-white/90 p-5 shadow-[0_22px_60px_-46px_rgba(15,23,42,0.4)]">
-            <p class="text-sm font-bold text-slate-950">Ouvrir sur un autre téléphone</p>
-            <div class="mt-4">
-              <div class="mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-2">
-                <img id="scanner-install-qr" src="" alt="QR code pour ouvrir le scanner Fidelopass" class="h-40 w-40 rounded-xl" />
-              </div>
-              <p class="mt-4 text-center text-sm leading-6 text-slate-600">
-                Scannez ce QR avec le téléphone utilisé en caisse, connectez-vous, puis ouvrez le scanner.
-              </p>
-            </div>
-          </section>
-
-          <section class="rounded-[1.5rem] border border-sky-100 bg-sky-50 p-5">
-            <p class="text-sm font-bold text-slate-950">Ajouter l’icône sur iPhone</p>
-            <ol class="mt-3 space-y-2 text-sm leading-6 text-slate-700">
+        <section class="card p-5 sm:p-7">
+          <h2 class="font-display text-xl font-bold text-slate-950">Le garder à portée de main</h2>
+          <p class="mt-2 text-sm leading-6 text-slate-600">Ajoutez son icône à l’écran d’accueil du téléphone, comme une application.</p>
+          <div id="steps-iphone" class="mt-5">
+            <h3 class="text-sm font-bold text-slate-950">Sur iPhone</h3>
+            <ol class="mt-2 space-y-1.5 text-sm leading-6 text-slate-700">
               <li>1. Ouvrez cette page dans Safari.</li>
               <li>2. Touchez le bouton Partager.</li>
-              <li>3. Choisissez “Sur l’écran d’accueil”.</li>
+              <li>3. Choisissez « Sur l’écran d’accueil ».</li>
             </ol>
-          </section>
-
-          <section class="rounded-[1.5rem] border border-slate-200 bg-white p-5">
-            <p class="text-sm font-bold text-slate-950">Ajouter l’icône sur Android</p>
-            <ol class="mt-3 space-y-2 text-sm leading-6 text-slate-700">
+            <details class="mt-3">
+              <summary class="cursor-pointer text-sm font-semibold text-blue-700">Voir la vidéo</summary>
+              <video
+                aria-label="Installer le scanner sur iPhone"
+                class="mx-auto mt-4 block h-auto w-full max-w-[17rem] rounded-2xl bg-slate-950"
+                controls
+                playsinline
+                preload="none"
+                width="720"
+                height="1280"
+                poster="/videos/installer-scanner-fidelopass.webp"
+              >
+                <source src="/videos/installer-scanner-fidelopass.mp4" type="video/mp4" />
+                <a href="/videos/installer-scanner-fidelopass.mp4">Ouvrir le tutoriel vidéo</a>
+              </video>
+            </details>
+          </div>
+          <div id="steps-android" class="mt-5">
+            <h3 class="text-sm font-bold text-slate-950">Sur Android</h3>
+            <ol class="mt-2 space-y-1.5 text-sm leading-6 text-slate-700">
               <li>1. Ouvrez cette page dans Chrome.</li>
               <li>2. Ouvrez le menu du navigateur.</li>
-              <li>3. Touchez “Installer l’application”.</li>
+              <li>3. Touchez « Installer l’application ».</li>
             </ol>
-          </section>
-        </aside>
+          </div>
+        </section>
       </main>
 
-      <section class="mt-5 rounded-[1.5rem] border border-amber-200 bg-amber-50 px-5 py-4">
-        <p class="text-sm font-bold text-amber-950">Si la caméra ne s’ouvre pas</p>
-        <p class="mt-1 text-sm leading-6 text-amber-800">
-          Vérifiez que la page est ouverte en HTTPS, que la caméra est autorisée pour fidelopass.com, puis rechargez la page. Sur iPhone, Safari offre généralement le comportement le plus stable.
+      <details class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+        <summary class="cursor-pointer text-sm font-bold text-amber-950">La caméra ne s’ouvre pas ?</summary>
+        <p class="mt-2 text-sm leading-6 text-amber-900">
+          Dans les réglages du téléphone, autorisez la caméra pour fidelopass.com, puis rechargez la page. Sur iPhone, utilisez Safari de préférence.
         </p>
-      </section>
+      </details>
     </div>
   </div>
 </AppLayout>
@@ -123,6 +87,10 @@ import AppLayout from '../../layouts/AppLayout.astro';
   import { toDataURL } from 'qrcode';
 
   const scannerInstallQr = document.getElementById('scanner-install-qr') as HTMLImageElement | null;
+
+  // Sur un téléphone, on ne montre que ses propres étapes.
+  const phone = /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iphone' : null;
+  if (phone) document.getElementById(phone === 'android' ? 'steps-iphone' : 'steps-android')?.classList.add('hidden');
 
   const installUrl = `${window.location.origin}/app/install`;
   if (scannerInstallQr) {

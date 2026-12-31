@@ -180,7 +180,13 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       }
 
       if (!data?.length) {
-        container.innerHTML = '<p class="text-slate-500 text-sm p-6">Aucun client trouvé.</p>';
+        container.innerHTML = search
+          ? '<p class="text-slate-500 text-sm p-6">Aucun client trouvé.</p>'
+          : `<div class="p-6 sm:p-8">
+              <p class="font-display text-lg font-bold text-slate-900">Pas encore de client</p>
+              <p class="mt-1 text-sm text-slate-600">Ils apparaîtront ici dès qu’ils auront ajouté votre carte à leur téléphone.</p>
+              <a href="/dashboard/carte-prete" class="btn-primary mt-4 inline-flex px-5 py-3 text-sm">Voir mon QR code et mon affiche</a>
+            </div>`;
         return;
       }
 

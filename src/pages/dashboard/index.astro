@@ -7,7 +7,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     <div class="min-w-0">
       <p class="text-[0.68rem] font-semibold uppercase tracking-[0.26em] text-sky-700/70">Pilotage</p>
       <h1 class="mt-2 font-display text-2xl font-extrabold tracking-[-0.04em] text-slate-950 sm:text-3xl">Tableau de bord</h1>
-      <p class="mt-2 text-sm text-slate-600">Tout ce qui compte aujourd’hui: scanner, partager la carte, suivre l’activité.</p>
+      <p class="mt-2 text-sm text-slate-600">Scannez vos clients, partagez votre carte, suivez votre activité.</p>
     </div>
     <button id="refresh-btn" type="button" class="premium-button rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm font-semibold text-slate-600 transition flex items-center gap-1.5">
       <svg id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
@@ -29,9 +29,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       <a id="starter-second" href="/dashboard/assistant-carte" class="btn-secondary px-5 py-3 text-center text-sm"></a>
     </div>
     <ol class="mt-5 grid gap-3 sm:grid-cols-3">
-      <li id="starter-step-card" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">1. Créer ma carte</li>
-      <li class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">2. Afficher le QR code au comptoir</li>
-      <li class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800">3. Scanner mon premier client</li>
+      <li><a id="starter-step-card" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
+      <li><a id="starter-step-client" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
+      <li><a id="starter-step-scan" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
     </ol>
   </section>
 
@@ -45,16 +45,16 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         </p>
       </div>
       <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <a href="/app/scan" class="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(37,99,235,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(37,99,235,0.95)] sm:py-2.5 lg:hidden">Scanner mobile</a>
-        <a href="/app/install" class="hidden rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(37,99,235,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(37,99,235,0.95)] sm:py-2.5 lg:inline-flex lg:items-center lg:justify-center">Scanner mobile</a>
+        <a href="/app/scan" class="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(37,99,235,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(37,99,235,0.95)] sm:py-2.5 lg:hidden">Scanner un client</a>
+        <a href="/app/install" class="hidden rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(37,99,235,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(37,99,235,0.95)] sm:py-2.5 lg:inline-flex lg:items-center lg:justify-center">Scanner avec un téléphone</a>
         <a id="dashboard-client-qr-btn" href="/dashboard/carte" class="premium-button rounded-2xl border border-sky-200 bg-white px-4 py-3 text-center text-sm font-semibold text-sky-700 transition sm:py-2.5">QR client</a>
-        <a href="/dashboard/scan" class="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(16,185,129,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(16,185,129,0.95)] sm:py-2.5">Mode scannette</a>
-        <a href="/dashboard/notifications" class="premium-button rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-700 transition sm:py-2.5">Notification</a>
+        <a href="/dashboard/scan" class="hidden rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-3 text-center text-sm font-semibold text-white shadow-[0_16px_34px_-22px_rgba(16,185,129,0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-24px_rgba(16,185,129,0.95)] sm:py-2.5 lg:block">Scanner avec une scannette</a>
+        <a href="/dashboard/notifications" class="premium-button col-span-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-700 transition sm:py-2.5">Envoyer un message</a>
       </div>
     </div>
   </div>
 
-  <div class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4" data-tour="dashboard-stats" data-needs-card>
+  <div class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4" data-tour="dashboard-stats" data-needs-client>
     <div class="stat-card">
       <span class="text-[0.65rem] sm:text-xs text-slate-500 uppercase tracking-wide">Clients totaux</span>
       <span id="stat-clients" class="font-mono text-2xl sm:text-3xl font-bold text-slate-900"><span class="inline-block h-8 w-16 animate-pulse rounded-lg bg-slate-200"></span></span>
@@ -77,9 +77,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </div>
   </div>
 
-  <div class="mb-6 grid gap-6 xl:grid-cols-[1.4fr_0.6fr]" data-needs-card>
+  <div id="activity-grid" class="mb-6 grid gap-6 xl:grid-cols-[1.4fr_0.6fr]" data-needs-card>
     <div class="card dashboard-chart-card overflow-hidden p-4 sm:p-6">
-      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between" data-needs-client>
         <div>
           <h2 class="font-display text-xl font-bold text-slate-900">Visites par jour</h2>
           <p class="mt-1 text-sm text-slate-500">Scans clients sur les 14 derniers jours</p>
@@ -89,10 +89,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           <p id="visits-total" class="font-mono text-2xl font-bold text-slate-950">—</p>
         </div>
       </div>
-      <div id="chart-container" class="chart-surface relative h-[17rem] rounded-[1.35rem] bg-white sm:h-[22rem]" data-tour="dashboard-activity">
+      <div id="chart-container" class="chart-surface relative h-[17rem] rounded-[1.35rem] bg-white mb-5 sm:h-[22rem]" data-tour="dashboard-activity" data-needs-client>
         <p class="m-auto text-sm text-slate-400">Chargement...</p>
       </div>
-      <div id="dashboard-wallet-qr-card" class="wallet-qr-strip mt-5 rounded-[1.35rem] border border-sky-100 bg-white/82 p-4" data-tour="dashboard-wallet-qr">
+      <div id="dashboard-wallet-qr-card" class="wallet-qr-strip rounded-[1.35rem] border border-sky-100 bg-white/82 p-4" data-tour="dashboard-wallet-qr">
         <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div class="max-w-xl">
             <p class="text-[0.64rem] font-semibold uppercase tracking-[0.24em] text-sky-700/70">Ajout carte Wallet</p>
@@ -128,7 +128,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </div>
     </div>
 
-    <div class="card dashboard-side-card p-6">
+    <div class="card dashboard-side-card p-6" data-needs-client>
       <div class="retention-panel mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
         <p class="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-slate-500">Rétention clients</p>
         <div class="mt-2 flex items-end justify-between gap-2">
@@ -163,7 +163,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </div>
   </div>
 
-  <div class="card dashboard-activity-card p-6" data-needs-card>
+  <div class="card dashboard-activity-card p-6" data-needs-client>
     <h2 class="mb-4 font-display font-bold text-slate-900">Activité récente</h2>
     <div id="recent-transactions" class="flex flex-col gap-3">
       <p class="text-sm text-slate-500">Chargement...</p>
@@ -499,18 +499,27 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   }
 
   // Tant qu'il n'y a pas de carte ou de client, l'accueil montre quoi faire plutôt que des chiffres à zéro.
-  const starter: { cardId?: string | null; clients?: number; briefStatus?: string; isAdmin: boolean } = { isAdmin: false };
+  const starter: { cardId?: string | null; clients?: number; scanned?: boolean; points?: boolean; briefStatus?: string; isAdmin: boolean } = { isAdmin: false };
 
   function renderStarter() {
     const noCard = starter.cardId === null;
     const noClient = Boolean(starter.cardId) && starter.clients === 0;
+    // Le guide reste jusqu'au premier passage enregistré : c'est là que tout fonctionne vraiment.
+    const noScan = Boolean(starter.cardId) && (starter.clients ?? 0) > 0 && starter.scanned === false;
     const brief = starter.briefStatus;
     const toReview = brief === 'ready_for_review';
     const inProgress = noCard && ['brief_received', 'in_progress', 'changes_requested'].includes(brief ?? '');
     const tourForced = new URLSearchParams(window.location.search).get('tour') === '1';
-    document.getElementById('starter-card')!.classList.toggle('hidden', !(noCard || noClient || toReview));
+    document.getElementById('starter-card')!.classList.toggle('hidden', !(noCard || noClient || noScan || toReview));
     document.querySelectorAll('[data-needs-card]').forEach((el) => el.classList.toggle('hidden', noCard && !starter.isAdmin && !tourForced));
-    if (!(noCard || noClient || toReview)) return;
+    const nothingYet = (noCard || noClient) && !starter.isAdmin && !tourForced;
+    document.querySelectorAll('[data-needs-client]').forEach((el) => el.classList.toggle('hidden', nothingYet));
+    document.getElementById('activity-grid')!.classList.toggle('xl:!grid-cols-1', nothingYet);
+    if (!(noCard || noClient || noScan || toReview)) return;
+
+    const poster = `/poster/${starter.cardId}`;
+    const scanner = window.matchMedia('(min-width: 1024px)').matches ? '/app/install' : '/app/scan';
+    const gain = starter.points ? 'ses premiers points' : 'son premier tampon';
 
     const set = (id: string, text: string, href?: string) => {
       const el = document.getElementById(id) as HTMLAnchorElement;
@@ -532,15 +541,27 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       set('starter-text', 'C’est la première étape : vos clients pourront ensuite l’ajouter à leur téléphone.');
       set('starter-main', 'Créer ma carte', '/dashboard/carte');
       set('starter-second', 'La confier à un designer (offert)', '/dashboard/assistant-carte');
+    } else if (noScan) {
+      set('starter-title', starter.clients === 1 ? 'Votre premier client a sa carte' : 'Vos premiers clients ont leur carte');
+      set('starter-text', `À son prochain passage, scannez sa carte pour lui ajouter ${gain}.`);
+      set('starter-main', 'Ouvrir le scanner', scanner);
+      set('starter-second', 'Imprimer mon affiche', poster);
     } else {
       set('starter-title', 'Votre carte est prête, il manque vos premiers clients');
       set('starter-text', 'Imprimez l’affiche et posez-la au comptoir : vos clients scannent le QR code pour obtenir leur carte.');
-      set('starter-main', 'Imprimer mon affiche', `/poster/${starter.cardId}?template=signature`);
+      set('starter-main', 'Imprimer mon affiche', poster);
       set('starter-second', 'Essayer ma carte', '/dashboard/carte-prete');
     }
-    const step = document.getElementById('starter-step-card')!;
-    step.textContent = noCard ? '1. Créer ma carte' : '✓ Carte créée';
-    step.classList.toggle('!text-emerald-700', !noCard);
+    const step = (id: string, done: boolean, todo: string, finished: string, href: string | null) => {
+      const el = document.getElementById(id) as HTMLAnchorElement;
+      el.textContent = done ? `✓ ${finished}` : todo;
+      el.classList.toggle('!text-emerald-700', done);
+      if (href) el.href = href;
+      else el.removeAttribute('href');
+    };
+    step('starter-step-card', !noCard, '1. Créer ma carte', 'Carte créée', '/dashboard/carte');
+    step('starter-step-client', noScan, '2. Poser l’affiche au comptoir', 'Premier client inscrit', noCard ? null : poster);
+    step('starter-step-scan', false, '3. Scanner mon premier client', '', noCard ? null : scanner);
   }
 
   async function loadDesignerStatus() {
@@ -785,15 +806,22 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   }
 
+  const ACTIVITY_LABELS: Record<string, string> = {
+    ajout_tampon: 'Tampon ajouté', ajout_points: 'Points ajoutés', recompense: 'Récompense utilisée',
+    retrait_tampon: 'Tampon retiré', retrait_points: 'Points retirés', reset: 'Compteur remis à zéro',
+  };
+
   async function loadRecentTransactions() {
     try {
       const res = await authFetch('/api/transactions?limit=5');
       if (!res.ok) return;
       const { data } = await res.json();
+      starter.scanned = Boolean(data?.length);
+      renderStarter();
       const container = document.getElementById('recent-transactions')!;
 
       if (!data?.length) {
-        container.innerHTML = '<p class="text-slate-500 text-sm">Aucune transaction pour le moment.</p>';
+        container.innerHTML = '<p class="text-slate-500 text-sm">Aucun passage pour le moment.</p>';
         return;
       }
 
@@ -801,10 +829,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         <div class="flex items-center justify-between border-b border-slate-200 py-3 last:border-0">
           <div class="flex items-center gap-3">
             <span class="w-2 h-2 rounded-full ${t.type === 'ajout_tampon' ? 'bg-indigo-400' : t.type === 'ajout_points' ? 'bg-cyan-400' : 'bg-emerald-400'}"></span>
-            <span class="text-slate-700 text-sm capitalize">${escapeHtml(t.type.replace('_', ' '))}</span>
+            <span class="text-slate-700 text-sm">${escapeHtml(ACTIVITY_LABELS[t.type] ?? t.type.replaceAll('_', ' '))}</span>
           </div>
           <div class="flex items-center gap-4">
-            <span class="font-mono text-sm text-slate-900">+${t.valeur}</span>
+            <span class="font-mono text-sm text-slate-900">${t.type.startsWith('ajout') ? '+' : t.type.startsWith('retrait') ? '−' : ''}${t.valeur}</span>
             <span class="text-slate-500 text-xs">${new Date(t.created_at).toLocaleDateString('fr-FR')}</span>
           </div>
         </div>
@@ -860,6 +888,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       if (!res.ok) return;
       const { data } = await res.json();
       starter.cardId = data?.id ?? null;
+      starter.points = data?.type === 'points';
       renderStarter();
       const qrStatus = document.getElementById('dashboard-wallet-qr-status');
       if (!data?.id) {

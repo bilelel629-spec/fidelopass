@@ -547,12 +547,20 @@ async function saveResellerMerchantStatus(db: ReturnType<typeof createServiceCli
   if (error) throw new Error('Impossible de mettre à jour le commerçant. Réessayez.');
 }
 
+const isEnded = (sub: Stripe.Subscription) => ['canceled', 'incomplete_expired'].includes(sub.status);
+
+/** Annule chez Stripe, sauf si l'abonnement y est déjà terminé. */
+export async function cancelResellerSubscription(subscriptionId: string) {
+  const stripe = getStripe();
+  if (!isEnded(await stripe.subscriptions.retrieve(subscriptionId))) await stripe.subscriptions.cancel(subscriptionId);
+}
+
 /** Suspend l'accès et les prélèvements. Stripe passe en premier : un accès coupé ne doit jamais rester facturé. */
 export async function suspendResellerMerchant(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant) {
   if (merchant.stripe_subscription_id) {
     const stripe = getStripe();
     const sub = await stripe.subscriptions.retrieve(merchant.stripe_subscription_id);
-    if (!['canceled', 'incomplete_expired'].includes(sub.status)) {
+    if (!isEnded(sub)) {
       await stripe.subscriptions.update(sub.id, { pause_collection: { behavior: 'void' } });
     }
   }
@@ -563,7 +571,7 @@ export async function suspendResellerMerchant(db: ReturnType<typeof createServic
 export async function resumeResellerMerchant(db: ReturnType<typeof createServiceClient>, merchant: SuspendableMerchant) {
   const stripe = getStripe();
   const current = await stripe.subscriptions.retrieve(merchant.stripe_subscription_id!);
-  if (['canceled', 'incomplete_expired'].includes(current.status)) {
+  if (isEnded(current)) {
     throw new Error('Cet abonnement est terminé : annulez-le ici, puis envoyez un nouveau lien de paiement.');
   }
   const status = resellerSubscriptionStatus(await stripe.subscriptions.update(current.id, { pause_collection: '' }));

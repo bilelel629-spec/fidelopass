@@ -94,7 +94,10 @@ function stripeRequest(method: string, path: string, params: any) {
   if (kind === 'subscriptions') {
     const sub = subscriptions[id!];
     if (!sub) throw Object.assign(new Error('No such subscription'), { code: 'resource_missing' });
-    if (method === 'DELETE') sub.status = 'canceled';
+    if (method === 'DELETE') {
+      if (sub.status === 'canceled') throw Object.assign(new Error('No such subscription'), { code: 'resource_missing' });
+      sub.status = 'canceled';
+    }
     if (method === 'POST' && 'pause_collection' in params) sub.pause_collection = params.pause_collection || null;
     return structuredClone(sub);
   }
@@ -180,6 +183,35 @@ test('la fin d’un ancien abonnement ne coupe pas le nouveau', async () => {
   assert.equal(shop().billing_status, 'canceled');
 });
 
+test('un ancien abonnement impayé ne touche pas au nouveau', async () => {
+  Object.assign(shop(), { stripe_subscription_id: 'sub_new', billing_status: 'active' });
+  subscription('sub_new');
+  const old = subscription('sub_old', { status: 'unpaid' });
+  invoices.in_old = { id: 'in_old', status: 'open' };
+  const failed = { id: 'in_old', customer: 'cus_shop', currency: 'eur', subscription: 'sub_old' };
+  assert.equal(await send('customer.subscription.updated', old), 200);
+  assert.equal(await send('invoice.payment_failed', failed), 200);
+  // Même chose quand le commerce n'est retrouvé que par l'abonnement.
+  assert.equal(await send('invoice.payment_failed', { ...failed, customer: 'cus_autre' }), 200);
+  assert.equal(await send('checkout.session.completed', checkout({ subscription: 'sub_old' })), 200);
+  assert.deepEqual([shop().billing_status, shop().stripe_subscription_id], ['active', 'sub_new']);
+  // Une vieille facture enfin réglée ne rouvre pas un abonnement actuel impayé.
+  shop().billing_status = 'past_due';
+  subscriptions.sub_old.status = 'active';
+  assert.equal(await send('invoice.payment_succeeded', { ...failed, amount_paid: 100 }), 200);
+  assert.equal(shop().billing_status, 'past_due');
+
+  merchant().stripe_subscription_id = 'sub_rm_new';
+  assert.equal(await send('customer.subscription.updated', subscription('sub_rm', { status: 'unpaid', customer: 'cus_rm', metadata })), 200);
+  assert.deepEqual([merchant().subscription_status, shop('shop-rm').actif], ['active', true]);
+});
+
+test('un nouvel abonnement actif remplace bien l’ancien', async () => {
+  Object.assign(shop(), { stripe_subscription_id: 'sub_old', billing_status: 'past_due' });
+  assert.equal(await send('customer.subscription.created', subscription('sub_new', { status: 'trialing' })), 200);
+  assert.deepEqual([shop().billing_status, shop().stripe_subscription_id], ['trialing', 'sub_new']);
+});
+
 test('un abonnement jamais payé ne bloque pas les messages de Stripe', async () => {
   assert.equal(await send('customer.subscription.created', subscription('sub_1', { status: 'incomplete' })), 200);
   assert.equal(shop().billing_status, 'unpaid');
@@ -228,6 +260,9 @@ test('un abonnement terminé pendant la suspension ne peut pas être réactivé'
   subscriptions.sub_rm.status = 'canceled';
   assert.equal((await resume()).status, 400);
   assert.equal(shop('shop-rm').actif, false);
+  // Il doit rester une issue : annuler ici, même si Stripe l'a déjà fait.
+  assert.equal((await app.request('/reseller/merchants/rm/cancel', json({ suspend: false }, asReseller))).status, 200);
+  assert.equal(merchant().subscription_status, 'cancelled');
 });
 
 test('suspendre un revendeur et ses clients arrête chaque prélèvement, sans toucher aux clients annulés', async () => {

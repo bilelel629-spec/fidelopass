@@ -66,10 +66,15 @@ async function getCommerceIdFromEmail(db: Db, email: string | null): Promise<str
   return rows?.length === 1 ? rows[0].id : null;
 }
 
-/** Vrai si le client suit désormais un autre abonnement que celui qui vient de se terminer. */
+/** Vrai si le client suit un autre abonnement que celui-ci. */
 async function isReplaced(db: Db, table: 'commerces' | 'reseller_merchants', id: string, subscriptionId: string) {
   const row = await must(db.from(table).select('stripe_subscription_id').eq('id', id).maybeSingle());
   return Boolean(row?.stripe_subscription_id) && row!.stripe_subscription_id !== subscriptionId;
+}
+
+/** Un ancien abonnement impayé ou terminé ne doit jamais écraser celui qui l'a remplacé. */
+async function isSuperseded(db: Db, table: 'commerces' | 'reseller_merchants', id: string, sub: Stripe.Subscription) {
+  return !['active', 'trialing'].includes(sub.status) && await isReplaced(db, table, id, sub.id);
 }
 
 /** L'abonnement d'une facture, selon l'ancien et le nouveau format de Stripe. */
@@ -84,7 +89,10 @@ async function creditSms(db: Db, sessionId: string, commerceId: string, credits:
   if (!Number.isInteger(credits) || credits <= 0) return;
   const event_id = `sms:${sessionId}`;
   const { error } = await db.from('stripe_events_processed').insert({ event_id });
-  if (error?.code === '23505') return;
+  if (error?.code === '23505') {
+    console.warn('[stripe-webhook] crédits SMS déjà traités pour cet achat :', { sessionId, commerceId, credits });
+    return;
+  }
   if (error) throw new Error(`base de données : ${error.message}`);
   try {
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -195,7 +203,7 @@ async function handleResellerCheckoutCompleted(
 ) {
   const metadata = session.metadata;
   if (!metadata || !isResellerSubscriptionMetadata(metadata)) return false;
-  if (sub?.status === 'canceled' && await isReplaced(db, 'reseller_merchants', metadata.reseller_merchant_id, sub.id)) return true;
+  if (sub && await isSuperseded(db, 'reseller_merchants', metadata.reseller_merchant_id, sub)) return true;
   const saved = await updateResellerSubscriptionFromMetadata(db, metadata, {
     stripe_customer_id: typeof session.customer === 'string' ? session.customer : null,
     stripe_subscription_id: typeof session.subscription === 'string' ? session.subscription : null,
@@ -235,7 +243,7 @@ async function handleResellerSubscriptionEvent(
 ) {
   if (!isResellerSubscriptionMetadata(sub.metadata)) return false;
   const status = resellerSubscriptionStatus(sub);
-  if (status === 'cancelled' && await isReplaced(db, 'reseller_merchants', sub.metadata.reseller_merchant_id, sub.id)) return true;
+  if (await isSuperseded(db, 'reseller_merchants', sub.metadata.reseller_merchant_id, sub)) return true;
   await updateResellerSubscriptionFromMetadata(db, sub.metadata, {
     stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null,
     stripe_subscription_id: sub.id,
@@ -455,7 +463,7 @@ stripeWebhookRoutes.post('/', async (c) => {
           }
         };
 
-        if (subscription?.status === 'canceled' && await isReplaced(db, 'commerces', commerceId, subscription.id)) break;
+        if (subscription && await isSuperseded(db, 'commerces', commerceId, subscription)) break;
 
         // Sauvegarde du customer Stripe
         if (session.customer && typeof session.customer === 'string') {
@@ -563,6 +571,7 @@ stripeWebhookRoutes.post('/', async (c) => {
           ?? await getCommerceIdFromStripeCustomer(db, customerId);
         // Jamais payé : rien à ouvrir. Terminé : « customer.subscription.deleted » s'en charge.
         if (!commerceId || sub.status === 'canceled' || sub.status.startsWith('incomplete')) break;
+        if (await isSuperseded(db, 'commerces', commerceId, sub)) break;
 
         const { updates, plan, priceId } = buildSubscriptionBillingUpdate(sub, priceIds);
         if (!await saveCommerce(db, commerceId, updates)) {
@@ -620,14 +629,16 @@ stripeWebhookRoutes.post('/', async (c) => {
 
         if (!commerceId && subscription) {
           commerceId = getCommerceIdFromMetadata(subscription.metadata);
-          if (commerceId && subscription.status !== 'canceled') {
+          if (commerceId && subscription.status !== 'canceled' && !await isSuperseded(db, 'commerces', commerceId, subscription)) {
             await saveCommerce(db, commerceId, buildSubscriptionBillingUpdate(subscription, priceIds).updates);
           }
         }
 
         if (commerceId) {
           const comm = await must(db.from('commerces').select('billing_status').eq('id', commerceId).maybeSingle());
-          if (comm?.billing_status === 'past_due' && (!subscription || ['active', 'trialing'].includes(subscription.status))) {
+          const settled = !subscription
+            || (['active', 'trialing'].includes(subscription.status) && !await isReplaced(db, 'commerces', commerceId, subscription.id));
+          if (comm?.billing_status === 'past_due' && settled) {
             await saveCommerce(db, commerceId, {
               billing_status: 'active',
               billing_currency: normalizeBillingCurrency(invoice.currency),
@@ -672,14 +683,14 @@ stripeWebhookRoutes.post('/', async (c) => {
 
         if (!commerceId && subscription) {
           commerceId = getCommerceIdFromMetadata(subscription.metadata);
-          if (commerceId && subscription.status !== 'canceled') {
+          if (commerceId && subscription.status !== 'canceled' && !await isSuperseded(db, 'commerces', commerceId, subscription)) {
             await saveCommerce(db, commerceId, buildSubscriptionBillingUpdate(subscription, priceIds).updates);
           }
         }
         if (!commerceId && invoice.customer_email) {
           commerceId = await getCommerceIdFromEmail(db, invoice.customer_email);
         }
-        if (!commerceId) break;
+        if (!commerceId || (subscription && await isReplaced(db, 'commerces', commerceId, subscription.id))) break;
 
         await saveCommerce(db, commerceId, {
           billing_status: 'past_due',

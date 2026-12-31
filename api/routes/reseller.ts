@@ -25,6 +25,7 @@ import {
   normalizeResellerPlan,
   publicResellerUrl,
   resellerPlanToCommercePlan,
+  cancelResellerSubscription,
   resumeResellerMerchant,
   suspendResellerMerchant,
 } from '../services/reseller';
@@ -736,8 +737,7 @@ resellerRoutes.post('/merchants/:id/cancel', async (c) => {
       return c.json({ ok: true });
     }
     if (merchant.stripe_subscription_id) {
-      const stripe = getStripe();
-      await stripe.subscriptions.cancel(merchant.stripe_subscription_id);
+      await cancelResellerSubscription(merchant.stripe_subscription_id);
     }
     const { error } = await db.from('reseller_merchants').update({
       subscription_status: 'cancelled',

@@ -23,6 +23,7 @@ import {
 import { sendWidgetOtpSms } from '../services/widget-sms';
 import { resolveCommerceAccess } from '../utils/commerce-access';
 import { hmacIdentifier, maskPhone, normalizeOrigin, normalizePhoneE164 } from '../utils/phone';
+import { clientIp } from '../middleware/rate-limit';
 import { createServiceClient } from '../../src/lib/supabase';
 
 export const widgetRoutes = new Hono<ApiEnv>();
@@ -80,9 +81,7 @@ function getOrigin(c: Context): string | null {
 }
 
 function getRequestIp(c: Context): string {
-  return (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim()
-    || c.req.header('x-real-ip')
-    || 'unknown';
+  return clientIp(c);
 }
 
 function withWidgetCors(c: Context, origin: string | null) {

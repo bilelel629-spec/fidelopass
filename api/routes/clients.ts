@@ -5,7 +5,7 @@ import { randomBytes } from 'crypto';
 import { createServiceClient } from '../../src/lib/supabase';
 import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
-import { allowAttempt, rateLimit, recordFailure } from '../middleware/rate-limit';
+import { allowAttempt, clientIp, rateLimit, recordFailure } from '../middleware/rate-limit';
 import { getPlanLimits } from './commerces';
 import { pushApplePassUpdate } from '../services/apple-wallet';
 import { updateGooglePassObject } from '../services/google-wallet';
@@ -28,9 +28,12 @@ function generateWalletCode() {
   return `FID-${randomBytes(5).toString('hex').slice(0, 8).toUpperCase()}`;
 }
 
-/** Prénom comparable : sans accents, sans majuscules, premier mot seulement. */
-function firstNameKey(nom: unknown): string {
-  return String(nom ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase().split(/\s+/)[0] ?? '';
+/** Même personne : ordre, accents, majuscules, tirets et nom de famille en plus ou en moins sont acceptés. */
+function sameName(given: unknown, saved: unknown): boolean {
+  const [a, b] = [given, saved].map((nom) => String(nom ?? '').normalize('NFD').replace(/\p{M}/gu, '')
+    .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  if (!a.length || !b.length) return false;
+  return a.join('') === b.join('') || a.every((word) => b.includes(word)) || b.every((word) => a.includes(word));
 }
 
 /** Ce que la page publique a le droit de recevoir : ni téléphone, ni e-mail, ni date de naissance, ni jeton. */
@@ -287,13 +290,19 @@ clientsRoutes.post('/', rateLimit(20, 60_000), async (c) => {
 
   // Le numéro seul ne prouve pas l'identité : on ne montre rien et on ne modifie jamais la fiche existante.
   if (existingClient) {
-    const attemptKey = `client-recovery:${existingClient.id}`;
-    const sameName = firstNameKey(parsed.data.nom) !== '' && firstNameKey(parsed.data.nom) === firstNameKey(existingClient.nom);
+    // Peu d'essais par connexion, pour qu'un tiers ne puisse pas facilement bloquer le vrai client ;
+    // un plafond par fiche arrête aussi les essais répartis sur plusieurs connexions.
+    const visitorKey = `client-recovery:${existingClient.id}:${clientIp(c)}`;
+    const cardKey = `client-recovery:${existingClient.id}`;
+    if (!allowAttempt(visitorKey, 5) || !allowAttempt(cardKey, 50)) {
+      return c.json({ error: 'Trop d’essais pour ce numéro. Réessayez plus tard.', code: 'TOO_MANY_ATTEMPTS' }, 429);
+    }
     const sameBirthdate = !existingClient.date_naissance || existingClient.date_naissance === parsed.data.date_naissance;
-    if (!allowAttempt(attemptKey, 5) || !sameName || !sameBirthdate) {
-      recordFailure(attemptKey, 60 * 60_000);
+    if (!sameName(parsed.data.nom, existingClient.nom) || !sameBirthdate) {
+      recordFailure(visitorKey, 60 * 60_000);
+      recordFailure(cardKey, 24 * 60 * 60_000);
       return c.json({
-        error: 'Ce numéro a déjà une carte ici. Pour la retrouver, indiquez le même prénom et la même date de naissance qu’à votre inscription, ou demandez au commerce.',
+        error: 'Ce numéro a déjà une carte ici. Pour la retrouver, indiquez le même prénom et la même date de naissance qu’à votre inscription.',
         code: 'CLIENT_EXISTS',
       }, 409);
     }

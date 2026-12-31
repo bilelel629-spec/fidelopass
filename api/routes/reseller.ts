@@ -12,6 +12,7 @@ import {
   createOrInviteMerchantUser,
   EXISTING_ACCOUNT_MESSAGE,
   findUserIdByEmail,
+  isUnusedResellerAccount,
   createResellerStripePrice,
   ensureDefaultResellerPublicPrices,
   ensureMerchantCommerce,
@@ -429,7 +430,8 @@ resellerRoutes.post('/merchants', async (c) => {
   }
   const db = createServiceClient();
   try {
-    if (await findUserIdByEmail(db, parsed.data.email)) return c.json({ error: EXISTING_ACCOUNT_MESSAGE }, 409);
+    const existingUserId = await findUserIdByEmail(db, parsed.data.email);
+    if (existingUserId && !await isUnusedResellerAccount(db, existingUserId)) return c.json({ error: EXISTING_ACCOUNT_MESSAGE }, 409);
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : 'Vérification impossible.' }, 503);
   }

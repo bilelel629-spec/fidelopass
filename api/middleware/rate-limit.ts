@@ -16,18 +16,23 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 /**
+ * Adresse du visiteur. Railway fournit X-Real-IP ; le début de X-Forwarded-For peut être
+ * écrit par l'appelant : il ne sert qu'en local, quand X-Real-IP est absent.
+ */
+export function clientIp(c: Context): string {
+  return c.req.header('x-real-ip')?.trim()
+    || (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim()
+    || 'unknown';
+}
+
+/**
  * Middleware de rate limiting par IP.
  * @param limit  Nombre max de requêtes dans la fenêtre
  * @param windowMs  Durée de la fenêtre en ms
  */
 export function rateLimit(limit: number, windowMs: number) {
   return async (c: Context, next: Next) => {
-    const ip =
-      (c.req.header('x-forwarded-for') ?? '').split(',')[0].trim() ||
-      c.req.header('x-real-ip') ||
-      'unknown';
-
-    const key = `${ip}:${c.req.method}:${c.req.path}`;
+    const key = `${clientIp(c)}:${c.req.method}:${c.req.path}`;
     const now = Date.now();
     const entry = store.get(key);
 
@@ -46,7 +51,7 @@ export function rateLimit(limit: number, windowMs: number) {
   };
 }
 
-/** Compte les échecs par sujet (et non par adresse IP) : vrai tant que la limite n'est pas dépassée. */
+/** Compte les échecs par sujet : vrai tant que la limite n'est pas dépassée. */
 export function allowAttempt(key: string, limit: number): boolean {
   const entry = store.get(key);
   return !entry || Date.now() > entry.resetAt || entry.count < limit;

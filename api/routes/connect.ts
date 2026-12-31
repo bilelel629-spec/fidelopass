@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { ApiEnv } from '../types';
+import { clientIp } from '../middleware/rate-limit';
 import { createServiceClient } from '../../src/lib/supabase';
 import { authMiddleware } from '../middleware/auth';
 import { paidMiddleware } from '../middleware/paid';
@@ -170,7 +171,7 @@ const claimAttempts = new Map<string, { count: number; resetAt: number }>();
 function tooManyClaims(c: Context) {
   const now = Date.now();
   if (claimAttempts.size > 5000) claimAttempts.clear();
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const ip = clientIp(c);
   const entry = claimAttempts.get(ip);
   if (!entry || entry.resetAt < now) {
     claimAttempts.set(ip, { count: 1, resetAt: now + 60_000 });

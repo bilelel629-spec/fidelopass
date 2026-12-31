@@ -554,7 +554,12 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     const payload = await res.json().catch(() => null);
     if (!res.ok) {
       if (payload?.code === 'EMAIL_ALREADY_CONFIRMED') {
-        throw new Error('Cette adresse a déjà un compte. Connectez-vous, ou utilisez une autre adresse.');
+        // Compte existant : le mot de passe saisi sert à se connecter ici, sans quitter l'inscription.
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error || !data.session) {
+          throw new Error('Cette adresse a déjà un compte. Entrez son mot de passe, ou passez par « Mot de passe oublié » sur la page de connexion.');
+        }
+        return data.session;
       }
       throw new Error(payload?.error ?? 'Impossible d’envoyer le code de vérification.');
     }
@@ -572,7 +577,8 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     const btn = document.getElementById('auth-email-btn');
     btn.disabled = true; btn.textContent = 'Envoi du code...';
     try {
-      await requestOtpCode(email, password);
+      const existingSession = await requestOtpCode(email, password);
+      if (existingSession) { onAuthenticated(existingSession); return; }
       pendingAuthEmail = email;
       pendingAuthPassword = password;
       document.getElementById('otp-email-display').textContent = email;

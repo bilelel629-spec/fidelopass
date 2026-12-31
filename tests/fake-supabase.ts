@@ -32,7 +32,8 @@ export async function fakeSupabase(tables: Record<string, Row[]>, users: Row[], 
     const table = url.pathname.replace('/rest/v1/', '');
     let rows: Row[];
     if (method === 'POST') {
-      rows = [body].flat().map((row: Row) => ({ id: `new-${table}`, ...row }));
+      rows = [body].flat().map((row: Row) => ({ id: `new-${table}-${writes.length}`, ...row }));
+      (tables[table] ??= []).push(...rows);
     } else {
       rows = (tables[table] ?? []).filter((row) => [...url.searchParams].every(([key, value]) =>
         !value.startsWith('eq.') || String(row[key]) === value.slice(3)));

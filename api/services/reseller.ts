@@ -348,14 +348,26 @@ export async function findUserIdByEmail(
 export const EXISTING_ACCOUNT_MESSAGE =
   'Un compte Fidelopass existe déjà avec cette adresse. Ce commerçant doit se connecter lui-même depuis votre lien public.';
 
-/** Un compte existant n'est jamais repris : seul son propriétaire connecté peut le rattacher à un revendeur. */
+/** Compte créé par un revendeur, sur lequel personne ne s'est encore jamais connecté. */
+export async function isUnusedResellerAccount(db: ReturnType<typeof createServiceClient>, userId: string) {
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error || !data.user) throw new Error('Impossible de vérifier ce compte pour le moment. Réessayez.');
+  return !data.user.last_sign_in_at
+    && ['reseller', 'reseller_invitation'].includes(String(data.user.user_metadata?.source ?? ''));
+}
+
+/** Un compte déjà utilisé n'est jamais repris : seul son propriétaire connecté peut le rattacher à un revendeur. */
 export async function createOrInviteMerchantUser(
   db: ReturnType<typeof createServiceClient>,
   email: string,
   commerceName: string,
   mode: 'direct' | 'invite',
 ) {
-  if (await findUserIdByEmail(db, email)) throw new Error(EXISTING_ACCOUNT_MESSAGE);
+  const existingUserId = await findUserIdByEmail(db, email);
+  if (existingUserId) {
+    if (await isUnusedResellerAccount(db, existingUserId)) return { userId: existingUserId, created: false };
+    throw new Error(EXISTING_ACCOUNT_MESSAGE);
+  }
 
   if (mode === 'invite') {
     const redirectTo = `${(process.env.PUBLIC_SITE_URL ?? 'https://www.fidelopass.com').replace(/\/$/, '')}/login`;

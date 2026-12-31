@@ -116,3 +116,12 @@ test('si la recherche de compte échoue, le revendeur ne peut rien créer', asyn
   assert.equal(response.status, 503);
   assert.deepEqual(fake.writes, []);
 });
+
+test('un commerçant jamais activé peut être ajouté à nouveau par un revendeur', async () => {
+  const response = await app.request('/reseller/merchants', json({
+    commerce_name: 'Nouveau', email: 'fresh@example.test', plan: 'starter', price_cents: 9900, payment_mode: 'cash', creation_mode: 'direct', activate_now: false,
+  }, { Authorization: 'Bearer token-reseller' }));
+  assert.ok(response.ok, await response.clone().text());
+  assert.deepEqual(fake.writes.filter((write) => write.path.startsWith('/auth/')), []);
+  assert.equal(fake.writes.filter((write) => write.path === '/rest/v1/commerces').length > 0, true);
+});

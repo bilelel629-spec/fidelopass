@@ -28,7 +28,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       <a id="starter-main" href="/dashboard/carte" class="btn-primary px-5 py-3 text-center text-sm"></a>
       <a id="starter-second" href="/dashboard/assistant-carte" class="btn-secondary px-5 py-3 text-center text-sm"></a>
     </div>
-    <ol class="mt-5 grid gap-3 sm:grid-cols-3">
+    <ol id="starter-steps" class="mt-5 grid gap-3 sm:grid-cols-3">
       <li><a id="starter-step-card" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
       <li><a id="starter-step-client" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
       <li><a id="starter-step-scan" class="block rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"></a></li>
@@ -560,8 +560,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       else el.removeAttribute('href');
     };
     step('starter-step-card', !noCard, '1. Créer ma carte', 'Carte créée', '/dashboard/carte');
-    step('starter-step-client', noScan, '2. Poser l’affiche au comptoir', 'Premier client inscrit', noCard ? null : poster);
-    step('starter-step-scan', false, '3. Scanner mon premier client', '', noCard ? null : scanner);
+    // Un commerce déjà lancé peut revoir ce panneau quand son designer lui propose une carte.
+    const hasClient = (starter.clients ?? 0) > 0;
+    document.getElementById('starter-steps')!.classList.toggle('hidden', !noCard && hasClient && starter.scanned === true);
+    step('starter-step-client', hasClient, '2. Poser l’affiche au comptoir', 'Premier client inscrit', noCard ? null : poster);
+    step('starter-step-scan', starter.scanned === true, '3. Scanner mon premier client', 'Premier passage enregistré', noCard ? null : scanner);
   }
 
   async function loadDesignerStatus() {

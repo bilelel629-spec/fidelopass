@@ -1518,6 +1518,7 @@ const apiBase = (
     format: 'a4',
     logo: '',
     logoData: '',
+    logoRatio: 1,
     commerce: 'Votre commerce',
     title: initialPreset.title,
     subtitle: 'Elle s’ajoute à votre téléphone, sans application',
@@ -1656,6 +1657,16 @@ const apiBase = (
     }
   }
 
+  function imageRatio(source) {
+    if (!source) return Promise.resolve(1);
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1);
+      image.onerror = () => resolve(1);
+      image.src = source;
+    });
+  }
+
   async function hydratePosterAssets() {
     const token = ++assetHydrationToken;
     const [logoData, imageData] = await Promise.all([
@@ -1664,6 +1675,8 @@ const apiBase = (
     ]);
     if (token !== assetHydrationToken) return;
     state.logoData = logoData;
+    state.logoRatio = await imageRatio(logoData);
+    if (token !== assetHydrationToken) return;
     state.imageData = imageData;
     renderPosterPreview();
   }
@@ -1754,29 +1767,43 @@ const apiBase = (
     const titleFont = escapeXml(posterFont(state.titleFontFamily));
     const fit = (text, max, width) => Math.min(max, Math.floor(width / (Math.max(1, text.length) * 0.6)));
     const line = (text, y, size, fill, family, weight = 800) => `<text x="620" y="${y}" text-anchor="middle" fill="${fill}" font-family="${family}" font-size="${size}" font-weight="${weight}">${escapeXml(text)}</text>`;
-    const reward = state.goal ? `${state.goal} = ${state.reward}` : state.reward;
-    const rewardLines = wrapText(reward, 40, 2);
-    const rewardSize = Math.min(...rewardLines.map((text) => fit(text, rewardLines.length > 1 ? 40 : 52, 980)));
-    const rewardHeight = rewardLines.length > 1 ? 136 : 104;
+    // Une ligne par palier. Le texte rétrécit jusqu'à tenir : une récompense n'est jamais coupée.
+    const rewards = state.goal ? [`${state.goal} = ${state.reward}`] : state.reward.split(' · ');
+    let rewardSize = 54;
+    let rewardLines = [];
+    do {
+      rewardSize -= 2;
+      rewardLines = rewards.flatMap((text) => wrapText(text, Math.floor(980 / (rewardSize * 0.6)), 99));
+    } while (rewardSize > 14 && rewardLines.length > 1 && rewardLines.length * rewardSize * 1.25 > (rewardLines.length > 2 ? 230 : 100));
+    const rewardStep = rewardSize * 1.25;
+    const rewardHeight = Math.max(104, rewardLines.length * rewardStep + 44);
+    const qrTop = Math.max(860, 686 + rewardHeight + 28);
+    const qrSize = Math.min(580, 1476 - qrTop);
+    // Le logo est montré en entier, sur la couleur de la carte comme dans le téléphone.
+    const logoWidth = Math.round(Math.min(620, Math.max(176, 176 * state.logoRatio)));
+    const logoLeft = 620 - logoWidth / 2;
     const contact = [state.phone, state.instagram, state.address].filter(Boolean).join('  ·  ');
     const subtitleLines = wrapText(state.subtitle, 58, 2);
     return `
       <defs>
         <clipPath id="bandeau"><rect width="1240" height="370"/></clipPath>
-        <clipPath id="logoRond"><circle cx="620" cy="370" r="88"/></clipPath>
+        <clipPath id="logoCadre"><rect x="${logoLeft}" y="282" width="${logoWidth}" height="176" rx="32"/></clipPath>
       </defs>
       <rect width="1240" height="1754" fill="${state.primary}"/>
       <rect width="1240" height="370" fill="${state.secondary}"/>
       ${state.imageData ? `<image href="${state.imageData}" width="1240" height="407" y="-18" preserveAspectRatio="xMidYMid slice" clip-path="url(#bandeau)"/>` : ''}
-      <circle cx="620" cy="370" r="100" fill="${state.primary}"/>
-      <circle cx="620" cy="370" r="88" fill="${state.logoData ? '#ffffff' : state.secondary}"/>
-      ${state.logoData ? `<image href="${state.logoData}" x="532" y="282" width="176" height="176" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoRond)"/>` : line(initials(state.commerce), 394, 68, readableOn(state.secondary), titleFont, 900)}
+      ${state.logoData
+        ? `<rect x="${logoLeft - 20}" y="262" width="${logoWidth + 40}" height="216" rx="48" fill="${state.primary}"/>
+          <image href="${state.logoData}" x="${logoLeft}" y="282" width="${logoWidth}" height="176" preserveAspectRatio="xMidYMid meet" clip-path="url(#logoCadre)"/>`
+        : `<circle cx="620" cy="370" r="100" fill="${state.primary}"/>
+          <circle cx="620" cy="370" r="88" fill="${state.secondary}"/>
+          ${line(initials(state.commerce), 394, 68, readableOn(state.secondary), titleFont, 900)}`}
       ${line(state.commerce, 540, fit(state.commerce, 54, 1080), state.text, font, 700)}
       ${line(state.title, 640, fit(state.title, 88, 1100), state.titleColor, titleFont, 900)}
-      <rect x="90" y="686" width="1060" height="${rewardHeight}" rx="${rewardHeight / 2}" fill="${state.secondary}"/>
-      ${rewardLines.map((text, index) => line(text, (rewardLines.length > 1 ? 741 : 756) + index * 50, rewardSize, readableOn(state.secondary), titleFont, 900)).join('')}
-      <rect x="330" y="${860 + (rewardLines.length > 1 ? 14 : 0)}" width="580" height="580" rx="48" fill="#ffffff" stroke="${hexToRgba(state.text, 0.16)}" stroke-width="3"/>
-      ${state.qrData ? `<image href="${state.qrData}" x="360" y="${890 + (rewardLines.length > 1 ? 14 : 0)}" width="520" height="520"/>` : ''}
+      <rect x="90" y="686" width="1060" height="${rewardHeight}" rx="52" fill="${state.secondary}"/>
+      ${rewardLines.map((text, index) => line(text, 686 + rewardHeight / 2 + (index - (rewardLines.length - 1) / 2) * rewardStep + rewardSize * 0.35, rewardSize, readableOn(state.secondary), titleFont, 900)).join('')}
+      <rect x="${620 - qrSize / 2}" y="${qrTop}" width="${qrSize}" height="${qrSize}" rx="48" fill="#ffffff" stroke="${hexToRgba(state.text, 0.16)}" stroke-width="3"/>
+      ${state.qrData ? `<image href="${state.qrData}" x="${650 - qrSize / 2}" y="${qrTop + 30}" width="${qrSize - 60}" height="${qrSize - 60}"/>` : ''}
       ${line('Scannez avec l’appareil photo', 1528, 48, state.text, titleFont, 900)}
       ${subtitleLines.map((text, index) => line(text, 1584 + index * 42, 34, state.text, font, 500)).join('')}
       ${contact ? line(contact, 1680, fit(contact, 28, 1080), state.text, font, 500) : ''}
@@ -1816,7 +1843,7 @@ const apiBase = (
       <circle cx="120" cy="1260" r="235" fill="${hexToRgba(state.secondary, 0.13)}"/>
       <rect x="0" y="0" width="1240" height="250" fill="${soft}" opacity="0.38"/>
       <rect x="80" y="86" width="118" height="118" rx="28" fill="${hexToRgba(state.text, 0.11)}" stroke="${hexToRgba(state.text, 0.24)}"/>
-      ${logo ? `<image href="${logo}" x="80" y="86" width="118" height="118" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoClip)"/>` : `<text x="139" y="164" text-anchor="middle" fill="${state.text}" font-family="${escapeXml(readableFont(state.titleFontFamily))}" font-size="54" font-weight="900">${escapeXml((state.commerce || 'F').charAt(0).toUpperCase())}</text>`}
+      ${logo ? `<image href="${logo}" x="80" y="86" width="118" height="118" preserveAspectRatio="xMidYMid meet" clip-path="url(#logoClip)"/>` : `<text x="139" y="164" text-anchor="middle" fill="${state.text}" font-family="${escapeXml(readableFont(state.titleFontFamily))}" font-size="54" font-weight="900">${escapeXml((state.commerce || 'F').charAt(0).toUpperCase())}</text>`}
       <text x="230" y="118" fill="${muted}" font-family="${escapeXml(readableFont(state.fontFamily))}" font-size="23" font-weight="900" letter-spacing="8">CARTE FIDÉLITÉ WALLET</text>
       ${svgTextLines(commerceLines, 230, 177, { size: 50, weight: 950, fill: state.titleColor, family: state.titleFontFamily })}
       <rect x="910" y="92" width="246" height="92" rx="46" fill="${hexToRgba(state.text, 0.12)}" stroke="${hexToRgba(state.text, 0.22)}"/>
@@ -2071,8 +2098,8 @@ const apiBase = (
     const reader = new FileReader();
     reader.onload = () => {
       state.logo = String(reader.result || '');
-      state.logoData = state.logo;
       applyCreator();
+      hydratePosterAssets();
     };
     reader.readAsDataURL(file);
   });

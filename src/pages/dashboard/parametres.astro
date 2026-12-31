@@ -771,6 +771,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       body: JSON.stringify(target),
     });
     const payload = await res.json().catch(() => null);
+    if (payload?.code === 'PAYMENT_REQUIRED' && payload.payment_url
+      && window.confirm(`${payload.error}\n\nOuvrir la page de paiement sécurisée pour terminer le changement ?`)) {
+      window.location.assign(payload.payment_url);
+      return;
+    }
     if (!res.ok) throw new Error(payload?.error ?? 'Impossible de changer de plan.');
     await loadPlansControls();
     setPlansFeedback('Plan mis à jour. La facturation Stripe a été synchronisée.');

@@ -115,8 +115,25 @@ billingRoutes.post('/change-plan', async (c) => {
       return c.json({ error: `Le tarif ${currentCurrency.toUpperCase()} demandé n'est pas configuré.` }, 503);
     }
     const usablePriceId = await resolveUsablePriceId(stripe, targetSlot, requestedPriceId, priceIds);
-    const updatedSubscription = await stripe.subscriptions.update(commerce.stripe_subscription_id, {
+    // Stripe refuse les informations annexes (metadata) dans une demande qui peut attendre un paiement :
+    // d'abord le tarif, puis le reste une fois le changement appliqué.
+    let updatedSubscription = await stripe.subscriptions.update(commerce.stripe_subscription_id, {
       items: [{ id: subscriptionItemId, price: usablePriceId, quantity: 1 }],
+      payment_behavior: 'pending_if_incomplete',
+      proration_behavior: 'create_prorations',
+      expand: ['latest_invoice'],
+    });
+
+    if (updatedSubscription.pending_update) {
+      const invoice = updatedSubscription.latest_invoice;
+      return c.json({
+        error: "Le paiement n'a pas abouti : votre forfait reste inchangé pour le moment.",
+        code: 'PAYMENT_REQUIRED',
+        payment_url: typeof invoice === 'object' ? invoice?.hosted_invoice_url ?? null : null,
+      }, 402);
+    }
+
+    updatedSubscription = await stripe.subscriptions.update(commerce.stripe_subscription_id, {
       metadata: {
         ...subscription.metadata,
         selected_plan: targetPlan,
@@ -124,12 +141,16 @@ billingRoutes.post('/change-plan', async (c) => {
         billing_interval: resolveBillingIntervalFromSlot(targetSlot) ?? '',
         billing_currency: currentCurrency,
       },
-      payment_behavior: 'pending_if_incomplete',
-      proration_behavior: 'create_prorations',
+    }).catch((error) => {
+      // Le tarif est déjà changé : le forfait se déduit du tarif, même sans ces informations.
+      console.error('[billing] change-plan metadata:', error instanceof Error ? error.message : error);
+      return updatedSubscription;
     });
 
     const { updates } = buildSubscriptionBillingUpdate(updatedSubscription, catalog);
-    await db.from('commerces').update(updates).eq('id', commerce.id);
+    const { error: saveError } = await db.from('commerces').update(updates).eq('id', commerce.id);
+    // Stripe a déjà changé le tarif ; son message mettra aussi la fiche à jour.
+    if (saveError) console.error('[billing] change-plan save:', saveError.message);
 
     return c.json({
       data: {

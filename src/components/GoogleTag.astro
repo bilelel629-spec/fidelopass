@@ -1,21 +1,93 @@
 ---
+// Suivi publicitaire Google Ads : jamais sans l'accord du visiteur (voir SuiviConsentement.astro).
+// Mesure uniquement si une publicité mène à une inscription ou un achat ; pas de publicité personnalisée.
+interface Props {
+  /** Espaces privés : Google n'est contacté qu'au retour d'un paiement réussi. */
+  achatSeulement?: boolean;
+}
+const { achatSeulement = false } = Astro.props;
 ---
-<script is:inline>
-  if (!/\bFidelopassMerchant\//i.test(navigator.userAgent)) {
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { window.dataLayer.push(arguments); };
-    window.gtag('js', new Date());
-    // L'identifiant de paiement reste privé : il n'est jamais transmis à Google.
-    const pageUrl = new URL(window.location.href);
-    if (pageUrl.searchParams.has('session_id')) {
-      pageUrl.searchParams.delete('session_id');
-      window.gtag('set', { page_location: pageUrl.href });
-    }
-    window.gtag('config', 'AW-18226371029');
+<script is:inline define:vars={{ achatSeulement }}>
+  (function () {
+    const CLE = 'fp_suivi_pub';
+    const COMPTE = 'AW-18226371029';
+    const DUREE = 1000 * 60 * 60 * 24 * 182; // le choix est redemandé après six mois
 
-    const googleTag = document.createElement('script');
-    googleTag.async = true;
-    googleTag.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18226371029';
-    document.head.append(googleTag);
-  }
+    function lireChoix() {
+      try {
+        const memo = JSON.parse(localStorage.getItem(CLE) || 'null');
+        return memo && Date.now() - memo.date < DUREE ? memo.choix : null;
+      } catch { return null; }
+    }
+
+    // Retour d'un paiement Stripe réussi, jamais une navigation normale.
+    const params = new URLSearchParams(location.search);
+    const sessionId = params.get('session_id') || '';
+    const paye = params.get('checkout') === 'success'
+      || (params.get('tour') === '1' && document.referrer.includes('stripe.com'))
+      || (location.pathname.startsWith('/r/success') && Boolean(sessionId));
+
+    // Google ne reçoit que l'adresse de la page et l'origine de la publicité : aucun identifiant de paiement ou de fiche.
+    function adressePropre() {
+      const url = new URL(achatSeulement ? '/' + location.pathname.split('/')[1] : location.pathname, location.origin);
+      for (const nom of ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+        if (params.has(nom)) url.searchParams.set(nom, params.get(nom));
+      }
+      return url.href;
+    }
+
+    let demarre = false;
+    function demarrer() {
+      if (demarre || /\bFidelopassMerchant\//i.test(navigator.userAgent) || (achatSeulement && !paye)) return;
+      demarre = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('consent', 'default', {
+        ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'denied', analytics_storage: 'denied',
+      });
+      window.gtag('js', new Date());
+      window.gtag('set', { page_location: adressePropre(), page_referrer: document.referrer.split(/[?#]/)[0] });
+      window.gtag('config', COMPTE);
+
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${COMPTE}`;
+      document.head.append(script);
+
+      if (!paye) return;
+      try {
+        const cle = `fp_conv_achat:${location.pathname}:${sessionId || params.get('checkout') || 'sub'}`;
+        if (sessionStorage.getItem(cle)) return;
+        sessionStorage.setItem(cle, '1');
+      } catch { /* au pire, Google déduplique avec transaction_id */ }
+      window.gtag('event', 'conversion', {
+        send_to: `${COMPTE}/WwjpCO_dwrwcENWzgfND`,
+        transaction_id: sessionId.slice(-16),
+      });
+    }
+
+    function effacerCookies() {
+      const domaine = location.hostname.split('.').slice(-2).join('.');
+      for (const cookie of document.cookie.split(';')) {
+        const nom = cookie.split('=')[0].trim();
+        if (!/^_(gcl|gac|ga)/.test(nom)) continue;
+        for (const suffixe of ['', `; Domain=${location.hostname}`, `; Domain=.${domaine}`]) {
+          document.cookie = `${nom}=; Path=/; Max-Age=0${suffixe}`;
+        }
+      }
+    }
+
+    window.fpSuivi = {
+      choix: lireChoix,
+      choisir(choix) {
+        try { localStorage.setItem(CLE, JSON.stringify({ choix, date: Date.now() })); } catch { /* choix valable sur cette page */ }
+        if (choix === 'oui') { demarrer(); return; }
+        effacerCookies();
+        if (demarre) location.reload();
+      },
+    };
+    if (lireChoix() === 'oui') demarrer();
+    // Cookies posés avant l'arrivée du bandeau, sans accord.
+    else effacerCookies();
+  })();
 </script>

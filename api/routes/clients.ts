@@ -738,3 +738,23 @@ async function saveWebPushSubscription(c: any) {
 
 /** PATCH /api/clients/:id/web-push — Enregistre l'abonnement Web Push natif */
 clientsRoutes.patch('/:id/web-push', saveWebPushSubscription);
+
+/** DELETE /api/clients/:id/web-push — Le client ne veut plus de notifications, sur aucun de ses appareils */
+clientsRoutes.delete('/:id/web-push', async (c) => {
+  const clientId = c.req.param('id');
+  const parsed = z.object({ endpoint: z.string().url().max(2048) }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Abonnement push invalide' }, 400);
+
+  const db = createServiceClient();
+  // L'adresse secrète de l'appareil prouve que la demande vient bien de ce client.
+  const { data: known, error } = await db.from('web_push_subscriptions')
+    .select('id').eq('client_id', clientId).eq('endpoint', parsed.data.endpoint).maybeSingle();
+  if (error) return c.json({ error: 'Erreur lors de la vérification' }, 500);
+  if (!known) return c.json({ error: 'Abonnement introuvable' }, 404);
+
+  const { error: disableError } = await db.from('web_push_subscriptions')
+    .update({ enabled: false, updated_at: new Date().toISOString() }).eq('client_id', clientId);
+  const { error: clientError } = await db.from('clients').update({ push_enabled: false }).eq('id', clientId);
+  if (disableError || clientError) return c.json({ error: 'Erreur lors de la désactivation' }, 500);
+  return c.json({ ok: true });
+});

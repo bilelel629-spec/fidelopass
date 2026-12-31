@@ -79,8 +79,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
 
       <!-- Formulaire -->
       <div class="card p-5 mb-4">
-        <p class="text-white font-semibold mb-1">Créer votre carte de fidélité</p>
-        <p id="client-welcome-message" class="text-slate-400 text-xs mb-4">Bienvenue, créez votre carte fidélité en 10 secondes.</p>
+        <p class="text-slate-900 font-semibold mb-1">Créer votre carte de fidélité</p>
+        <p id="client-welcome-message" class="text-slate-600 text-xs mb-4">Bienvenue, créez votre carte fidélité en 10 secondes.</p>
 
         <div class="flex flex-col gap-3">
           <div>
@@ -101,6 +101,10 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
           <div
             id="consent-box"
             class="flex items-start gap-3 cursor-pointer rounded-xl border-2 p-3 transition-all mt-1"
+            role="checkbox"
+            aria-checked="false"
+            aria-label="Recevoir des notifications push"
+            tabindex="0"
             style="border-color:#334155;background:transparent"
           >
             <div class="shrink-0 mt-0.5">
@@ -115,20 +119,20 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
               </div>
             </div>
             <div>
-              <p class="text-white text-xs font-medium">Recevoir des notifications push</p>
-              <p class="text-slate-400 text-xs mt-0.5 leading-relaxed">
-                Activé par défaut pour recevoir vos offres, promotions et rappels de fidélité. Désactivable à tout moment.
+              <p class="text-slate-900 text-xs font-medium">Recevoir des notifications push</p>
+              <p id="consent-text" class="text-slate-600 text-xs mt-0.5 leading-relaxed">
+                Facultatif : offres, promotions et rappels de fidélité de ce commerce. Désactivable à tout moment.
               </p>
             </div>
           </div>
-          <input type="hidden" id="consent-value" value="true" />
+          <input type="hidden" id="consent-value" value="false" />
           <div id="push-helper" class="hidden rounded-xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3">
-            <p id="push-helper-title" class="text-white text-sm font-medium"></p>
-            <p id="push-helper-text" class="text-slate-300 text-xs mt-1 leading-relaxed"></p>
+            <p id="push-helper-title" class="text-slate-900 text-sm font-medium"></p>
+            <p id="push-helper-text" class="text-slate-600 text-xs mt-1 leading-relaxed"></p>
             <button
               id="push-helper-action"
               type="button"
-              class="hidden mt-3 inline-flex items-center justify-center rounded-lg border border-indigo-300/30 bg-white/5 px-4 py-2 text-xs font-medium text-white transition hover:bg-white/10"
+              class="hidden mt-3 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-xs font-medium text-indigo-700 transition hover:bg-indigo-50"
             >
               Activer maintenant
             </button>
@@ -258,12 +262,13 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
   const supportsPushBrowser = 'Notification' in window && 'serviceWorker' in navigator;
   const supportsMarketingWebPush = supportsPushBrowser && !isIos;
 
-  let pushConsent = isPushConfigured && supportsMarketingWebPush;
-  let latestPushStatus = isPushConfigured && supportsMarketingWebPush ? 'pending-auto' : 'disabled';
+  // Jamais coché d'avance : c'est au client de choisir.
+  let pushConsent = false;
+  let latestPushStatus = 'disabled';
   const consentBox = document.getElementById('consent-box');
   const consentCheck = document.getElementById('consent-check');
   const consentIcon = document.getElementById('consent-check-icon');
-  const consentText = consentBox ? consentBox.querySelector('p.text-slate-400') : null;
+  const consentText = document.getElementById('consent-text');
   const pushHelper = document.getElementById('push-helper');
   const pushHelperTitle = document.getElementById('push-helper-title');
   const pushHelperText = document.getElementById('push-helper-text');
@@ -273,6 +278,7 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
     const consentValue = document.getElementById('consent-value');
     if (consentValue) consentValue.value = String(pushConsent);
     if (!consentBox || !consentCheck || !consentIcon) return;
+    consentBox.setAttribute('aria-checked', String(pushConsent));
     if (pushConsent) {
       consentBox.style.cssText = 'border-color:#6366f1;background:rgb(99 102 241/0.1)';
       consentCheck.style.cssText = 'border-color:#6366f1;background:#6366f1;width:20px;height:20px;border-radius:4px;border-width:2px;display:flex;align-items:center;justify-content:center;transition:all 0.15s';
@@ -338,16 +344,11 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
 
     consentBox.style.opacity = '1';
     consentBox.style.cursor = 'pointer';
-    consentText.textContent = pushConsent
-      ? 'Activé par défaut pour recevoir vos offres, promotions et rappels de fidélité. Désactivable à tout moment.'
-      : 'Désactivé pour cette carte. Vous pourrez les réactiver plus tard.';
+    consentText.textContent = 'Facultatif : offres, promotions et rappels de fidélité de ce commerce. Désactivable à tout moment.';
 
     if (!pushConsent) {
       latestPushStatus = 'disabled';
-      setPushHelper({
-        title: 'Notifications désactivées',
-        text: "Vous pourrez les réactiver plus tard depuis cette page si vous changez d'avis.",
-      });
+      setPushHelper();
       return;
     }
 
@@ -387,11 +388,26 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
     });
   }
 
-  if (!isPushConfigured) {
-    pushConsent = false;
+  async function disablePush(clientId) {
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    const res = await fetch(apiUrl(`/api/clients/${clientId}/web-push`), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    });
+    // 404 : cet appareil ne recevait déjà rien pour cette carte.
+    if (!res.ok && res.status !== 404) throw new Error('Impossible de désactiver les notifications. Réessayez.');
   }
 
-  consentBox?.addEventListener('click', () => {
+  consentBox?.addEventListener('keydown', (event) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    consentBox.click();
+  });
+
+  consentBox?.addEventListener('click', async () => {
     if (!isPushConfigured) {
       showError('Les notifications push ne sont pas encore configurées pour ce site.');
       return;
@@ -403,6 +419,19 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
 
     pushConsent = !pushConsent;
     refreshPushUi();
+    const clientId = walletClient?.id;
+    if (!clientId) return;
+    if (pushConsent) {
+      await maybeActivatePush(clientId, { showFeedback: true, source: 'helper' });
+      return;
+    }
+    try {
+      await disablePush(clientId);
+    } catch (error) {
+      pushConsent = true;
+      refreshPushUi();
+      showError(error.message);
+    }
   });
 
   pushHelperAction?.addEventListener('click', async () => {
@@ -785,6 +814,10 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         date_naissance: remembered.date_naissance || null,
         wallet_code: data.wallet_code,
       };
+      // Un client qui avait déjà dit oui retrouve sa case cochée.
+      if (data.push_enabled && isPushConfigured && supportsMarketingWebPush && Notification.permission === 'granted') {
+        pushConsent = true;
+      }
       refreshPushUi();
       renderClientProgress(data);
       checkShowReviewBlock(data.id);

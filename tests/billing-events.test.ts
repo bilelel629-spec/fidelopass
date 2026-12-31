@@ -56,7 +56,8 @@ async function send(type: string, object: any, id = `evt_${++sequence}`) {
 before(async () => {
   fake = await fakeSupabase(tables, [
     { id: 'user-reseller', email: 'reseller@example.test' }, { id: 'user-admin', email: 'admin@example.test' },
-  ], { 'token-reseller': 'user-reseller', 'token-admin': 'user-admin' });
+    { id: 'user-shop', email: 'shop@example.test' },
+  ], { 'token-reseller': 'user-reseller', 'token-admin': 'user-admin', 'token-shop': 'user-shop' });
   fake.persist = true;
   fake.refuse = refuse;
   process.env.STRIPE_WEBHOOK_SECRET = SECRET;
@@ -66,10 +67,11 @@ before(async () => {
     const params = args.find((arg, index) => index > 1 && arg && typeof arg === 'object' && !Array.isArray(arg)) ?? {};
     return stripeRequest(method, String(path), params);
   };
-  const [{ stripeWebhookRoutes }, { resellerRoutes }, { adminResellerRoutes }] = await Promise.all([
+  const [{ stripeWebhookRoutes }, { resellerRoutes }, { adminResellerRoutes }, { billingRoutes }] = await Promise.all([
     import('../api/routes/stripe-webhook'), import('../api/routes/reseller'), import('../api/routes/admin-resellers'),
+    import('../api/routes/billing'),
   ]);
-  app = new Hono().route('/webhook', stripeWebhookRoutes).route('/reseller', resellerRoutes).route('/admin', adminResellerRoutes) as Hono;
+  app = new Hono().route('/webhook', stripeWebhookRoutes).route('/reseller', resellerRoutes).route('/admin', adminResellerRoutes).route('/billing', billingRoutes) as Hono;
 });
 after(() => fake.close());
 
@@ -101,6 +103,18 @@ function stripeRequest(method: string, path: string, params: any) {
     if (method === 'DELETE') {
       if (sub.status === 'canceled') throw Object.assign(new Error('No such subscription'), { code: 'resource_missing' });
       sub.status = 'canceled';
+    }
+    // Règle de la version de Stripe utilisée par le projet.
+    if (method === 'POST' && params.payment_behavior === 'pending_if_incomplete' && params.metadata) {
+      throw new Error('metadata is not supported with pending_if_incomplete');
+    }
+    if (method === 'POST' && params.items) {
+      if (sub.cardDeclined) sub.pending_update = { subscription_items: params.items };
+      else sub.items.data[0].price = { id: params.items[0].price, currency: 'eur' };
+    }
+    if (method === 'POST' && params.metadata) {
+      if (sub.metadataDown) throw new Error('Stripe ne répond pas');
+      sub.metadata = params.metadata;
     }
     if (method === 'POST' && 'pause_collection' in params) sub.pause_collection = params.pause_collection || null;
     return structuredClone(sub);
@@ -321,4 +335,42 @@ test('suspendre un revendeur et ses clients arrête chaque prélèvement, sans t
   assert.deepEqual(subscriptions.sub_rm.pause_collection, { behavior: 'void' });
   assert.equal(merchant().subscription_status, 'suspended');
   assert.equal(merchant('rm-old').subscription_status, 'cancelled');
+});
+
+const changePlan = () => app.request('/billing/change-plan', json({ plan: 'pro', interval: 'monthly' }, { Authorization: 'Bearer token-shop' }));
+function starter(extra: Row = {}) {
+  process.env.STRIPE_PRICE_ID_STARTER_MENSUEL = 'price_starter_fixture';
+  process.env.STRIPE_PRICE_ID_PRO_MENSUEL = 'price_pro_fixture';
+  Object.assign(shop(), { plan: 'starter', billing_status: 'active', stripe_subscription_id: 'sub_1' });
+  return subscription('sub_1', {
+    metadata: { commerce_id: 'shop', selected_plan: 'starter', billing_commitment: 'monthly-flex' },
+    items: { data: [{ id: 'si', price: { id: 'price_starter_fixture', currency: 'eur' } }] }, ...extra,
+  });
+}
+
+test('un commerçant change de forfait', async () => {
+  const sub = starter();
+  const response = await changePlan();
+  assert.equal(response.status, 200, await response.text());
+  assert.equal(shop().plan, 'pro');
+  assert.equal(shop().stripe_price_id, 'price_pro_fixture');
+  assert.equal(sub.metadata.selected_plan, 'pro');
+  assert.equal(sub.metadata.commerce_id, 'shop');
+});
+
+test('un changement de forfait non payé ne donne pas le nouveau forfait', async () => {
+  const sub = starter({ cardDeclined: true, latest_invoice: { id: 'in_1', hosted_invoice_url: 'https://invoice.stripe.com/fixture' } });
+  const response = await changePlan();
+  assert.equal(response.status, 402);
+  assert.deepEqual([(await response.json()).payment_url, shop().plan, sub.metadata.selected_plan], ['https://invoice.stripe.com/fixture', 'starter', 'starter']);
+  // Payé plus tard : Stripe applique le tarif, mais les notes de l'abonnement sont encore les anciennes.
+  sub.items.data[0].price = { id: 'price_pro_fixture', currency: 'eur' };
+  assert.equal(await send('customer.subscription.updated', { id: 'sub_1' }), 200);
+  assert.equal(shop().plan, 'pro');
+});
+
+test('le nouveau forfait est enregistré même si Stripe tombe en panne à la fin', async () => {
+  starter({ metadataDown: true });
+  assert.equal((await changePlan()).status, 200);
+  assert.equal(shop().plan, 'pro');
 });

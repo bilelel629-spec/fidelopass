@@ -544,10 +544,12 @@ export function buildSubscriptionBillingUpdate(sub: Stripe.Subscription, priceId
   const priceCurrency = normalizeBillingCurrency(sub.items?.data?.[0]?.price?.currency);
   const slot = resolvePriceSlot(priceId, priceIds);
   const planFromMetadata = String(sub.metadata?.selected_plan ?? '').toLowerCase();
-  const plan = planFromMetadata === 'starter' || planFromMetadata === 'pro' || planFromMetadata === 'business'
-    ? planFromMetadata
-    : resolvePlanFromSlot(slot ?? 'scanner');
-  const requested = String(sub.metadata?.billing_commitment ?? '') || (slot ? resolveCommitmentLabelFromSlot(slot) : 'unknown');
+  // Le tarif réellement facturé fait foi ; les informations notées sur l'abonnement servent pour un tarif inconnu.
+  const plan = resolvePlanFromSlot(slot ?? 'scanner')
+    ?? (['starter', 'pro', 'business'].includes(planFromMetadata) ? planFromMetadata as PlanName : null);
+  const noted = String(sub.metadata?.billing_commitment ?? '');
+  const fromSlot = slot ? resolveCommitmentLabelFromSlot(slot) : 'unknown';
+  const requested = fromSlot === 'unknown' || (noted === 'annual-12m-monthly' && fromSlot === 'monthly-flex') ? noted : fromSlot;
   // La base refuse toute autre valeur ; les anciens abonnements annuels portent encore « annual-recurring ».
   const commitment = requested === 'annual-recurring' ? 'annual-12m-once'
     : ['monthly-flex', 'annual-12m-monthly', 'annual-12m-once'].includes(requested) ? requested : 'unknown';

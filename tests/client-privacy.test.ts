@@ -102,3 +102,24 @@ test('la carte publique ne donne ni téléphone ni date de naissance', async () 
   assert.equal(response.status, 200, text);
   assert.doesNotMatch(text, privateWords);
 });
+
+test('un client coupe ses notifications, mais personne ne peut le faire à sa place', async () => {
+  const endpoint = 'https://push.example.test/secret';
+  Object.assign(tables, { web_push_subscriptions: [
+    { id: 'tel', client_id: 'DATE', endpoint, enabled: true }, { id: 'ordi', client_id: 'DATE', endpoint: `${endpoint}-2`, enabled: true },
+    { id: 'autre', client_id: 'NODATE', endpoint: `${endpoint}-3`, enabled: true },
+  ] });
+  const stop = (id: string, body: Row) => app.request(`/clients/${id}/web-push`, { ...json(body), method: 'DELETE' });
+  assert.equal((await stop('DATE', {})).status, 400);
+  assert.equal((await stop('DATE', { endpoint: 'https://push.example.test/devine' })).status, 404);
+  assert.equal((await stop('DATE', { endpoint: `${endpoint}-3` })).status, 404);
+  assert.deepEqual(fake.writes, []);
+
+  fake.persist = true;
+  try {
+    assert.equal((await stop('DATE', { endpoint })).status, 200);
+    const rows = (tables as Record<string, Row[]>).web_push_subscriptions!;
+    assert.deepEqual(rows.map((row) => row.enabled), [false, false, true]);
+    assert.equal(tables.clients.find((row: Row) => row.id === 'DATE')!.push_enabled, false);
+  } finally { fake.persist = false; }
+});

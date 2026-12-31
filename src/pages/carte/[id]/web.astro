@@ -550,8 +550,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         if (Notification.permission === 'granted' && clientData.push_enabled) {
           setPushUi({
             status: 'Notifications activées. Vous recevrez les offres et rappels de ce commerce.',
-            buttonLabel: 'Notifications activées',
-            disabled: true,
+            buttonLabel: pushActivationRunning ? 'Désactivation...' : 'Désactiver les notifications',
+            disabled: pushActivationRunning,
           });
           return;
         }
@@ -630,6 +630,21 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         return { status: silent ? 'refreshed' : 'success' };
       }
 
+      async function disableWebPush() {
+        const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          const res = await fetch(apiUrl(`/api/clients/${encodeURIComponent(clientData.id)}/web-push`), {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: subscription.endpoint }),
+          });
+          // 404 : cet appareil ne recevait déjà rien pour cette carte.
+          if (!res.ok && res.status !== 404) throw new Error('Impossible de désactiver les notifications. Réessayez.');
+        }
+        clientData.push_enabled = false;
+      }
+
       async function maybeRequestPushOnInstalledLaunch() {
         if (
           !clientData?.id
@@ -650,11 +665,8 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         try {
           const result = await registerWebPushToken({ silent: true });
           if (result.status === 'success' || result.status === 'refreshed') {
-            setPushUi({
-              status: 'Notifications activées. Vous recevrez les offres et rappels de ce commerce.',
-              buttonLabel: 'Notifications activées',
-              disabled: true,
-            });
+            pushActivationRunning = false;
+            refreshPushUi();
           } else if (result.status === 'denied') {
             setPushUi({
               status: 'Les notifications sont bloquées dans les réglages du navigateur.',
@@ -936,6 +948,7 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
           isPushConfigured
           && supportsPushApi
           && Notification.permission === 'granted'
+          && clientData.push_enabled
           && (!isIos || isStandalone())
         ) {
           registerWebPushToken({ silent: true }).then(() => {
@@ -993,16 +1006,20 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         }
 
         if (pushActivationRunning) return;
+        const wasEnabled = Notification.permission === 'granted' && Boolean(clientData?.push_enabled);
         pushActivationRunning = true;
         refreshPushUi();
         try {
+          if (wasEnabled) {
+            await disableWebPush();
+            pushActivationRunning = false;
+            refreshPushUi();
+            return;
+          }
           const result = await registerWebPushToken();
           if (result.status === 'success') {
-            setPushUi({
-              status: 'Notifications activées. Vous recevrez les offres et rappels de ce commerce.',
-              buttonLabel: 'Notifications activées',
-              disabled: true,
-            });
+            pushActivationRunning = false;
+            refreshPushUi();
           } else if (result.status === 'denied') {
             setPushUi({
               status: 'Les notifications sont bloquées dans les réglages du navigateur.',

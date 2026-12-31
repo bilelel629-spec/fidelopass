@@ -605,14 +605,16 @@ final class ConnectApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if event.linked == true {
             let isNew = !linked
+            let previousShop = shop
             linked = true
             shop = [event.commerce, event.shop].compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
                 .joined(separator: " · ")
-            if isNew && (page == .link || fromBrowser) {
+            if page == .link || isNew && fromBrowser {
                 pairing.stringValue = ""
                 show(event.message ?? "", success: true)
             }
-            if isNew && [.home, .link].contains(page) { show(.home) }
+            // L'accès peut aussi revenir tout seul, après un refus ou une coupure.
+            if page == .link || page == .home && (isNew || shop != previousShop) { show(.home) }
             // Le navigateur est devant: Connect revient montrer le commerce associé.
             if isNew && fromBrowser { showWindow() }
         } else if event.unlinked == true && linked || event.unlinked == true && page != .link {

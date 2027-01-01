@@ -651,12 +651,23 @@ stripeWebhookRoutes.post('/', async (c) => {
           } else {
             console.log('[stripe-webhook] invoice.payment_succeeded | commerce:', commerceId, '| statut:', comm?.billing_status);
           }
-          if (invoice.billing_reason !== 'subscription_create') {
+          let invoiceDocument: { number: string; pdfUrl: string } | undefined;
+          if (customerId && invoice.amount_paid > 0 && invoice.number && invoice.invoice_pdf && invoice.customer_email) {
+            const customer = await stripe.customers.retrieve(customerId, {}, requestOptions);
+            if (!customer.deleted && customer.metadata.fidelopass_email_invoices === 'true'
+              && customer.email?.toLowerCase() === invoice.customer_email.toLowerCase()
+              && new URL(invoice.invoice_pdf).origin === 'https://pay.stripe.com') {
+              invoiceDocument = { number: invoice.number, pdfUrl: invoice.invoice_pdf };
+            }
+          }
+          if (invoiceDocument || invoice.billing_reason !== 'subscription_create') {
             const contact = await getCommerceBillingContact(db, commerceId, invoice.customer_email ?? null);
-            if (contact.toEmail) {
+            const recipient = invoiceDocument ? invoice.customer_email : contact.toEmail;
+            if (recipient) {
               const invoiceAny = invoice as Stripe.Invoice & { next_payment_attempt?: number | null };
               await notify(sendBillingLifecycleEmail({
-                toEmail: contact.toEmail,
+                toEmail: recipient,
+                invoice: invoiceDocument,
                 commerceName: contact.commerceName,
                 kind: 'payment_succeeded',
                 plan: contact.plan,

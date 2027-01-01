@@ -76,7 +76,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script>
   import { createClient } from '@supabase/supabase-js';
   import { withTimeout } from '../../lib/utils/with-timeout';
-  import { CARDLESS_TRIAL_CODE, resolveTrialOffer, validateTrialOfferBilling } from '../../lib/trial-offer';
+  import { CARDLESS_TRIAL_CODE, firstMonthMessage, resolveTrialOffer, validateTrialOfferBilling } from '../../lib/trial-offer';
 
   const supabase = createClient(
     import.meta.env.PUBLIC_SUPABASE_URL,
@@ -125,7 +125,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         promoMessage.textContent = !offer.requiresPaymentMethod
           ? 'Code DECEMBRE26 appliqué : 1 mois gratuit avec toutes les fonctionnalités du plan choisi, sans carte bancaire. À la fin du mois, choisissez un abonnement et renseignez votre carte bancaire pour continuer. Aucun prélèvement automatique.'
           : offer.firstPaidMonthCents !== null
-          ? 'Code DECEMBRE appliqué : 1 mois d’essai gratuit, puis le premier mois payant à 19,90 €. Aucun prélèvement aujourd’hui. Le tarif mensuel habituel s’applique ensuite. Réduction non cumulable. Résiliez avant la fin de l’essai pour ne pas être facturé.'
+          ? firstMonthMessage(offer.promotionCode, offer.firstPaidMonthCents)
           : `Code appliqué : ${offer.trialMonths} mois d’essai gratuit au total au lieu de 14 jours, avec carte bancaire. Aucun prélèvement aujourd’hui. Puis le tarif du plan choisi s’applique, en mensuel ou en annuel. Résiliez avant la fin de l’essai pour ne pas être facturé.`;
       } else {
         sessionStorage.removeItem(PROMO_STORAGE_KEY);

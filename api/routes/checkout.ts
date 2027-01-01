@@ -28,8 +28,8 @@ import {
   loadPriceIds,
 } from '../services/stripe-billing';
 import { sendWelcomeEmail } from '../services/welcome-email';
-import { CARDLESS_TRIAL_CODE, resolveTrialOffer, validateTrialOfferBilling } from '../../src/lib/trial-offer';
-import { resolveDecemberCoupon } from '../services/december-discount';
+import { CARDLESS_TRIAL_CODE, firstMonthMessage, resolveTrialOffer, validateTrialOfferBilling } from '../../src/lib/trial-offer';
+import { resolveFirstMonthCoupon } from '../services/first-month-discount';
 
 export const checkoutRoutes = new Hono<ApiEnv>();
 
@@ -432,7 +432,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
       sessionParams.custom_text = {
         submit: {
           message: trialOffer.firstPaidMonthCents !== null
-            ? 'DECEMBRE appliqué : 1 mois d’essai gratuit, puis le premier mois payant à 19,90 €. Le tarif mensuel habituel reprend ensuite. Annulez avant la fin de l’essai pour ne pas être facturé.'
+            ? firstMonthMessage(trialOffer.promotionCode, trialOffer.firstPaidMonthCents)
             : `Code ${trialOffer.promotionCode} appliqué : ${trialOffer.trialMonths} mois d’essai gratuit au total, puis facturation au tarif du plan choisi. Annulez avant la fin de l’essai pour ne pas être facturé.`,
         },
       };
@@ -442,7 +442,7 @@ checkoutRoutes.post('/create-session', authMiddleware, async (c) => {
   try {
     if (trialOffer.firstPaidMonthCents !== null) {
       // Stripe Checkout accepts either a pre-applied coupon or promotion-code entry.
-      sessionParams.discounts = [{ coupon: await resolveDecemberCoupon(stripe, resolvedBasePriceId) }];
+      sessionParams.discounts = [{ coupon: await resolveFirstMonthCoupon(stripe, resolvedBasePriceId, trialOffer.promotionCode, trialOffer.firstPaidMonthCents) }];
     }
     const session = await stripe.checkout.sessions.create(sessionParams);
     return c.json({ url: session.url });

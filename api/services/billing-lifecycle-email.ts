@@ -9,6 +9,7 @@ type BillingLifecycleEmailInput = {
   plan?: string | null;
   amountLabel?: string | null;
   nextBillingDate?: string | null;
+  invoice?: { number: string; pdfUrl: string };
 };
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
@@ -61,6 +62,9 @@ function buildHtml(input: BillingLifecycleEmailInput) {
   const safeBody = htmlEscape(body(input));
   const safeAmount = input.amountLabel ? htmlEscape(input.amountLabel) : null;
   const safeNext = input.nextBillingDate ? htmlEscape(input.nextBillingDate) : null;
+  const invoiceLink = input.invoice
+    ? `<p><a href="${htmlEscape(input.invoice.pdfUrl)}">Télécharger la facture FIDELOPASS n° ${htmlEscape(input.invoice.number)} (PDF)</a></p>`
+    : '';
   const ctaLabel = input.kind === 'payment_failed' ? 'Mettre à jour le paiement' : 'Ouvrir mon compte';
 
   return `
@@ -80,6 +84,7 @@ function buildHtml(input: BillingLifecycleEmailInput) {
               ${safeNext ? `<p style="margin:8px 0 0;font-size:14px;color:#0f172a;"><strong>Prochaine échéance :</strong> ${safeNext}</p>` : ''}
             </div>
           ` : ''}
+          ${invoiceLink}
           <a href="${publicSiteUrl}/dashboard/parametres" style="display:inline-block;margin-top:22px;border-radius:14px;background:#2563eb;color:#fff;text-decoration:none;font-weight:800;padding:13px 20px;font-size:15px;">
             ${ctaLabel}
           </a>
@@ -106,6 +111,7 @@ function buildText(input: BillingLifecycleEmailInput) {
     input.amountLabel ? `Montant: ${input.amountLabel}` : '',
     input.nextBillingDate ? `Prochaine échéance: ${input.nextBillingDate}` : '',
     '',
+    input.invoice ? `Facture FIDELOPASS n° ${input.invoice.number} (PDF) : ${input.invoice.pdfUrl}` : '',
     `Mon compte: ${publicSiteUrl}/dashboard/parametres`,
     `Support: ${DEFAULT_CONTACT_EMAIL}`,
   ].filter(Boolean).join('\n');
@@ -132,7 +138,10 @@ export async function sendBillingLifecycleEmail(input: BillingLifecycleEmailInpu
       sender: { email: senderEmail, name: senderName },
       to: [{ email: input.toEmail, name: input.commerceName }],
       replyTo: { email: process.env.BREVO_REPLY_TO_EMAIL || DEFAULT_CONTACT_EMAIL, name: 'Fidelopass' },
-      subject: subject(input.kind),
+      subject: input.invoice ? `Votre facture FIDELOPASS n° ${input.invoice.number}` : subject(input.kind),
+      ...(input.invoice ? {
+        attachment: [{ url: input.invoice.pdfUrl, name: `FIDELOPASS-${input.invoice.number}.pdf` }],
+      } : {}),
       htmlContent: buildHtml(input),
       textContent: buildText(input),
       tags: ['billing', input.kind],

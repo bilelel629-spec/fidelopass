@@ -1,26 +1,26 @@
 import Stripe from 'stripe';
-import { DECEMBER_FIRST_PAID_MONTH_CENTS } from '../../src/lib/trial-offer';
+
 
 /**
  * Apply the one-charge offer to the canonical monthly plan price.
  * The regular price remains on the subscription so renewals and plan
  * identification continue to work normally after the discount expires.
  */
-export async function resolveDecemberCoupon(stripe: Stripe, priceId: string): Promise<string> {
+export async function resolveFirstMonthCoupon(stripe: Stripe, priceId: string, code: string, cents: number): Promise<string> {
   const price = await stripe.prices.retrieve(priceId);
   if (
     price.currency !== 'eur'
     || price.recurring?.interval !== 'month'
     || price.recurring.interval_count !== 1
     || price.unit_amount === null
-    || price.unit_amount <= DECEMBER_FIRST_PAID_MONTH_CENTS
+    || price.unit_amount <= cents
   ) {
-    throw new Error('Ce tarif ne permet pas d’appliquer le code DECEMBRE.');
+    throw new Error(`Ce tarif ne permet pas d’appliquer le code ${code}.`);
   }
 
   const productId = typeof price.product === 'string' ? price.product : price.product.id;
-  const amountOff = price.unit_amount - DECEMBER_FIRST_PAID_MONTH_CENTS;
-  const id = `fidelopass-decembre-first-month-${price.id}-${amountOff}`;
+  const amountOff = price.unit_amount - cents;
+  const id = `fidelopass-${code.toLowerCase()}-first-month-${price.id}-${amountOff}`;
 
   const validate = (coupon: Stripe.Coupon) => {
     if (
@@ -31,7 +31,7 @@ export async function resolveDecemberCoupon(stripe: Stripe, priceId: string): Pr
       || coupon.applies_to?.products.length !== 1
       || coupon.applies_to.products[0] !== productId
     ) {
-      throw new Error('Le coupon Stripe DECEMBRE est indisponible ou mal configuré.');
+      throw new Error(`Le coupon Stripe ${code} est indisponible ou mal configuré.`);
     }
     return coupon.id;
   };
@@ -48,7 +48,7 @@ export async function resolveDecemberCoupon(stripe: Stripe, priceId: string): Pr
   try {
     await stripe.coupons.create({
       id,
-      name: 'DECEMBRE — premier mois à 19,90 €',
+      name: `${code} — premier mois à ${(cents / 100).toFixed(2).replace('.', ',')} €`,
       amount_off: amountOff,
       currency: 'eur',
       duration: 'once',

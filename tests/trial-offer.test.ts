@@ -85,3 +85,13 @@ test('les codes de décembre s’arrêtent le 31 décembre 2026 à minuit, heure
   assert.doesNotThrow(() => resolveTrialOffer('ZERORISQUE', false, midnight));
   assert.doesNotThrow(() => resolveTrialOffer('', false, midnight));
 });
+
+test('JANVIER2027 : un mois calendaire offert puis 19 € sur le premier paiement', () => {
+  const offer = resolveTrialOffer(' janvier2027 ', false, new Date('2027-01-31T12:00:00Z'));
+  assert.equal(offer.firstPaidMonthCents, 1900);
+  assert.equal(offer.requiresPaymentMethod, true);
+  assert.equal(offer.subscriptionData.trial_end, Date.parse('2027-02-28T12:00:00Z') / 1000);
+  assert.throws(() => resolveTrialOffer('JANVIER2027', true), /pas encore bénéficié/);
+  assert.throws(() => validateTrialOfferBilling('JANVIER2027', 'yearly', 'eur'), /mensuels en euros/);
+  assert.throws(() => validateTrialOfferBilling('JANVIER2027', 'monthly', 'chf'), /mensuels en euros/);
+});

@@ -13,73 +13,47 @@ import AppLayout from '../../layouts/AppLayout.astro';
       </a>
       <div class="min-w-0 flex-1 text-center">
         <h1 class="font-display text-base font-bold text-slate-900">Scanner caisse</h1>
-        <p id="scanner-status" class="truncate text-xs text-slate-500">Chargement du scanner...</p>
+        <p id="scanner-status" class="truncate text-sm text-slate-600" role="status">Ouverture de la caméra…</p>
       </div>
       <img src="/favicon.png" alt="Fidelopass" class="h-10 w-10 rounded-xl border border-sky-100 bg-white shadow-sm" />
     </div>
 
     <!-- Zone scanner -->
-    <div class="flex-1 flex flex-col items-center justify-center px-4 pb-5">
-      <div class="relative w-full max-w-sm">
-        <div class="scanner-reader-shell rounded-[2rem] border border-sky-100 bg-white p-3 shadow-[0_32px_70px_-42px_rgba(59,130,246,0.45)]">
-          <div class="scanner-reader-frame relative overflow-hidden rounded-[1.4rem] border border-sky-100 bg-slate-950">
-            <video id="camera-video" class="camera-video absolute inset-0 h-full w-full object-cover" playsinline muted autoplay></video>
-            <canvas id="scan-canvas" class="hidden"></canvas>
-            <div id="scanner-launch" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 px-6 text-center text-white">
-              <div class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-sky-200 shadow-[0_20px_60px_-30px_rgba(56,189,248,0.8)]">
-                <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M7 7h2M15 7h2M7 17h2M15 17h2M5 10V8a3 3 0 0 1 3-3h2M19 10V8a3 3 0 0 0-3-3h-2M5 14v2a3 3 0 0 0 3 3h2M19 14v2a3 3 0 0 1-3 3h-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
-              </div>
-              <p id="scanner-launch-title" class="font-display text-xl font-bold !text-white">Scanner une carte</p>
-              <p id="scanner-launch-text" class="mt-2 max-w-[15rem] text-sm leading-6 text-slate-300">
-                Visez le code affiché sur le téléphone de votre client.
-              </p>
-              <button id="btn-start-camera" type="button" class="mt-5 inline-flex min-h-12 w-full max-w-[15rem] items-center justify-center rounded-2xl bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-[0_18px_45px_-25px_rgba(255,255,255,0.75)] transition hover:-translate-y-0.5 hover:bg-sky-50 active:translate-y-0">
-                Ouvrir la caméra
+    <div class="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+      <div class="scanner-reader-frame relative w-full flex-1 overflow-hidden rounded-[1.75rem] bg-slate-950 shadow-[0_32px_70px_-42px_rgba(15,23,42,0.7)]">
+        <video id="camera-video" class="camera-video absolute inset-0 h-full w-full object-cover" playsinline muted autoplay></video>
+        <div id="scanner-guide" class="scanner-guide pointer-events-none absolute z-10 hidden" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button id="btn-torch" type="button" class="absolute right-3 top-3 z-10 hidden min-h-11 rounded-full bg-slate-950/70 px-4 text-sm font-semibold text-white" aria-pressed="false">Lampe</button>
+        <div id="scanner-zoom-control" class="absolute inset-x-0 bottom-3 z-10 hidden justify-center">
+          <div class="flex rounded-full bg-slate-950/70 p-1" role="group" aria-label="Zoom">
+            {[1, 1.5, 2, 3].map((zoom) => (
+              <button type="button" class="scanner-zoom-btn min-h-10 min-w-12 rounded-full px-2 text-sm font-bold text-white/80" data-zoom={zoom}>
+                {String(zoom).replace('.', ',')}×
               </button>
-            </div>
-            <div id="scanner-loading" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/92 px-6 text-center text-white">
-              <div class="h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-sky-300"></div>
-              <p class="mt-4 text-sm font-semibold">Ouverture de la caméra...</p>
-              <p class="mt-1 text-xs text-slate-300">Acceptez la demande du navigateur si elle apparaît.</p>
-            </div>
-            <div class="pointer-events-none absolute inset-4 z-10 rounded-[1.15rem] border border-white/70 shadow-[0_0_30px_rgba(59,130,246,0.28)]"></div>
+            ))}
           </div>
         </div>
-      </div>
-      <div class="mt-4 w-full max-w-sm text-center">
-        <p class="text-sm font-semibold text-slate-900">Placez le code dans le cadre</p>
-        <div class="mt-1 flex justify-center gap-5">
-          <a href="/dashboard/clients" class="inline-flex min-h-11 items-center text-sm font-semibold text-sky-700 transition hover:text-sky-900">Il n’a pas sa carte ?</a>
-          <a href="/app/install" class="inline-flex min-h-11 items-center text-sm font-semibold text-sky-700 transition hover:text-sky-900">Installer le scanner</a>
-        </div>
-        <div id="scanner-zoom-control" class="hidden mt-3 rounded-2xl border border-sky-100 bg-white/90 p-2 shadow-[0_18px_45px_-36px_rgba(59,130,246,0.5)] backdrop-blur">
-          <div class="flex items-center justify-between gap-2">
-            <span class="pl-2 text-[0.7rem] font-bold uppercase tracking-[0.2em] text-sky-700">Zoom</span>
-            <div class="flex rounded-xl bg-slate-100 p-1">
-              {[1, 1.5, 2, 3].map((zoom) => (
-                <button
-                  type="button"
-                  class="scanner-zoom-btn rounded-lg px-3 py-1.5 text-xs font-bold text-slate-500 transition"
-                  data-zoom={zoom}
-                >
-                  {zoom === 1 ? '1x' : `${zoom}x`}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div id="camera-help" class="hidden mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-left">
-          <p class="text-amber-900 text-sm font-semibold">Autorisation caméra nécessaire</p>
-          <p id="camera-help-text" class="text-amber-800/80 text-xs mt-1 leading-relaxed">
-            Autorisez la caméra pour scanner directement la carte du client.
-          </p>
-          <button id="btn-camera-permission" type="button" class="btn-primary w-full py-3 mt-3">
-            Autoriser la caméra
+        <div id="scanner-launch" class="absolute inset-0 z-20 hidden flex-col items-center justify-center bg-slate-950 px-6 text-center text-white">
+          <p id="scanner-launch-title" class="font-display text-xl font-bold !text-white">Scanner une carte</p>
+          <p id="scanner-launch-text" class="mt-2 max-w-[18rem] text-base leading-6 text-slate-200"></p>
+          <button id="btn-start-camera" type="button" class="mt-5 inline-flex min-h-14 w-full max-w-[16rem] items-center justify-center rounded-2xl bg-white px-5 py-3 text-base font-bold text-slate-950 disabled:opacity-60">
+            Ouvrir la caméra
           </button>
         </div>
+        <div id="scanner-loading" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 px-6 text-center text-white">
+          <div class="h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-sky-300"></div>
+          <p class="mt-4 font-semibold !text-white">Ouverture de la caméra…</p>
+          <p class="mt-1 text-sm text-slate-300">Si votre téléphone le demande, touchez « Autoriser ».</p>
+        </div>
       </div>
+
+      <div id="last-pass" class="mt-3 hidden items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 py-1 pl-4 pr-2" role="status">
+        <p id="last-pass-text" class="min-w-0 py-2 text-sm font-semibold text-emerald-900"></p>
+        <button id="btn-undo-last" type="button" class="min-h-11 shrink-0 px-3 text-sm font-bold text-emerald-900 underline underline-offset-4">Annuler</button>
+      </div>
+
+      <a href="/dashboard/scan#customer-search" class="btn-secondary mt-3 w-full py-3.5">Il n’a pas sa carte ?</a>
+      <a id="install-link" href="/app/install" class="mx-auto mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-sky-800">Mettre ce scanner sur l’écran d’accueil</a>
     </div>
 
     <!-- Résultat scan -->
@@ -112,7 +86,8 @@ import AppLayout from '../../layouts/AppLayout.astro';
             <button id="btn-give-now" type="button" class="btn-primary mt-3 w-full py-3">La donner maintenant</button>
           </div>
           <p id="done-error" class="mt-4 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert"></p>
-          <button id="btn-next" type="button" class="btn-secondary mt-4 w-full py-3">Client suivant</button>
+          <button id="btn-next" type="button" class="btn-primary mt-4 w-full py-4 text-lg">Client suivant</button>
+          <button id="btn-undo" type="button" class="mt-2 hidden min-h-11 w-full text-sm font-semibold text-slate-600 underline underline-offset-4"></button>
         </div>
       </div>
     </div>
@@ -142,17 +117,32 @@ import AppLayout from '../../layouts/AppLayout.astro';
     padding-top: max(1rem, calc(env(safe-area-inset-top) + 0.6rem));
   }
 
-  .scanner-reader-shell {
-    position: relative;
+  .scanner-reader-frame {
+    min-height: 18rem;
   }
 
-  .scanner-reader-frame {
-    aspect-ratio: 4 / 5;
+  .scanner-guide {
+    inset: 50% auto auto 50%;
+    width: min(76%, 19rem);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
   }
+
+  .scanner-guide i {
+    position: absolute;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 4px solid white;
+    border-width: 4px 0 0 4px;
+    border-top-left-radius: 1rem;
+  }
+
+  .scanner-guide i:nth-child(2) { right: 0; transform: rotate(90deg); }
+  .scanner-guide i:nth-child(3) { right: 0; bottom: 0; transform: rotate(180deg); }
+  .scanner-guide i:nth-child(4) { bottom: 0; transform: rotate(-90deg); }
 
   .camera-video {
     background: #020617;
-    border-radius: 1rem;
     transform-origin: center;
     transition: transform 180ms ease;
   }
@@ -170,52 +160,8 @@ import AppLayout from '../../layouts/AppLayout.astro';
     availableRewards, countUnit, createRepeatGuard, newlyEarnedRewards, nextRewardText, progressText, withNewBalance,
     type AvailableReward, type ScannedCustomer,
   } from '../../lib/scan-progress';
-  import jsQR from 'jsqr';
-  import {
-    BarcodeFormat,
-    BinaryBitmap,
-    DecodeHintType,
-    HTMLCanvasElementLuminanceSource,
-    HybridBinarizer,
-    MultiFormatReader,
-  } from '@zxing/library';
-
-  // Décodeur multi-format universel (CODE128, EAN, UPC, ITF, Codabar, PDF417,
-  // Aztec, Data Matrix, QR). Pur JS → fonctionne partout, iOS Safari inclus,
-  // là où l'API native BarcodeDetector est absente.
-  let zxingReader: MultiFormatReader | null = null;
-  let zxingHints: Map<DecodeHintType, unknown> | null = null;
-  function getZxingReader() {
-    if (zxingReader && zxingHints) return { reader: zxingReader, hints: zxingHints };
-    const reader = new MultiFormatReader();
-    const hints = new Map<DecodeHintType, unknown>();
-    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-      BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
-      BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
-      BarcodeFormat.ITF, BarcodeFormat.CODABAR,
-      BarcodeFormat.PDF_417, BarcodeFormat.AZTEC, BarcodeFormat.DATA_MATRIX, BarcodeFormat.QR_CODE,
-    ]);
-    hints.set(DecodeHintType.TRY_HARDER, true);
-    reader.setHints(hints);
-    zxingReader = reader;
-    zxingHints = hints;
-    return { reader, hints };
-  }
-
-  function decodeZxingCanvas(canvas: HTMLCanvasElement): string | null {
-    try {
-      const { reader } = getZxingReader();
-      const luminance = new HTMLCanvasElementLuminanceSource(canvas);
-      const bitmap = new BinaryBitmap(new HybridBinarizer(luminance));
-      const result = reader.decode(bitmap);
-      const value = result?.getText?.()?.trim();
-      return value || null;
-    } catch {
-      return null;
-    } finally {
-      zxingReader?.reset();
-    }
-  }
+  import { createCodeReader } from '../../lib/code-reader';
+  import { scanErrorText } from '../../lib/scan-errors';
 
   let customer: ScannedCustomer | null = null;
   let saving = false;
@@ -228,33 +174,11 @@ import AppLayout from '../../layouts/AppLayout.astro';
   let toastTimeout: ReturnType<typeof setTimeout> | null = null;
   let mediaStream: MediaStream | null = null;
   let scanFrameId: number | null = null;
-  let lastDecodeAttemptAt = 0;
-  let decodeInProgress = false;
-  type BrowserBarcodeDetector = {
-    detect: (source: CanvasImageSource) => Promise<Array<{ rawValue?: string }>>;
-  };
-  type BrowserBarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BrowserBarcodeDetector;
-  const BARCODE_DETECTOR_FORMATS = [
-    'qr_code',
-    'code_128',
-    'ean_13',
-    'ean_8',
-    'upc_a',
-    'upc_e',
-    'code_39',
-    'code_93',
-    'itf',
-    'codabar',
-    'pdf417',
-    'aztec',
-    'data_matrix',
-  ];
-  let barcodeDetectorPromise: Promise<BrowserBarcodeDetector | null> | null = null;
+  let nextReadAt = 0;
+  let reading = false;
+  const codeReader = createCodeReader();
 
   const scannerStatus = document.getElementById('scanner-status')!;
-  const cameraHelp = document.getElementById('camera-help')!;
-  const cameraHelpText = document.getElementById('camera-help-text')!;
-  const cameraPermissionBtn = document.getElementById('btn-camera-permission') as HTMLButtonElement;
   const startCameraBtn = document.getElementById('btn-start-camera') as HTMLButtonElement;
   const scannerLaunch = document.getElementById('scanner-launch')!;
   const scannerLaunchTitle = document.getElementById('scanner-launch-title')!;
@@ -262,12 +186,11 @@ import AppLayout from '../../layouts/AppLayout.astro';
   const scannerLoading = document.getElementById('scanner-loading')!;
   const scanToast = document.getElementById('scan-toast')!;
   const cameraVideo = document.getElementById('camera-video') as HTMLVideoElement;
-  const scanCanvas = document.getElementById('scan-canvas') as HTMLCanvasElement;
-  const scanContext = scanCanvas.getContext('2d', { willReadFrequently: true });
-  const barcodeCanvas = document.createElement('canvas');
-  const barcodeContext = barcodeCanvas.getContext('2d', { willReadFrequently: true });
+  const scannerGuide = document.getElementById('scanner-guide')!;
+  const torchBtn = document.getElementById('btn-torch') as HTMLButtonElement;
   const zoomControl = document.getElementById('scanner-zoom-control')!;
   const zoomButtons = Array.from(document.querySelectorAll('.scanner-zoom-btn')) as HTMLButtonElement[];
+  const READY_TEXT = 'Visez le code sur le téléphone du client';
   let scannerStarting = false;
   let currentZoom = 1;
   let maxZoom = 3;
@@ -275,66 +198,14 @@ import AppLayout from '../../layouts/AppLayout.astro';
   let activeCameraTrack: MediaStreamTrack | null = null;
   const CAMERA_CACHE_KEY = 'fidelopass_scanner_camera_id';
   const API_TIMEOUT_MS = Number(import.meta.env.PUBLIC_API_FETCH_TIMEOUT_MS ?? 8000);
-  const DECODE_INTERVAL_MS = 120;
+  /** Pause entre deux lectures : l'écran et les boutons restent fluides, même sur un vieux téléphone. */
+  const READ_PAUSE_MS = 60;
   const MAX_SCAN_CODE_LENGTH = 200;
-  const MAX_QR_DECODE_WIDTH = 900;
-  const MAX_BARCODE_DECODE_WIDTH = 1600;
-  const BARCODE_SCAN_STRIPS = [
-    { y: 0.18, height: 0.28 },
-    { y: 0.30, height: 0.28 },
-    { y: 0.42, height: 0.28 },
-    { y: 0.54, height: 0.28 },
-    { y: 0.66, height: 0.24 },
-  ];
-
-  async function getNativeBarcodeDetector() {
-    if (barcodeDetectorPromise) return barcodeDetectorPromise;
-    barcodeDetectorPromise = (async () => {
-      const Detector = (window as Window & {
-        BarcodeDetector?: BrowserBarcodeDetectorConstructor & {
-          getSupportedFormats?: () => Promise<string[]>;
-        };
-      }).BarcodeDetector;
-      if (!Detector) return null;
-
-      try {
-        const supportedFormats = typeof Detector.getSupportedFormats === 'function'
-          ? await Detector.getSupportedFormats()
-          : BARCODE_DETECTOR_FORMATS;
-        const formats = BARCODE_DETECTOR_FORMATS.filter((format) => supportedFormats.includes(format));
-        if (!formats.length) return null;
-        return new Detector({ formats });
-      } catch {
-        return null;
-      }
-    })();
-    return barcodeDetectorPromise;
-  }
-
-  async function decodeNativeBarcodeCanvas(canvas: HTMLCanvasElement) {
-    const detector = await getNativeBarcodeDetector();
-    if (!detector) return null;
-
-    try {
-      const results = await detector.detect(canvas);
-      const value = results.find((result) => result.rawValue?.trim())?.rawValue?.trim();
-      return value || null;
-    } catch {
-      return null;
-    }
-  }
-
-  function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-  }
 
   function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
     return Promise.race([
       promise,
-      new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error('La connexion est trop lente. Scannez à nouveau la carte pour vérifier.')), timeoutMs)),
+      new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error('Pas de réponse')), timeoutMs)),
     ]);
   }
 
@@ -344,34 +215,34 @@ import AppLayout from '../../layouts/AppLayout.astro';
 
   async function readApiError(res: Response, fallback: string) {
     const payload = await res.json().catch(() => null);
-    if (res.status === 401) return 'Session expirée. Reconnectez-vous au compte commerçant pour utiliser le scanner.';
-    if (res.status === 402) return 'Abonnement requis pour utiliser le scanner.';
-    return String(payload?.error ?? fallback);
+    return res.status === 401 || res.status === 402 ? scanErrorText(res.status) : String(payload?.error ?? fallback);
   }
 
   function setScannerStatus(message: string) {
     scannerStatus.textContent = message;
   }
 
-  function showLaunchOverlay(title: string, text: string, buttonText = 'Ouvrir la caméra') {
+  function toggleFlex(element: HTMLElement, visible: boolean) {
+    element.classList.toggle('hidden', !visible);
+    element.classList.toggle('flex', visible);
+  }
+
+  /** Un seul écran à la fois sur la caméra : attente, message avec un bouton, ou image. */
+  function showCameraState(state: 'loading' | 'message' | 'live') {
+    toggleFlex(scannerLoading, state === 'loading');
+    toggleFlex(scannerLaunch, state === 'message');
+    toggleFlex(zoomControl, state === 'live');
+    scannerGuide.classList.toggle('hidden', state !== 'live');
+    if (state !== 'live') torchBtn.classList.add('hidden');
+  }
+
+  let launchAction: () => void = () => {};
+  function showLaunchMessage(title: string, message: string, buttonText: string, action: () => void) {
     scannerLaunchTitle.textContent = title;
-    scannerLaunchText.textContent = text;
+    scannerLaunchText.textContent = message;
     startCameraBtn.textContent = buttonText;
-    startCameraBtn.disabled = false;
-    scannerLoading.classList.add('hidden');
-    scannerLaunch.classList.remove('hidden');
-  }
-
-  function showScannerLoading() {
-    startCameraBtn.disabled = true;
-    scannerLaunch.classList.add('hidden');
-    scannerLoading.classList.remove('hidden');
-  }
-
-  function hideScannerOverlays() {
-    scannerLaunch.classList.add('hidden');
-    scannerLoading.classList.add('hidden');
-    startCameraBtn.disabled = false;
+    launchAction = action;
+    showCameraState('message');
   }
 
   function getAudioContext() {
@@ -418,16 +289,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
     scanToast.classList.toggle('bg-red-700', tone === 'error');
     scanToast.classList.toggle('bg-emerald-700', tone === 'success');
     scanToast.classList.remove('hidden');
-    toastTimeout = setTimeout(() => scanToast.classList.add('hidden'), 3500);
-  }
-
-  function showCameraHelp(message: string) {
-    cameraHelpText.textContent = message;
-    cameraHelp.classList.remove('hidden');
-  }
-
-  function hideCameraHelp() {
-    cameraHelp.classList.add('hidden');
+    toastTimeout = setTimeout(() => scanToast.classList.add('hidden'), tone === 'error' ? 5000 : 3500);
   }
 
   function updateZoomButtons() {
@@ -435,7 +297,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
       const value = Number(button.dataset.zoom ?? '1');
       button.dataset.active = Math.abs(value - currentZoom) < 0.05 ? 'true' : 'false';
       button.disabled = value > maxZoom + 0.01;
-      button.classList.toggle('opacity-40', button.disabled);
+      button.classList.toggle('hidden', button.disabled);
     });
   }
 
@@ -464,8 +326,25 @@ import AppLayout from '../../layouts/AppLayout.astro';
       supportsTrackZoom = true;
       maxZoom = Math.max(1, Math.min(zoomCapabilities.max ?? 3, 3));
     }
-    zoomControl.classList.remove('hidden');
+    const torch = Boolean((capabilities as { torch?: boolean } | undefined)?.torch);
+    torchBtn.classList.toggle('hidden', !torch);
+    setTorchButton(false);
     void applyCameraZoom(Math.min(maxZoom, 1.5));
+  }
+
+  function setTorchButton(on: boolean) {
+    torchBtn.setAttribute('aria-pressed', String(on));
+    torchBtn.textContent = on ? 'Éteindre la lampe' : 'Lampe';
+  }
+
+  async function toggleTorch() {
+    const on = torchBtn.getAttribute('aria-pressed') !== 'true';
+    try {
+      await activeCameraTrack?.applyConstraints({ advanced: [{ torch: on, ...(supportsTrackZoom ? { zoom: currentZoom } : {}) } as any] });
+      setTorchButton(on);
+    } catch {
+      torchBtn.classList.add('hidden');
+    }
   }
 
   function rememberCameraId(deviceId: string | null) {
@@ -493,24 +372,17 @@ import AppLayout from '../../layouts/AppLayout.astro';
     }
   }
 
-  function defaultCameraConstraints(): MediaTrackConstraints {
-    return {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 1280, max: 1920 },
-      height: { ideal: 720, max: 1080 },
-    };
-  }
+  /** Sans taille demandée, le téléphone donne une petite image et les codes à barres deviennent illisibles. */
+  const GOOD_IMAGE: MediaTrackConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 } };
 
   function cameraAttempts(): MediaStreamConstraints[] {
-    const rememberedCameraId = readRememberedCameraId();
-    const attempts: MediaStreamConstraints[] = [];
-    if (rememberedCameraId) {
-      attempts.push({ video: { deviceId: { exact: rememberedCameraId } }, audio: false });
-    }
-    attempts.push({ video: defaultCameraConstraints(), audio: false });
-    attempts.push({ video: { facingMode: 'environment' }, audio: false });
-    attempts.push({ video: true, audio: false });
-    return attempts;
+    const remembered = readRememberedCameraId();
+    return [
+      ...(remembered ? [{ video: { deviceId: { exact: remembered }, ...GOOD_IMAGE }, audio: false }] : []),
+      { video: { facingMode: { ideal: 'environment' }, ...GOOD_IMAGE }, audio: false },
+      { video: { facingMode: 'environment' }, audio: false },
+      { video: true, audio: false },
+    ];
   }
 
   async function getRearCameraId() {
@@ -541,7 +413,6 @@ import AppLayout from '../../layouts/AppLayout.astro';
       mediaStream = null;
     }
     activeCameraTrack = null;
-    zoomControl.classList.add('hidden');
     currentZoom = 1;
     cameraVideo.style.transform = '';
     cameraVideo.pause();
@@ -575,164 +446,110 @@ import AppLayout from '../../layouts/AppLayout.astro';
     });
   }
 
-  async function decodeCurrentFrame() {
-    if (!scanContext || !mediaStream || cameraVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
-    const sourceWidth = cameraVideo.videoWidth;
-    const sourceHeight = cameraVideo.videoHeight;
-    if (!sourceWidth || !sourceHeight) return null;
-
-    const decodeZoom = supportsTrackZoom ? 1 : currentZoom;
-    const cropWidth = Math.max(1, Math.round(sourceWidth / decodeZoom));
-    const cropHeight = Math.max(1, Math.round(sourceHeight / decodeZoom));
-    const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
-    const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
-    const targetWidth = Math.min(MAX_QR_DECODE_WIDTH, cropWidth);
-    const targetHeight = Math.round((targetWidth / cropWidth) * cropHeight);
-    resizeCanvas(scanCanvas, targetWidth, targetHeight);
-
-    scanContext.drawImage(cameraVideo, cropX, cropY, cropWidth, cropHeight, 0, 0, targetWidth, targetHeight);
-    const imageData = scanContext.getImageData(0, 0, targetWidth, targetHeight);
-    const code = jsQR(imageData.data, targetWidth, targetHeight, {
-      inversionAttempts: 'attemptBoth',
-    });
-    const qrText = code?.data?.trim();
-    if (qrText) return qrText;
-
-    const fullFrameBarcode = await decodeNativeBarcodeCanvas(scanCanvas);
-    if (fullFrameBarcode) return fullFrameBarcode;
-
-    // Fallback universel (iOS Safari & navigateurs sans BarcodeDetector)
-    const fullFrameZxing = decodeZxingCanvas(scanCanvas);
-    if (fullFrameZxing) return fullFrameZxing;
-
-    if (!barcodeContext) return null;
-
-    for (const strip of BARCODE_SCAN_STRIPS) {
-      const stripSourceY = cropY + Math.max(0, Math.round(cropHeight * strip.y));
-      const stripSourceHeight = Math.min(
-        sourceHeight - stripSourceY,
-        Math.max(80, Math.round(cropHeight * strip.height)),
-      );
-      if (stripSourceHeight <= 0) continue;
-
-      const stripTargetWidth = Math.min(MAX_BARCODE_DECODE_WIDTH, cropWidth);
-      const stripTargetHeight = Math.max(90, Math.round((stripTargetWidth / cropWidth) * stripSourceHeight));
-      resizeCanvas(barcodeCanvas, stripTargetWidth, stripTargetHeight);
-      barcodeContext.drawImage(
-        cameraVideo,
-        cropX,
-        stripSourceY,
-        cropWidth,
-        stripSourceHeight,
-        0,
-        0,
-        stripTargetWidth,
-        stripTargetHeight,
-      );
-
-      const decodedStrip = await decodeNativeBarcodeCanvas(barcodeCanvas);
-      if (decodedStrip) return decodedStrip;
-
-      const decodedStripZxing = decodeZxingCanvas(barcodeCanvas);
-      if (decodedStripZxing) return decodedStripZxing;
-    }
-
-    return null;
+  async function readCurrentImage() {
+    if (!mediaStream || cameraVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
+    return codeReader.read(cameraVideo, cameraVideo.videoWidth, cameraVideo.videoHeight, supportsTrackZoom ? 1 : currentZoom);
   }
 
   function scanFrame(timestamp: number) {
     if (!mediaStream) return;
+    const stream = mediaStream;
 
-    if (!scannerPaused && !decodeInProgress && timestamp - lastDecodeAttemptAt >= DECODE_INTERVAL_MS) {
-      lastDecodeAttemptAt = timestamp;
-      decodeInProgress = true;
-      decodeCurrentFrame()
-        .then((decodedText) => {
-          if (decodedText) void handleScan(decodedText);
+    if (!scannerPaused && !reading && timestamp >= nextReadAt) {
+      reading = true;
+      readCurrentImage()
+        .then((code) => {
+          if (code && stream === mediaStream) void handleScan(code);
         })
+        .catch(() => {})
         .finally(() => {
-          decodeInProgress = false;
+          reading = false;
+          nextReadAt = performance.now() + READ_PAUSE_MS;
         });
     }
 
     scanFrameId = requestAnimationFrame(scanFrame);
   }
 
-  function startDecodeLoop() {
+  function startReading() {
     if (scanFrameId !== null) cancelAnimationFrame(scanFrameId);
-    lastDecodeAttemptAt = 0;
+    nextReadAt = 0;
     scanFrameId = requestAnimationFrame(scanFrame);
   }
 
-  function formatCameraError(error: unknown) {
-    if (!(error instanceof Error)) return 'Caméra indisponible.';
-    const name = error.name ? `${error.name}: ` : '';
-    return `${name}${error.message || 'Caméra indisponible.'}`;
+  function showCameraProblem(error: unknown) {
+    const name = error instanceof Error ? error.name : '';
+    setScannerStatus('Caméra fermée');
+    const retry = () => void startScanner();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showLaunchMessage('Caméra indisponible', 'Ouvrez cette page dans Safari ou dans Chrome.', 'Réessayer', retry);
+    } else if (name === 'NotAllowedError') {
+      showLaunchMessage(
+        'La caméra est bloquée',
+        /iPhone|iPad|iPod/i.test(navigator.userAgent)
+          ? 'Touchez Réessayer, puis « Autoriser ». Si rien ne s’affiche : Réglages de l’iPhone → Safari → Appareil photo → Autoriser.'
+          : 'Touchez Réessayer, puis « Autoriser ». Si rien ne s’affiche : touchez l’icône à gauche de l’adresse du site → Autorisations → Appareil photo.',
+        'Réessayer', retry,
+      );
+    } else if (name === 'NotFoundError') {
+      showLaunchMessage('Pas de caméra', 'Cet appareil n’a pas de caméra. Cherchez le client par son nom, ou utilisez une scannette.', 'Réessayer', retry);
+    } else {
+      showLaunchMessage('La caméra ne s’ouvre pas', 'Une autre application l’utilise peut-être. Fermez-la, puis réessayez.', 'Réessayer', retry);
+    }
   }
 
-  async function startScanner({ fromUserAction = false } = {}) {
-    if (scannerStarting) return;
+  async function startScanner() {
+    if (scannerStarting || document.hidden) return;
     scannerStarting = true;
-    scannerPaused = false;
-    hideCameraHelp();
-    showScannerLoading();
-    setScannerStatus('Chargement du scanner...');
+    showCameraState('loading');
+    setScannerStatus('Ouverture de la caméra…');
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('La caméra n’est pas disponible dans ce navigateur. Ouvrez cette page en HTTPS dans Safari ou Chrome.');
-      }
-
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Caméra indisponible');
       stopCameraStream();
-      setScannerStatus('Ouverture de la caméra...');
       let lastError: unknown = null;
 
-      for (const [index, constraints] of cameraAttempts().entries()) {
+      for (const constraints of cameraAttempts()) {
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
-          cameraVideo.srcObject = mediaStream;
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          mediaStream = stream;
+          cameraVideo.srcObject = stream;
           cameraVideo.muted = true;
-          cameraVideo.setAttribute('playsinline', 'true');
           await cameraVideo.play();
           await waitForVideoReady(cameraVideo);
-          rememberStreamCamera(mediaStream);
-          setupZoomControls(mediaStream);
-          startDecodeLoop();
-          hideScannerOverlays();
-          setScannerStatus('Prêt à scanner');
+          rememberStreamCamera(stream);
+          setupZoomControls(stream);
+          // Un appel ou une autre application peut couper la caméra : on la rouvre.
+          stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+            if (stream === mediaStream) void startScanner();
+          });
+          startReading();
+          showCameraState('live');
+          if (!scannerPaused) setScannerStatus(READY_TEXT);
           return;
         } catch (error) {
           lastError = error;
           stopCameraStream();
-          if (index === 0) forgetRememberedCameraId();
+          // Refusé par le commerçant : insister rouvrirait la même question plusieurs fois.
+          if (error instanceof Error && error.name === 'NotAllowedError') break;
+          forgetRememberedCameraId();
         }
       }
 
-      throw lastError ?? new Error('Caméra indisponible.');
+      throw lastError ?? new Error('Caméra indisponible');
     } catch (error) {
-      const message = formatCameraError(error);
-      setScannerStatus('Caméra à autoriser.');
-      showLaunchOverlay(
-        'Caméra non ouverte',
-        fromUserAction
-          ? 'La caméra n’a pas pu démarrer. Vérifiez que Safari/Chrome autorise bien la caméra, puis réessayez.'
-          : 'Touchez le bouton pour ouvrir la caméra.',
-        'Réessayer'
-      );
-      showCameraHelp(
-        fromUserAction
-          ? `${message} Si vous avez refusé, activez la caméra dans les réglages du navigateur puis rechargez la page.`
-          : 'Touchez “Autoriser la caméra”, puis acceptez la demande du navigateur.'
-      );
+      showCameraProblem(error);
     } finally {
       scannerStarting = false;
+      // Le téléphone a été mis en veille pendant l'ouverture.
+      if (document.hidden) stopCameraStream();
     }
   }
 
   function resumeScanner() {
     if (!scannerPaused) return;
     scannerPaused = false;
-    setScannerStatus('Prêt à scanner');
+    if (mediaStream) setScannerStatus(READY_TEXT);
   }
 
   async function handleScan(decodedText: string) {
@@ -741,19 +558,30 @@ import AppLayout from '../../layouts/AppLayout.astro';
     if (repeatGuard.shouldIgnore(scanCode)) return;
     repeatGuard.remember(scanCode);
     if (!scanCode || scanCode.length > MAX_SCAN_CODE_LENGTH) {
-      showToast('Code scanné trop long ou invalide.', 'error');
+      showToast('Ce code n’est pas une carte de fidélité.', 'error');
       return;
     }
 
     scannerPaused = true;
-    setScannerStatus('Code détecté...');
+    setScannerStatus('Ouverture de la fiche…');
     playBeep('scan');
 
     let answered = false;
     try {
       const res = await authFetchWithTimeout(`/api/merchant/scan?code=${encodeURIComponent(scanCode)}`);
       answered = res.status < 500;
-      if (!res.ok) throw new Error(await readApiError(res, 'Carte client introuvable.'));
+      if (res.status === 401) {
+        setScannerStatus('Connexion expirée');
+        stopCameraStream();
+        showLaunchMessage('Reconnectez-vous', 'Votre connexion a expiré. Le scanner se rouvrira juste après.', 'Se reconnecter', () => {
+          window.location.href = `/login?redirect=${encodeURIComponent('/app/scan')}`;
+        });
+        return;
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(scanErrorText(res.status, body?.error));
+      }
 
       const payload = await res.json();
       const scanPayload = payload?.data ?? payload;
@@ -795,6 +623,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
 
   function showCustomer(payload: ScannedCustomer) {
     customer = payload;
+    setLastPass('');
     const rewards = availableRewards(payload);
     text('result-nom', payload.client.nom || 'Client');
     text('result-solde', progressText(payload));
@@ -827,15 +656,76 @@ import AppLayout from '../../layouts/AppLayout.astro';
     text('done-reward-label', earned.map((reward) => reward.label).join(', '));
     // Plusieurs paliers gagnés d'un coup : le choix se fait en rouvrant la fiche.
     document.getElementById('btn-give-now')!.textContent = earned.length > 1 ? 'Choisir laquelle donner' : 'La donner maintenant';
-    document.getElementById('btn-give-now')!.onclick = () => earned.length > 1 ? showCustomer(payload) : void giveReward(earned[0]);
+    document.getElementById('btn-give-now')!.onclick = () => {
+      if (isDoubleTap()) return;
+      if (earned.length > 1) showCustomer(payload);
+      else void giveReward(earned[0]!);
+    };
     (document.getElementById('btn-give-now') as HTMLButtonElement).disabled = false;
+    text('btn-undo', earned.length ? 'Erreur ? Annuler ce passage et la récompense gagnée' : 'Erreur ? Annuler ce passage');
+    show('btn-undo', Boolean(lastAdded));
     show('done-reward', earned.length > 0);
+    const nextButton = document.getElementById('btn-next')!;
+    nextButton.classList.toggle('btn-primary', !earned.length);
+    nextButton.classList.toggle('btn-secondary', earned.length > 0);
     showResultError('');
     show('result-actions', false);
     show('result-done', true);
+    doneShownAt = Date.now();
     document.getElementById(earned.length ? 'btn-give-now' : 'btn-next')!.focus({ preventScroll: true });
     // Rien à décider : on repasse seul au client suivant.
     if (!earned.length) nextCustomerTimer = setTimeout(closeResult, 2000);
+  }
+
+  let doneShownAt = 0;
+  /** Le deuxième appui d'un double appui sur « Ajouter » ne doit pas tomber sur un autre bouton. */
+  function isDoubleTap() {
+    return Date.now() - doneShownAt < 400;
+  }
+
+  // Dernier passage : il reste affiché sous la caméra, pour pouvoir corriger sans ralentir la caisse.
+  type LastAdded = { payload: ScannedCustomer; value: number; earned: boolean };
+  let lastAdded: LastAdded | null = null;
+
+  function setLastPass(message: string, added: LastAdded | null = null) {
+    lastAdded = added;
+    text('last-pass-text', message);
+    toggleFlex(document.getElementById('last-pass')!, Boolean(message));
+    show('btn-undo-last', Boolean(added));
+  }
+
+  async function undoLastPass() {
+    const added = lastAdded;
+    if (!added || saving) return;
+    if (nextCustomerTimer) clearTimeout(nextCustomerTimer);
+    nextCustomerTimer = null;
+    const name = added.payload.client.nom || 'Client';
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#scan-result button, #btn-undo-last'));
+    saving = true;
+    scannerPaused = true;
+    buttons.forEach((button) => { button.disabled = true; });
+    let answered = false;
+    try {
+      const res = await authFetchWithTimeout(`/api/clients/${added.payload.client.id}/adjust`, {
+        method: 'PATCH',
+        body: JSON.stringify({ delta: -added.value, ...(added.earned ? { reprendre_recompense: true } : {}) }),
+      });
+      answered = true;
+      if (!res.ok) throw new Error(await readApiError(res, 'Le passage n’a pas été annulé. Réessayez.'));
+      const data = await res.json().catch(() => null);
+      const balance = data?.client ? ` Solde : ${progressText(withNewBalance(added.payload, data.client))}.` : '';
+      setLastPass(`Passage annulé pour ${name}.${balance}`);
+      if (navigator.vibrate) navigator.vibrate(100);
+    } catch (error) {
+      // Sans réponse, le retrait est peut-être fait : on ne propose pas de recommencer à l'aveugle.
+      outcomeUnknown = !answered;
+      if (outcomeUnknown) setLastPass(`${name} : pas de réponse. Scannez sa carte pour vérifier son solde.`);
+      showToast(answered && error instanceof Error ? error.message : 'Pas de réponse. Vérifiez internet.', 'error');
+    } finally {
+      saving = false;
+      buttons.forEach((button) => { button.disabled = false; });
+      closeResult();
+    }
   }
 
   function openPoints() {
@@ -875,13 +765,21 @@ import AppLayout from '../../layouts/AppLayout.astro';
     const saved = await saveTransaction(type === 'points' ? 'ajout_points' : 'ajout_tampon', value);
     if (!saved) return;
     const earned = newlyEarnedRewards(saved.before, saved.after);
+    // Le serveur ne sait reprendre qu'une récompense à la fois.
+    const rewardsWon = saved.after.client.recompenses_obtenues - saved.before.client.recompenses_obtenues;
+    setLastPass(
+      `${saved.after.client.nom || 'Client'} : + ${countUnit(value, type)}`,
+      rewardsWon <= 1 ? { payload: saved.after, value, earned: earned.length > 0 } : null,
+    );
     showDone(`✓ ${countUnit(value, type)} ajouté${value > 1 ? 's' : ''}`, saved.after, earned);
     if (earned.length) fireRewardConfetti();
   }
 
   async function giveReward(reward: AvailableReward) {
     const saved = await saveTransaction('recompense', 1, reward.threshold);
-    if (saved) showDone(`✓ Récompense donnée : ${reward.label}`, saved.after);
+    if (!saved) return;
+    setLastPass(`${saved.after.client.nom || 'Client'} : récompense donnée`);
+    showDone(`✓ Récompense donnée : ${reward.label}`, saved.after);
   }
 
   /** Un seul enregistrement à la fois : un double appui n'ajoute jamais deux tampons. */
@@ -964,7 +862,6 @@ import AppLayout from '../../layouts/AppLayout.astro';
     else repeatGuard.renew();
     outcomeUnknown = false;
     resumeScanner();
-    startCameraBtn.focus({ preventScroll: true });
   }
 
   function focusScanResult() {
@@ -973,7 +870,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
   }
 
   document.getElementById('btn-close')!.addEventListener('click', closeResult);
-  document.getElementById('btn-next')!.addEventListener('click', closeResult);
+  document.getElementById('btn-next')!.addEventListener('click', () => { if (!isDoubleTap()) closeResult(); });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     const pointsModal = document.getElementById('points-modal')!;
@@ -987,36 +884,31 @@ import AppLayout from '../../layouts/AppLayout.astro';
       closeResult();
     }
   });
+  document.getElementById('btn-undo')!.addEventListener('click', () => { if (!isDoubleTap()) void undoLastPass(); });
+  document.getElementById('btn-undo-last')!.addEventListener('click', () => void undoLastPass());
+  torchBtn.addEventListener('click', () => void toggleTorch());
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   document.addEventListener('touchstart', unlockAudio, { once: true });
-  cameraPermissionBtn.addEventListener('click', async () => {
-    await startScanner({ fromUserAction: true });
-  });
-  startCameraBtn.addEventListener('click', async () => {
-    await startScanner({ fromUserAction: true });
-  });
+  startCameraBtn.addEventListener('click', () => launchAction());
   zoomButtons.forEach((button) => {
     button.addEventListener('click', () => {
       void applyCameraZoom(Number(button.dataset.zoom ?? '1'));
     });
   });
 
-  setScannerStatus('Caméra fermée');
-  if (!navigator.mediaDevices?.getUserMedia) {
-    setScannerStatus('Caméra indisponible.');
-    showLaunchOverlay(
-      'Caméra indisponible',
-      'Ouvrez cette page en HTTPS dans Safari ou Chrome, puis autorisez la caméra.',
-      'Réessayer'
-    );
+  // Déjà installé sur l'écran d'accueil : inutile de le reproposer.
+  if (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
+    show('install-link', false);
   }
 
-  // Caméra déjà autorisée sur ce téléphone : inutile de redemander un appui.
-  navigator.permissions?.query({ name: 'camera' as PermissionName })
-    .then((permission) => {
-      if (permission.state === 'granted' && !mediaStream) void startScanner();
-    })
-    .catch(() => {});
-
+  // Téléphone mis en veille ou autre application : la caméra se ferme, puis se rouvre toute seule au retour.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCameraStream();
+    else if (!mediaStream && scannerLaunch.classList.contains('hidden')) void startScanner();
+  });
   window.addEventListener('pagehide', stopCameraStream);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !mediaStream && scannerLaunch.classList.contains('hidden')) void startScanner();
+  });
+  void startScanner();
 </script>

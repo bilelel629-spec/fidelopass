@@ -117,6 +117,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   import {
     availableRewards, countUnit, newlyEarnedRewards, nextRewardText, progressText, type ScannedCustomer,
   } from '../../lib/scan-progress';
+  import { scanErrorText } from '../../lib/scan-errors';
   import { resolveScannedText, type ScannedKey } from '../../lib/scanner-keyboard';
 
   type ScanPayload = ScannedCustomer & {
@@ -327,17 +328,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   }
 
-  function scanError(res: Response, payload: { error?: string } | null): string {
-    if (res.status === 401) return 'Votre connexion a expiré. Reconnectez-vous, puis scannez à nouveau.';
-    if (res.status === 404) return 'Aucun client ne correspond à ce code. Cherchez-le par son nom.';
-    if (res.status === 403) {
-      return /autre point de vente/.test(payload?.error ?? '')
-        ? 'Cette carte vient d’un autre de vos points de vente. Changez de point de vente dans le menu, puis scannez à nouveau.'
-        : 'Ce n’est pas une carte de votre commerce.';
-    }
-    return payload?.error ?? 'Erreur serveur, veuillez réessayer.';
-  }
-
   function hideClient() {
     currentPayload = null;
     lastAdded = null;
@@ -368,7 +358,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
     try {
       const { res, payload } = await call(`/api/merchant/scan?code=${encodeURIComponent(code)}`);
-      if (!res.ok || !payload?.success) throw new Error(scanError(res, payload));
+      if (!res.ok || !payload?.success) throw new Error(scanErrorText(res.status, payload?.error));
       renderClient(payload.data);
       if (payload.data.demo) showFeedback('Exemple : rien n’est enregistré.', 'info');
       else if (note) showFeedback(note, 'success');
@@ -660,5 +650,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   // Jamais pendant que le commerçant écrit déjà ailleurs, par exemple pendant le chargement.
   const focusIfFree = () => { if (!document.activeElement || document.activeElement === document.body) focusInput(); };
   window.addEventListener('focus', focusIfFree);
-  focusIfFree();
+  // Lien « Il n'a pas sa carte ? » du scanner de téléphone.
+  if (window.location.hash === '#customer-search') searchInput.focus();
+  else focusIfFree();
 </script>

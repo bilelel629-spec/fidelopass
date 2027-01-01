@@ -1,5 +1,6 @@
 export const EXTENDED_TRIAL_CODE = 'ZERORISQUE';
 export const JANUARY_CODE = 'JANVIER2027';
+export const JANUARY_ALIAS = 'JANVIER';
 export const DECEMBER_CODE = 'DECEMBRE';
 export const CARDLESS_TRIAL_CODE = 'DECEMBRE26';
 export const DECEMBER_FIRST_PAID_MONTH_CENTS = 1990;
@@ -11,8 +12,12 @@ const FIRST_PAID_MONTH_CENTS: Record<string, number> = {
 };
 const TRIAL_MONTHS: Record<string, number> = { [EXTENDED_TRIAL_CODE]: 3, [DECEMBER_CODE]: 1, [JANUARY_CODE]: 1, [CARDLESS_TRIAL_CODE]: 1 };
 
+export function canonicalTrialCode(code: string) {
+  return code === JANUARY_ALIAS ? JANUARY_CODE : code;
+}
+
 export function validateTrialOfferBilling(promotionCode: string, interval: 'monthly' | 'yearly', currency: 'eur' | 'chf') {
-  if (Object.hasOwn(FIRST_PAID_MONTH_CENTS, promotionCode) && (interval !== 'monthly' || currency !== 'eur')) {
+  if (Object.hasOwn(FIRST_PAID_MONTH_CENTS, canonicalTrialCode(promotionCode)) && (interval !== 'monthly' || currency !== 'eur')) {
     throw new Error(`Le code ${promotionCode} est réservé aux abonnements mensuels en euros.`);
   }
 }
@@ -20,7 +25,8 @@ export function validateTrialOfferBilling(promotionCode: string, interval: 'mont
 /** Shared copy/validation; checkout always revalidates against the commerce's history. */
 export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolean, now = new Date()) {
   const promotionCode = (code ?? '').trim().toUpperCase();
-  const trialMonths = Object.hasOwn(TRIAL_MONTHS, promotionCode) ? TRIAL_MONTHS[promotionCode] : 0;
+  const canonicalCode = canonicalTrialCode(promotionCode);
+  const trialMonths = Object.hasOwn(TRIAL_MONTHS, canonicalCode) ? TRIAL_MONTHS[canonicalCode] : 0;
   if (promotionCode && !trialMonths) {
     throw new Error('Code d’essai invalide. Les codes de réduction se saisissent sur Stripe.');
   }
@@ -53,7 +59,7 @@ export function resolveTrialOffer(code: string | undefined, hasUsedTrial: boolea
     promotionCode,
     requiresPaymentMethod: promotionCode !== CARDLESS_TRIAL_CODE,
     trialMonths,
-    firstPaidMonthCents: FIRST_PAID_MONTH_CENTS[promotionCode] ?? null,
+    firstPaidMonthCents: FIRST_PAID_MONTH_CENTS[canonicalCode] ?? null,
     subscriptionData: { trial_end: Math.floor(end.getTime() / 1000) },
   };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveTrialOffer, validateTrialOfferBilling } from '../src/lib/trial-offer';
+import { canonicalTrialCode, resolveTrialOffer, validateTrialOfferBilling } from '../src/lib/trial-offer';
 
 const inDecember = new Date('2026-12-20T12:00:00Z');
 
@@ -94,4 +94,15 @@ test('JANVIER2027 : un mois calendaire offert puis 19 € sur le premier paiemen
   assert.throws(() => resolveTrialOffer('JANVIER2027', true), /pas encore bénéficié/);
   assert.throws(() => validateTrialOfferBilling('JANVIER2027', 'yearly', 'eur'), /mensuels en euros/);
   assert.throws(() => validateTrialOfferBilling('JANVIER2027', 'monthly', 'chf'), /mensuels en euros/);
+});
+
+test('JANVIER utilise la même offre et le même coupon que JANVIER2027', () => {
+  const now = new Date('2027-01-31T12:00:00Z');
+  const offer = resolveTrialOffer(' janvier ', false, now);
+  assert.equal(offer.promotionCode, 'JANVIER');
+  assert.equal(canonicalTrialCode(offer.promotionCode), 'JANVIER2027');
+  assert.deepEqual({ ...offer, promotionCode: 'JANVIER2027' }, resolveTrialOffer('JANVIER2027', false, now));
+  assert.throws(() => resolveTrialOffer('JANVIER', true), /pas encore bénéficié/);
+  assert.throws(() => validateTrialOfferBilling('JANVIER', 'yearly', 'eur'), /mensuels en euros/);
+  assert.throws(() => validateTrialOfferBilling('JANVIER', 'monthly', 'chf'), /mensuels en euros/);
 });

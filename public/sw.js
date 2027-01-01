@@ -51,8 +51,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Les appels API ne sont jamais mis en cache
-  if (url.pathname.startsWith('/api/')) {
+  // Ni les appels API ni les installateurs ne sont mis en cache
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/telechargements/')) {
     return; // laisse passer sans interception
   }
 

@@ -24,6 +24,22 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </form>
   </section>
 
+  <section id="connect-install" class="card dashboard-panel mb-6 p-6">
+    <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+      <div>
+        <h2 class="font-display text-xl font-bold text-slate-900">Installer l’application</h2>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">À faire sur le Mac de votre caisse, avec macOS 14 ou plus récent.</p>
+      </div>
+      <a href="/telechargements/Fidelopass-Connect-Mac.dmg" download class="btn-primary shrink-0 px-6 py-3">Télécharger pour Mac (47 Mo)</a>
+    </div>
+    <ol class="mt-5 max-w-3xl list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
+      <li>Ouvrez le fichier téléchargé, puis glissez Fidelopass Connect dans le dossier Applications.</li>
+      <li>Ouvrez Fidelopass Connect depuis Applications. Au premier lancement, le Mac affiche un avertissement : cliquez sur «&nbsp;Terminé&nbsp;» ou «&nbsp;OK&nbsp;», sans mettre l’application à la corbeille.</li>
+      <li>Ouvrez Réglages Système → Confidentialité et sécurité. En bas de la page, cliquez sur «&nbsp;Ouvrir quand même&nbsp;», puis confirmez.</li>
+    </ol>
+    <p class="mt-5 text-sm leading-6 text-slate-600">Votre caisse est sous Windows ? L’application n’est pas encore disponible : utilisez la page <a href="/dashboard/scan" class="font-semibold text-sky-800 underline underline-offset-4">Scan caisse</a> dans votre navigateur.</p>
+  </section>
+
   <div class="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
     <section id="connect-manual" class="card dashboard-panel p-6">
       <h2 class="font-display text-xl font-bold text-slate-900">Associer un ordinateur</h2>
@@ -144,6 +160,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     byId('connect-request-form').classList.toggle('hidden', !canManage);
     byId('connect-request-staff').classList.toggle('hidden', canManage);
     byId('connect-manual').classList.add('hidden');
+    byId('connect-install').classList.add('hidden');
     byId('connect-request').classList.remove('hidden');
   }
 

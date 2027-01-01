@@ -7,6 +7,7 @@ output="${1:?Indiquez le dossier de sortie du paquet macOS.}"
 dotnet_bin="${FIDELOPASS_DOTNET:-dotnet}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
+# DebugType=none : aucun chemin de la machine de construction dans le fichier public.
 # FIDELOPASS_ARCHS="arm64" accélère une construction d'essai.
 read -ra archs <<< "${FIDELOPASS_ARCHS:-arm64 x64}"
 
@@ -20,7 +21,8 @@ for arch in "${archs[@]}"; do
     swiftc -swift-version 5 -O -target "$swift_arch-apple-macosx14.0" "$mac/main.swift" -o "$scratch/ui-$arch"
     "$dotnet_bin" publish "$mac/Mac.csproj" -c Release -r "osx-$arch" --self-contained true \
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-        -p:EnableCompressionInSingleFile=true -o "$scratch/worker-$arch" --nologo
+        -p:EnableCompressionInSingleFile=false -p:DebugType=none \
+        --artifacts-path "$scratch/artifacts" -o "$scratch/worker-$arch" --nologo
     cp "$scratch/worker-$arch/ConnectScanner" "$app/Contents/MacOS/ConnectScanner-$arch"
     codesign --force --sign - "$app/Contents/MacOS/ConnectScanner-$arch"
 done
@@ -39,5 +41,9 @@ main();
 
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$scratch/Fidelopass-Connect-macOS.zip"
-mv "$scratch/Fidelopass-Connect-macOS.zip" "$output/"
+# L'image disque compresse mieux que .NET : les moteurs y entrent non compressés.
+mkdir "$scratch/dmg"
+mv "$app" "$scratch/dmg/"
+ln -s /Applications "$scratch/dmg/Applications"
+hdiutil create -quiet -volname "Fidelopass Connect" -srcfolder "$scratch/dmg" -fs HFS+ -format ULMO "$scratch/Fidelopass-Connect-Mac.dmg"
+mv "$scratch/Fidelopass-Connect-Mac.dmg" "$output/"

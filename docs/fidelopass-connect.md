@@ -57,6 +57,8 @@ Sans scannette, `python3 apps/connect/Mac/essai.py "/chemin/Fidelopass Connect.a
 apps/connect/Mac/build.sh /chemin/de/sortie
 ```
 
+Le résultat est `Fidelopass-Connect-Mac.dmg`. Le copier dans `public/telechargements/` : c'est le fichier proposé dans l'espace commerçant.
+
 Mac : Xcode Command Line Tools, SDK .NET 10 et `npm ci`. Le paquet fonctionne à partir de macOS 14, sur Apple Silicon et Intel. Il porte une signature locale : macOS avertit à la première ouverture et l'association est à refaire après chaque nouvelle version. Une signature Apple Developer ID règle les deux points.
 
 ```bash

@@ -3,17 +3,16 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
 <DashboardLayout title="Scan caisse — Fidelopass" activeNav="scan">
-  <section class="mx-auto max-w-4xl space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <section class="mx-auto max-w-2xl space-y-4">
+    <div class="flex items-center justify-between gap-3">
       <h1 class="font-display text-3xl font-bold tracking-tight text-slate-950">Scan caisse</h1>
-      <div class="app-web-only flex flex-wrap gap-2">
-        <a href="/app/install" class="btn-secondary px-4 py-2 text-sm">Scanner avec un téléphone</a>
-        <button id="fullscreen-btn" type="button" class="btn-secondary hidden px-4 py-2 text-sm sm:inline-flex">Plein écran</button>
-      </div>
+      <button id="fullscreen-btn" type="button" class="app-web-only btn-secondary hidden px-4 py-2 text-sm lg:inline-flex">Plein écran</button>
     </div>
 
     <div class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-[0_30px_80px_-58px_rgba(15,23,42,0.35)] sm:p-6">
-      <div class="app-web-only mb-2 flex flex-wrap items-center justify-between gap-2">
+      {/* Sur un écran tactile, le champ reste prêt pour une scannette sans fil, mais ne prend pas de place. */}
+      <div class="app-web-only pointer-coarse:sr-only">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <label for="scan-input" class="text-sm font-semibold text-slate-700">Scannez la carte du client avec votre scannette</label>
         <span id="scan-status-pill" class="inline-flex w-fit items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">Prêt à scanner</span>
       </div>
@@ -26,19 +25,27 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         spellcheck="false"
         autofocus
         placeholder="En attente d’une carte…"
-        class="app-web-only w-full rounded-2xl border-2 border-sky-200 bg-sky-50/50 px-5 py-4 font-mono text-xl font-bold uppercase text-slate-950 outline-none transition placeholder:font-sans placeholder:text-lg placeholder:font-medium placeholder:normal-case focus:border-sky-500 focus:bg-white focus:shadow-[0_0_0_5px_rgba(14,165,233,0.12)]"
+        class="w-full rounded-2xl border-2 border-sky-200 bg-sky-50/50 px-5 py-4 font-mono text-xl font-bold uppercase text-slate-950 outline-none transition placeholder:font-sans placeholder:text-lg placeholder:font-medium placeholder:normal-case focus:border-sky-500 focus:bg-white focus:shadow-[0_0_0_5px_rgba(14,165,233,0.12)]"
       />
-      <p id="scan-feedback" class="mt-4 hidden rounded-2xl border px-4 py-3 text-sm font-semibold" role="status"></p>
+      </div>
+      <p id="scan-feedback" class="hidden rounded-2xl border px-4 py-3 text-sm font-semibold" role="status"></p>
 
-      <div id="scan-placeholder">
+      <div id="scan-placeholder" class="mt-5 pointer-coarse:mt-0">
         <a href="/app/scan" class="app-only btn-primary w-full py-5 text-lg">Scanner une carte</a>
-        <p class="py-10 text-center text-sm leading-6 text-slate-500">
-          La fiche du client s’ouvre ici, avec le bouton pour ajouter son passage.<br />
-          Il n’a pas sa carte ? <a href="/dashboard/clients" class="font-semibold text-blue-700 underline underline-offset-4">Cherchez-le par son nom</a>.
-        </p>
+        <div class="app-web-only hidden pointer-coarse:block">
+          <a href="/app/scan" class="btn-primary w-full py-5 text-lg">Scanner une carte</a>
+          <p class="mt-3 text-center text-sm text-slate-500">Vous avez une scannette ? Scannez directement : la fiche du client s’ouvre ici.</p>
+        </div>
+
+        <div class="mt-5 border-t border-slate-200 pt-5 pointer-fine:mt-0 pointer-fine:border-0 pointer-fine:pt-0">
+          <label for="customer-search" class="font-semibold text-slate-950">Il n’a pas sa carte ?</label>
+          <input id="customer-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" class="input mt-2 w-full text-lg" placeholder="Son nom ou son téléphone" />
+          <p id="search-status" class="mt-2 hidden text-sm text-slate-600" role="status"></p>
+          <ul id="search-results" class="mt-3 hidden divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200"></ul>
+        </div>
       </div>
 
-      <div id="client-card" class="mt-4 hidden">
+      <div id="client-card" class="mt-5 hidden pointer-coarse:mt-4">
         <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div class="min-w-0">
             <h2 id="client-name" class="truncate font-display text-2xl font-bold text-slate-950">—</h2>
@@ -50,14 +57,19 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           </div>
         </div>
 
+        <div class="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+          <div id="client-bar" class="h-full rounded-full bg-blue-600"></div>
+        </div>
+
         <p id="client-earned" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-lg font-bold text-emerald-900"></p>
 
-        <button id="add-point-btn" type="button" class="btn-primary mt-4 w-full py-5 text-lg">Ajouter 1 tampon</button>
-        <form id="points-form" class="mt-4 hidden" novalidate>
+        <div class="mt-4 flex flex-col gap-3">
+        <button id="add-point-btn" type="button" class="btn-primary w-full py-5 text-lg">Ajouter 1 tampon</button>
+        <form id="points-form" class="hidden" novalidate>
           <label for="points-input" class="text-sm font-semibold text-slate-700">Combien de points ?</label>
-          <div class="mt-2 flex flex-wrap gap-2">
+          <div class="mt-2 grid grid-cols-5 gap-2">
             {[1, 5, 10, 20, 50].map((value) => (
-              <button type="button" class="btn-secondary min-h-14 min-w-16 flex-1 text-lg" data-points={value}>+{value}</button>
+              <button type="button" class="btn-secondary min-h-14 px-0 text-lg" data-points={value}>+{value}</button>
             ))}
           </div>
           <div class="mt-2 flex gap-2">
@@ -66,26 +78,31 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           </div>
         </form>
 
-        <div id="reward-box" class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <div id="reward-box" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <p class="text-sm font-bold text-emerald-900">🎁 À offrir quand il le souhaite</p>
           <div id="reward-actions" class="mt-2 space-y-2"></div>
         </div>
 
-        <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
-          <details class="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white">
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Derniers passages</summary>
-            <div id="history-list" class="space-y-2 px-4 pb-4 text-sm text-slate-500"></div>
-          </details>
-          <button id="new-scan-card" type="button" class="btn-secondary px-4 py-3 text-sm">Client suivant</button>
+        <button id="new-scan-card" type="button" class="btn-secondary w-full">Client suivant</button>
+        <button id="undo-btn" type="button" class="hidden min-h-11 text-sm font-semibold text-slate-600 underline underline-offset-4"></button>
         </div>
+
+        <details class="mt-4 rounded-2xl border border-slate-200 bg-white">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Derniers passages</summary>
+          <div id="history-list" class="space-y-2 px-4 pb-4 text-sm text-slate-500"></div>
+        </details>
       </div>
     </div>
 
     <details class="app-web-only rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
-      <summary class="cursor-pointer text-sm font-bold text-slate-800">La scannette ne lit pas la carte ?</summary>
+      <summary class="cursor-pointer text-sm font-bold text-slate-800">Une question sur la scannette ?</summary>
       <div class="mt-3 space-y-3 text-sm leading-6 text-slate-600">
+        <p class="pointer-coarse:hidden">
+          <strong class="text-slate-800">Pas de scannette ?</strong> Votre téléphone peut lire les cartes :
+          <a href="/app/install" class="font-bold text-blue-700 underline underline-offset-4">Scanner avec un téléphone</a>.
+        </p>
         <p>
-          La plupart des scannettes lisent seulement les codes-barres à lignes, pas les QR codes. Vous pouvez choisir le bon code dans
+          <strong class="text-slate-800">Elle ne lit pas la carte ?</strong> La plupart des scannettes lisent seulement les codes-barres à lignes, pas les QR codes. Vous pouvez choisir le bon code dans
           <a href="/dashboard/carte-avancee?step=4&panel=barcode" class="font-bold text-blue-700 underline underline-offset-4">Réglages avancés → Code-barres</a>.
         </p>
         <button id="demo-scan" type="button" class="btn-secondary px-4 py-2 text-sm">Voir un exemple de client</button>
@@ -103,7 +120,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   import { resolveScannedText, type ScannedKey } from '../../lib/scanner-keyboard';
 
   type ScanPayload = ScannedCustomer & {
-    client: ScannedCustomer['client'] & { telephone: string | null; email: string | null };
+    client: ScannedCustomer['client'] & { wallet_code: string; telephone: string | null; email: string | null };
     history: Array<{ id: string; type: string; valeur: number; created_at: string; note?: string | null }>;
   };
 
@@ -118,12 +135,22 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   const pointsInput = document.getElementById('points-input') as HTMLInputElement;
   const earnedMessage = document.getElementById('client-earned')!;
   const fullscreenBtn = document.getElementById('fullscreen-btn') as HTMLButtonElement | null;
-  const newScanCard = document.getElementById('new-scan-card') as HTMLButtonElement | null;
+  const newScanCard = document.getElementById('new-scan-card') as HTMLButtonElement;
+  const undoBtn = document.getElementById('undo-btn') as HTMLButtonElement;
+  const searchInput = document.getElementById('customer-search') as HTMLInputElement;
+  const searchStatus = document.getElementById('search-status')!;
+  const searchResults = document.getElementById('search-results')!;
 
   let currentPayload: ScanPayload | null = null;
   let busy = false;
-  let scannedKeys: ScannedKey[] = [];
   let lastSavedAt = 0;
+  // Carte lue pendant un enregistrement : elle s'ouvre juste après, au lieu d'être perdue.
+  let waitingCode = '';
+  let openingCode = '';
+  let lastAdded: { clientId: string; valeur: number; earned: boolean } | null = null;
+  const touchScreen = window.matchMedia('(pointer: coarse)').matches;
+  // La scannette écrit toujours dans le champ, mais le clavier du téléphone ne s'ouvre pas.
+  if (touchScreen) input.inputMode = 'none';
   let audioContext: AudioContext | null = null;
 
   function normalizeScanCode(value: string): string {
@@ -132,7 +159,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   function focusInput() {
     // Dans l'application, il n'y a pas de scannette : le clavier s'ouvrirait pour rien.
-    window.setTimeout(() => { if (!isNativeApp()) input.focus(); }, 40);
+    if (isNativeApp()) return;
+    const before = document.activeElement;
+    window.setTimeout(() => {
+      const now = document.activeElement;
+      // Le commerçant vient de choisir un autre champ : on ne lui reprend pas la main.
+      if (now !== before && now instanceof Element && now.matches('input, select, textarea')) return;
+      input.focus({ preventScroll: true });
+    }, 40);
   }
 
   function setScanState(message: string, tone: 'success' | 'error' | 'info' = 'info') {
@@ -171,7 +205,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   function showFeedback(message: string, tone: 'success' | 'error' | 'info' = 'info') {
     feedback.textContent = message;
-    feedback.className = 'mt-4 rounded-2xl border px-4 py-3 text-sm font-semibold';
+    feedback.className = 'mt-4 pointer-coarse:mt-0 pointer-coarse:mb-4 rounded-2xl border px-4 py-3 text-sm font-semibold';
     if (tone === 'success') feedback.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
     else if (tone === 'error') feedback.classList.add('border-red-200', 'bg-red-50', 'text-red-700');
     else feedback.classList.add('border-sky-200', 'bg-sky-50', 'text-sky-700');
@@ -238,6 +272,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     document.getElementById('client-contact')!.textContent = payload.client.telephone || payload.client.email || '';
     document.getElementById('client-progress')!.textContent = progressText(payload);
     document.getElementById('client-next')!.textContent = nextRewardText(payload);
+    document.getElementById('client-bar')!.style.width = `${Math.min(100, Math.max(0, (payload.progress.current / (payload.progress.goal || 1)) * 100))}%`;
     earnedMessage.textContent = `🎉 Gagné : ${earned.map((reward) => reward.label).join(', ')}`;
     earnedMessage.classList.toggle('hidden', !earned.length);
 
@@ -247,6 +282,11 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     addPointBtn.classList.toggle('btn-secondary', Boolean(before));
     addPointBtn.classList.toggle('hidden', isPoints);
     addPointBtn.disabled = Boolean(payload.demo);
+    newScanCard.classList.toggle('btn-primary', Boolean(before));
+    newScanCard.classList.toggle('btn-secondary', !before);
+    for (const name of ['order-first', 'py-5', 'text-lg']) newScanCard.classList.toggle(name, Boolean(before));
+    lastAdded = null;
+    undoBtn.classList.add('hidden');
     pointsForm.classList.toggle('hidden', !isPoints);
     pointsInput.value = '';
 
@@ -259,7 +299,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       button.addEventListener('click', () => runAction('use-reward', reward.threshold ? { reward_threshold: reward.threshold } : {}));
       return button;
     }));
-    document.getElementById('reward-box')!.classList.toggle('hidden', !rewards.length);
+    const rewardBox = document.getElementById('reward-box')!;
+    rewardBox.classList.toggle('hidden', !rewards.length);
+    // Il vient de gagner : le cadeau passe avant « Client suivant ».
+    rewardBox.classList.toggle('order-first', earned.length > 0);
 
     clientCard.classList.remove('hidden');
     scanPlaceholder?.classList.add('hidden');
@@ -270,7 +313,45 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     return res.json().catch(() => null);
   }
 
-  async function runScan(codeRaw: string) {
+  /** Sans réponse au bout de 15 secondes, la caisse ne reste pas bloquée. */
+  async function call(path: string, method = 'GET', body?: Record<string, unknown>) {
+    let timer = 0;
+    try {
+      const res = await Promise.race([
+        authFetch(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) }),
+        new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new TypeError('Pas de réponse')), 15_000); }),
+      ]);
+      return { res, payload: await readJson(res) };
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  function scanError(res: Response, payload: { error?: string } | null): string {
+    if (res.status === 401) return 'Votre connexion a expiré. Reconnectez-vous, puis scannez à nouveau.';
+    if (res.status === 404) return 'Aucun client ne correspond à ce code. Cherchez-le par son nom.';
+    if (res.status === 403) {
+      return /autre point de vente/.test(payload?.error ?? '')
+        ? 'Cette carte vient d’un autre de vos points de vente. Changez de point de vente dans le menu, puis scannez à nouveau.'
+        : 'Ce n’est pas une carte de votre commerce.';
+    }
+    return payload?.error ?? 'Erreur serveur, veuillez réessayer.';
+  }
+
+  function hideClient() {
+    currentPayload = null;
+    lastAdded = null;
+    clientCard.classList.add('hidden');
+    scanPlaceholder?.classList.remove('hidden');
+  }
+
+  function openWaitingCode(note = '') {
+    const code = waitingCode;
+    waitingCode = '';
+    if (code) void runScan(code, note);
+  }
+
+  async function runScan(codeRaw: string, note = '') {
     const code = normalizeScanCode(codeRaw);
     if (!code) {
       showFeedback('Scan vide, veuillez réessayer.', 'error');
@@ -280,26 +361,28 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
 
     busy = true;
-    showFeedback('Recherche du client...', 'info');
+    openingCode = code;
+    showFeedback('Recherche du client…', 'info');
     input.value = '';
+    clearSearch();
 
     try {
-      const res = await authFetch(`/api/merchant/scan?code=${encodeURIComponent(code)}`);
-      const payload = await readJson(res);
-      if (!res.ok || !payload?.success) throw new Error(payload?.error ?? 'Erreur serveur, veuillez réessayer.');
+      const { res, payload } = await call(`/api/merchant/scan?code=${encodeURIComponent(code)}`);
+      if (!res.ok || !payload?.success) throw new Error(scanError(res, payload));
       renderClient(payload.data);
       if (payload.data.demo) showFeedback('Exemple : rien n’est enregistré.', 'info');
+      else if (note) showFeedback(note, 'success');
       else clearFeedback();
       signal('success');
     } catch (error) {
-      currentPayload = null;
-      clientCard.classList.add('hidden');
-      scanPlaceholder?.classList.remove('hidden');
-      showFeedback(errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte.'), 'error');
+      hideClient();
+      showFeedback(`${note ? `${note} ` : ''}${errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte.')}`, 'error');
       signal('error');
     } finally {
       busy = false;
+      openingCode = '';
       focusInput();
+      openWaitingCode();
     }
   }
 
@@ -308,38 +391,153 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     return error instanceof Error ? error.message : 'Erreur serveur, veuillez réessayer.';
   }
 
-  async function runAction(action: 'add-point' | 'use-reward', body: Record<string, number> = {}) {
+  /** Un seul enregistrement à la fois. `save` rend le message à afficher. */
+  async function runSave(save: (customer: ScanPayload) => Promise<string>) {
     // Un double clic ne doit jamais compter deux passages.
     if (!currentPayload || busy || currentPayload.demo || Date.now() - lastSavedAt < 1200) return;
     busy = true;
-    const before = currentPayload;
+    const customer = currentPayload;
     const buttons = Array.from(clientCard.querySelectorAll<HTMLButtonElement>('button'));
     buttons.forEach((button) => { button.disabled = true; });
     showFeedback('Enregistrement…', 'info');
+    let saved = '';
 
     try {
-      const res = await authFetch(`/api/merchant/customers/${before.client.id}/${action}`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
-      const payload = await readJson(res);
-      if (!res.ok || !payload?.success) throw new Error(payload?.error ?? 'Erreur serveur, veuillez réessayer.');
-      renderClient(payload.data, before);
-      showFeedback(`✓ ${payload.message ?? 'C’est enregistré.'} Vous pouvez scanner le client suivant.`, 'success');
+      saved = await save(customer);
+      showFeedback(`✓ ${saved}`, 'success');
       signal('success');
     } catch (error) {
-      showFeedback(errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte pour voir si le passage est compté.'), 'error');
+      // La carte lue entre-temps attend : le commerçant doit d'abord voir que ce passage pose problème.
+      const skipped = waitingCode ? ' La carte suivante n’a pas été ouverte : scannez-la à nouveau.' : '';
+      waitingCode = '';
+      showFeedback(errorText(error, 'Vérifiez internet, puis scannez à nouveau la carte pour voir si c’est enregistré.') + skipped, 'error');
       signal('error');
-      if (error instanceof TypeError) {
-        currentPayload = null;
-        clientCard.classList.add('hidden');
-        scanPlaceholder?.classList.remove('hidden');
-      }
+      if (error instanceof TypeError) hideClient();
     } finally {
       busy = false;
       lastSavedAt = Date.now();
       buttons.forEach((button) => { button.disabled = false; });
       focusInput();
+      if (saved) openWaitingCode(`✓ ${customer.client.nom || 'Client'} : ${saved}`);
+    }
+  }
+
+  function runAction(action: 'add-point' | 'use-reward', body: Record<string, number> = {}) {
+    return runSave(async (before) => {
+      const { res, payload } = await call(`/api/merchant/customers/${before.client.id}/${action}`, 'POST', body);
+      // Enregistré, mais sans fiche à jour : on la ferme pour ne pas compter le passage deux fois.
+      if (res.status === 202) {
+        hideClient();
+        return 'C’est enregistré. Scannez à nouveau la carte pour voir le solde.';
+      }
+      if (!res.ok || !payload?.success) throw new Error(payload?.error ?? 'Erreur serveur, veuillez réessayer.');
+      renderClient(payload.data, before);
+      if (action === 'add-point') {
+        const earned = newlyEarnedRewards(before, payload.data).length > 0;
+        // Le serveur ne sait reprendre qu'une récompense à la fois.
+        if (payload.data.client.recompenses_obtenues - before.client.recompenses_obtenues <= 1) {
+          lastAdded = { clientId: before.client.id, valeur: body.valeur ?? 1, earned };
+          undoBtn.textContent = earned ? 'Erreur ? Annuler ce passage et la récompense gagnée' : 'Erreur ? Annuler ce passage';
+          undoBtn.classList.remove('hidden');
+        }
+      }
+      return payload.message ?? 'C’est enregistré.';
+    });
+  }
+
+  function undoLastAdd() {
+    const added = lastAdded;
+    if (!added) return;
+    void runSave(async () => {
+      const { res, payload } = await call(`/api/clients/${added.clientId}/adjust`, 'PATCH', {
+        delta: -added.valeur,
+        ...(added.earned ? { reprendre_recompense: true } : {}),
+      });
+      if (!res.ok) throw new Error(payload?.error ?? 'Le passage n’a pas été annulé. Réessayez.');
+      // Le retrait est fait : un souci pour relire la fiche ne doit pas faire croire le contraire.
+      const fresh = await call(`/api/merchant/scan?code=${encodeURIComponent(added.clientId)}`).catch(() => null);
+      if (!fresh?.res.ok || !fresh.payload?.success) {
+        hideClient();
+        return 'Passage annulé. Scannez à nouveau la carte pour voir le solde.';
+      }
+      renderClient(fresh.payload.data);
+      return 'Passage annulé.';
+    });
+  }
+
+  // --- Client sans sa carte ---
+  type FoundCustomer = {
+    id: string; nom: string | null; telephone: string | null; email: string | null;
+    points_actuels: number | null; tampons_actuels: number | null; cartes?: { type?: string } | null;
+  };
+  const MAX_RESULTS = 6;
+  let searchTimer = 0;
+  let searchRequest = 0;
+
+  function showSearchStatus(message: string) {
+    searchStatus.textContent = message;
+    searchStatus.classList.toggle('hidden', !message);
+  }
+
+  function clearSearch() {
+    window.clearTimeout(searchTimer);
+    searchRequest += 1;
+    searchInput.value = '';
+    searchResults.classList.add('hidden');
+    searchResults.replaceChildren();
+    showSearchStatus('');
+  }
+
+  function resultRow(customer: FoundCustomer) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'flex min-h-14 w-full items-center justify-between gap-3 bg-white px-4 py-3 text-left hover:bg-slate-50';
+    const who = document.createElement('span');
+    who.className = 'min-w-0';
+    const name = document.createElement('span');
+    name.className = 'block truncate font-semibold text-slate-950';
+    name.textContent = customer.nom || 'Client sans nom';
+    const contact = document.createElement('span');
+    contact.className = 'block truncate text-sm text-slate-500';
+    contact.textContent = customer.telephone || customer.email || '';
+    who.append(name, contact);
+    const score = document.createElement('span');
+    score.className = 'shrink-0 text-sm font-bold text-slate-700';
+    score.textContent = customer.cartes?.type === 'points'
+      ? countUnit(customer.points_actuels ?? 0, 'points')
+      : countUnit(customer.tampons_actuels ?? 0, 'tampons');
+    button.append(who, score);
+    button.addEventListener('click', () => { if (!busy) void runScan(customer.id); });
+    row.append(button);
+    return row;
+  }
+
+  async function searchCustomers() {
+    window.clearTimeout(searchTimer);
+    const term = searchInput.value.trim();
+    const request = ++searchRequest;
+    if (term.length < 2) {
+      searchResults.classList.add('hidden');
+      showSearchStatus('');
+      return;
+    }
+    try {
+      const { res, payload } = await call(`/api/clients?${new URLSearchParams({ search: term, limit: String(MAX_RESULTS) })}`);
+      // Une réponse plus lente à une ancienne recherche ne doit pas remplacer la bonne.
+      if (request !== searchRequest) return;
+      if (!res.ok) throw new Error('Recherche impossible');
+      const found: FoundCustomer[] = payload?.data ?? [];
+      const total = Number(payload?.total ?? found.length);
+      searchResults.replaceChildren(...found.map(resultRow));
+      searchResults.classList.toggle('hidden', !found.length);
+      showSearchStatus(!found.length
+        ? 'Aucun client trouvé. Essayez avec le prénom seul ou les derniers chiffres du téléphone.'
+        : total > found.length ? `${total} clients trouvés. Écrivez la suite du nom pour préciser.` : '');
+    } catch {
+      if (request !== searchRequest) return;
+      searchResults.classList.add('hidden');
+      showSearchStatus('La recherche n’a pas répondu. Vérifiez internet, puis réessayez.');
     }
   }
 
@@ -353,10 +551,9 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   }
 
   function resetScan() {
-    currentPayload = null;
+    hideClient();
     input.value = '';
-    clientCard.classList.add('hidden');
-    scanPlaceholder?.classList.remove('hidden');
+    clearSearch();
     clearFeedback();
     focusInput();
   }
@@ -366,25 +563,63 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     fullscreenBtn.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
   }
 
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') {
+  /** Retient les touches pressées dans un champ, pour relire un code mal écrit par un clavier AZERTY. */
+  function trackKeys(field: HTMLInputElement) {
+    let keys: ScannedKey[] = [];
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') return;
       // Champ vide ou correction à la main : on repart de zéro.
-      if (!input.value || event.key === 'Backspace' || event.key === 'Delete') scannedKeys = [];
-      if (event.key.length === 1 || event.key === 'Dead') scannedKeys.push({ code: event.code, shift: event.shiftKey });
-      return;
-    }
-    if (busy) return;
+      if (!field.value || event.key === 'Backspace' || event.key === 'Delete') keys = [];
+      if (event.key.length === 1 || event.key === 'Dead') keys.push({ code: event.code, shift: event.shiftKey });
+    });
+    return () => {
+      const scanned = resolveScannedText(field.value.trim(), keys);
+      keys = [];
+      return scanned;
+    };
+  }
+
+  function scanOrWait(scanned: string) {
+    if (!busy) return void runScan(scanned);
+    const code = normalizeScanCode(scanned);
+    // Même carte lue deux fois de suite : rien à rouvrir.
+    if (code && code !== openingCode && code !== currentPayload?.client.wallet_code) waitingCode = code;
+  }
+
+  const readInput = trackKeys(input);
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
     event.preventDefault();
-    const scanned = resolveScannedText(input.value, scannedKeys);
-    scannedKeys = [];
-    runScan(scanned);
+    const scanned = readInput();
+    input.value = '';
+    scanOrWait(scanned);
   });
+
+  const readSearch = trackKeys(searchInput);
+  searchInput.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(searchCustomers, 300);
+  });
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const scanned = readSearch();
+    // Une carte a été scannée alors que ce champ était sélectionné.
+    if (/FID-[A-Z0-9]{4}|[0-9a-f]{8}-[0-9a-f]{4}-|^https?:/i.test(scanned)) {
+      clearSearch();
+      scanOrWait(scanned);
+    } else void searchCustomers();
+  });
+
   document.getElementById('demo-scan')?.addEventListener('click', () => runScan('FID-DEMO123'));
-  newScanCard?.addEventListener('click', () => {
+  newScanCard.addEventListener('click', () => {
+    // Ce bouton prend la place de « Ajouter » : un double appui ne doit pas fermer la fiche sans la montrer.
+    if (busy || Date.now() - lastSavedAt < 200) return;
     resetScan();
     // L'application intercepte cette adresse et ouvre son scanner.
     if (isNativeApp()) window.location.assign('/app/scan');
   });
+  undoBtn.addEventListener('click', undoLastAdd);
   // Carte lue par le scanner de l'application. Sans accusé (preventDefault), elle réessaie quelques secondes.
   window.addEventListener('fidelopass:scan', (event) => {
     if (!isNativeApp() || busy || !(event instanceof CustomEvent) || typeof event.detail !== 'string') return;
@@ -407,27 +642,23 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   pointsForm.querySelectorAll<HTMLButtonElement>('[data-points]').forEach((button) => {
     button.addEventListener('click', () => addPoints(Number(button.dataset.points)));
   });
-  let pointsKeys: ScannedKey[] = [];
-  pointsInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') return;
-    if (!pointsInput.value || event.key === 'Backspace' || event.key === 'Delete') pointsKeys = [];
-    if (event.key.length === 1 || event.key === 'Dead') pointsKeys.push({ code: event.code, shift: event.shiftKey });
-  });
+  const readPoints = trackKeys(pointsInput);
   pointsForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const typed = pointsInput.value.trim();
-    const scanned = resolveScannedText(typed, pointsKeys);
-    pointsKeys = [];
+    const scanned = readPoints();
     pointsInput.value = '';
-    if (busy) return;
     // Le client suivant a été scanné alors que ce champ était sélectionné.
-    if (/^\d{1,5}$/.test(typed) || !typed) addPoints(Number(typed));
-    else void runScan(scanned);
+    if (typed && !/^\d{1,5}$/.test(typed)) scanOrWait(scanned);
+    else if (!busy) addPoints(Number(typed));
   });
 
   document.addEventListener('click', (event) => {
-    if (!busy && event.target !== pointsInput) focusInput();
+    // On laisse écrire dans un autre champ, ou choisir dans un menu.
+    if (!busy && !(event.target instanceof Element && event.target.closest('input, select, textarea, label'))) focusInput();
   });
-  window.addEventListener('focus', focusInput);
-  focusInput();
+  // Jamais pendant que le commerçant écrit déjà ailleurs, par exemple pendant le chargement.
+  const focusIfFree = () => { if (!document.activeElement || document.activeElement === document.body) focusInput(); };
+  window.addEventListener('focus', focusIfFree);
+  focusIfFree();
 </script>

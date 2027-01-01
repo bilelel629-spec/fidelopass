@@ -53,6 +53,7 @@ const NOTE_LABELS: Record<string, string> = {
   'Récompense avis Google': 'Avis Google',
   'Bonus anniversaire automatique': 'Bonus anniversaire',
   'Récompense utilisée depuis l’onglet Clients': 'Fiche client',
+  'Passage ajouté depuis l’onglet Clients': 'Fiche client',
 };
 
 export function describeMovement(movement: Movement): Activity {

@@ -5,13 +5,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 <DashboardLayout title="Clients — Fidelopass" activeNav="clients">
   <div class="mb-6">
     <h1 class="dashboard-title">Clients</h1>
-    <p id="clients-total" class="dashboard-subtitle">Touchez un client pour voir sa fiche, lui donner une récompense ou corriger son solde.</p>
+    <p id="clients-total" class="dashboard-subtitle">Touchez un nom pour ouvrir sa fiche.</p>
   </div>
 
-  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-tour="clients-search">
+  <div class="mb-4" data-tour="clients-search">
     <label class="sr-only" for="search">Chercher un client</label>
-    <input id="search" type="search" class="input sm:max-w-sm" placeholder="Prénom, téléphone ou code FID" autocomplete="off" />
-    <button id="export-csv-btn" type="button" class="btn-secondary shrink-0 px-4 py-2.5 text-sm">Télécharger la liste (Excel)</button>
+    <input id="search" type="search" class="input w-full text-lg sm:max-w-md" placeholder="Son nom ou son téléphone" autocomplete="off" enterkeyhint="search" />
   </div>
   <div id="groups" role="group" aria-label="Afficher" class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
     {[['', 'Tous'], ['recompense', '🎁 Récompense à donner'], ['bientot', '⭐ Bientôt la récompense'], ['absents', '👋 Absents depuis 30 jours']].map(([id, label]) => (
@@ -19,23 +18,29 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     ))}
   </div>
   <a id="notifier" class="mb-4 hidden font-bold text-blue-700 underline underline-offset-4">Envoyer une notification à ces clients</a>
-  <p id="page-status" role="status" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm"></p>
 
   <div class="card overflow-hidden" data-tour="clients-list">
     <div id="clients-list"><p class="p-6 text-sm text-slate-600">Chargement...</p></div>
   </div>
 
-  <div class="mt-6 text-sm text-slate-600">
-    <p>Une carte n’affiche pas le bon solde sur le téléphone d’un client ?</p>
-    <button id="refresh-wallets-btn" type="button" class="mt-1 min-h-11 font-bold text-blue-700 underline underline-offset-4 disabled:opacity-60">Renvoyer les soldes sur les téléphones</button>
+  <div class="mt-6 grid gap-3 sm:grid-cols-2">
+    <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm text-slate-600">
+      <p>Garder une copie de vos clients</p>
+      <button id="export-csv-btn" type="button" class="mt-1 min-h-11 text-left font-bold text-blue-700 underline underline-offset-4 disabled:opacity-60">Télécharger la liste (Excel)</button>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm text-slate-600">
+      <p>Un client ne voit pas le bon solde sur son téléphone ?</p>
+      <button id="refresh-wallets-btn" type="button" class="mt-1 min-h-11 text-left font-bold text-blue-700 underline underline-offset-4 disabled:opacity-60">Renvoyer les soldes sur les téléphones</button>
+    </div>
   </div>
+  <p id="page-status" role="status" class="mt-3 hidden rounded-xl border px-4 py-3 text-sm"></p>
 
   <dialog id="client-sheet" aria-labelledby="sheet-name" class="client-sheet">
     <div class="p-5 sm:p-6">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h2 id="sheet-name" tabindex="-1" class="break-words font-display text-2xl font-bold text-slate-950 outline-none"></h2>
-          <p id="sheet-contact" class="mt-1 break-words text-sm text-slate-600"></p>
+          <p id="sheet-contact" class="mt-1 flex flex-wrap items-center gap-x-4 text-sm text-slate-600"></p>
           <p id="sheet-since" class="text-sm text-slate-600"></p>
         </div>
         <button id="sheet-close" type="button" aria-label="Fermer la fiche" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-700 hover:bg-slate-200">×</button>
@@ -49,6 +54,21 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
       <button id="sheet-retry" type="button" class="btn-secondary mt-3 hidden w-full px-4 py-3 text-sm">Relire le solde</button>
       <div id="sheet-rewards" class="mt-3 space-y-2"></div>
+      <div id="sheet-visit" class="mt-3 hidden">
+        <button id="visit-stamp" type="button" class="btn-primary w-full py-4 text-lg">Ajouter 1 tampon</button>
+        <form id="visit-points" class="hidden" novalidate>
+          <label for="visit-value" class="text-sm font-semibold text-slate-700">Ajouter des points</label>
+          <div class="mt-2 grid grid-cols-5 gap-2">
+            {[1, 5, 10, 20, 50].map((value) => (
+              <button type="button" class="btn-secondary min-h-12 px-0 text-base" data-points={value}>+{value}</button>
+            ))}
+          </div>
+          <div class="mt-2 flex gap-2">
+            <input id="visit-value" type="text" inputmode="numeric" autocomplete="off" class="input min-w-0 flex-1" placeholder="Autre nombre" />
+            <button type="submit" class="btn-primary px-5 py-3">Ajouter</button>
+          </div>
+        </form>
+      </div>
 
       <div id="sheet-confirm" class="mt-3 hidden rounded-2xl border border-amber-300 bg-amber-50 p-4">
         <p id="confirm-text" class="text-sm font-semibold text-slate-900"></p>
@@ -58,6 +78,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         </div>
       </div>
       <p id="sheet-status" role="status" class="mt-3 hidden rounded-xl border px-4 py-3 text-sm"></p>
+      <button id="sheet-undo" type="button" class="hidden min-h-11 w-full text-sm font-semibold text-slate-600 underline underline-offset-4"></button>
 
       <details id="sheet-correct" class="mt-4 rounded-2xl border border-slate-200 px-4">
         <summary class="flex min-h-12 cursor-pointer items-center text-sm font-bold text-slate-900">Corriger le solde</summary>
@@ -107,7 +128,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 <script>
   import { authFetch } from '../../lib/api';
   import { customerCard, escapeHtml, formatPhone, lastVisitLabel, movementRow, toCsv, type Customer, type Movement } from '../../lib/customer-activity';
-  import { availableRewards, countUnit, nextRewardText, progressText, type AvailableReward } from '../../lib/scan-progress';
+  import { availableRewards, countUnit, newlyEarnedRewards, nextRewardText, progressText, type AvailableReward } from '../../lib/scan-progress';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const PAGE_SIZE = 50;
@@ -123,13 +144,24 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   /** Vrai quand le solde affiché vient d'être lu sur le serveur : sans cela, on ne modifie rien. */
   let fresh = false;
   let listRequest = 0;
+  let lastSavedAt = 0;
+  let undoAction: (() => Promise<void>) | null = null;
   let confirmAction: (() => Promise<void>) | null = null;
 
   const name = (customer: Customer) => customer.nom?.trim() || 'Client sans prénom';
 
+  /** Sans réponse au bout de 15 secondes, la fiche ne reste pas bloquée. */
+  function call(path: string, init?: RequestInit): Promise<Response> {
+    let timer = 0;
+    return Promise.race([
+      authFetch(path, init),
+      new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Error('Pas de réponse')), 15_000); }),
+    ]).finally(() => window.clearTimeout(timer));
+  }
+
   function showStatus(element: HTMLElement, message: string, ok = true) {
     element.textContent = message;
-    element.className = `${element.id === 'page-status' ? 'mb-4' : 'mt-3'} rounded-xl border px-4 py-3 text-sm font-semibold ${ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-800'}`;
+    element.className = `mt-3 rounded-xl border px-4 py-3 text-sm font-semibold ${ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-800'}`;
   }
 
   // ── Liste ───────────────────────────────────────────────────────────
@@ -140,13 +172,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   function customerRow(customer: Customer) {
     const card = customerCard(customer);
     const rewards = rewardCount(customer);
-    const contact = formatPhone(customer.telephone) || customer.email || customer.wallet_code || '';
+    // Le code ne sert que pour reconnaître un client qui n'a rien laissé d'autre.
+    const contact = formatPhone(customer.telephone) || customer.email || (customer.nom?.trim() ? '' : customer.wallet_code) || '';
     return `
       <li class="border-b border-slate-200 last:border-0">
         <button type="button" data-customer="${escapeHtml(customer.id)}" class="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-sky-50 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 sm:px-6">
           <span class="min-w-0 flex-1">
             <span class="block truncate font-bold text-slate-950">${escapeHtml(name(customer))}</span>
-            <span class="block truncate text-sm text-slate-600">${escapeHtml(contact)}</span>
+            ${contact ? `<span class="block truncate text-sm text-slate-600">${escapeHtml(contact)}</span>` : ''}
             ${rewards ? `<span class="mt-1 inline-block rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">🎁 ${rewards > 1 ? `${rewards} récompenses` : 'Récompense'} à donner</span>` : ''}
           </span>
           <span class="shrink-0 text-right">
@@ -160,7 +193,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   async function fetchCustomers(term: string, pageNumber: number, limit: number, groupe = ''): Promise<{ data: Customer[]; total: number }> {
     const params = new URLSearchParams({ limit: String(limit), page: String(pageNumber), ...(term ? { search: term } : {}), ...(groupe ? { groupe } : {}) });
-    const res = await authFetch(`/api/clients?${params}`);
+    const res = await call(`/api/clients?${params}`);
     if (!res.ok) throw new Error('Liste indisponible');
     const payload = await res.json();
     return { data: payload.data ?? [], total: Number(payload.total ?? 0) };
@@ -183,7 +216,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         $('clients-total').textContent = GROUP_TEXTS[group]!(total);
       } else if (!term) {
         $('clients-total').textContent = total
-          ? `${total} client${total > 1 ? 's' : ''}. Touchez un nom pour voir sa fiche, donner une récompense ou corriger un solde.`
+          ? `${total} client${total > 1 ? 's' : ''}. Touchez un nom pour ouvrir sa fiche.`
           : 'La liste se remplit toute seule quand vos clients prennent votre carte.';
       }
       if (!data.length) {
@@ -256,6 +289,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   }
 
   function askConfirm(text: string, button: string, action: () => Promise<void>) {
+    hideUndo();
     $('sheet-status').classList.add('hidden');
     $('confirm-text').textContent = text;
     $('confirm-yes').textContent = button;
@@ -265,10 +299,32 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     $('confirm-yes').focus({ preventScroll: true });
   }
 
+  function contactLink(scheme: string, target?: string | null, label?: string | null) {
+    if (!target) return null;
+    const link = document.createElement('a');
+    link.href = scheme + target;
+    link.textContent = label || target;
+    link.className = 'inline-flex min-h-11 max-w-full items-center break-all font-semibold text-blue-700 underline underline-offset-4';
+    return link;
+  }
+
+  function hideUndo() {
+    undoAction = null;
+    $('sheet-undo').classList.add('hidden');
+  }
+
   function renderSheet(customer: Customer) {
     const card = customerCard(customer);
+    hideUndo();
+    $('sheet-visit').classList.toggle('hidden', !fresh);
+    $('visit-stamp').classList.toggle('hidden', card.carte.type === 'points');
+    $('visit-points').classList.toggle('hidden', card.carte.type !== 'points');
     $('sheet-name').textContent = name(customer);
-    $('sheet-contact').textContent = [formatPhone(customer.telephone), customer.email, customer.wallet_code].filter(Boolean).join(' · ');
+    $('sheet-contact').replaceChildren(...[
+      contactLink('tel:', customer.telephone?.replace(/[^\d+]/g, ''), formatPhone(customer.telephone)),
+      contactLink('mailto:', customer.email, customer.email),
+      customer.wallet_code ? `Code ${customer.wallet_code}` : null,
+    ].filter((item) => item !== null));
     const since = customer.created_at ? new Date(customer.created_at) : null;
     $('sheet-since').textContent = [
       since && !Number.isNaN(since.getTime()) ? `Client depuis le ${since.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
@@ -297,7 +353,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     renderSheet(customer);
     void loadHistory(customer);
     try {
-      const res = await authFetch(`/api/clients/${customer.id}`);
+      const res = await call(`/api/clients/${customer.id}`);
       if (!res.ok) throw new Error();
       const { data } = await res.json() as { data: Customer };
       const before = `${customer.points_actuels}/${customer.tampons_actuels}/${customer.recompenses_obtenues}`;
@@ -319,7 +375,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     const box = $('sheet-history');
     const all = $<HTMLAnchorElement>('sheet-all');
     try {
-      const res = await authFetch(`/api/transactions?client_id=${customer.id}&limit=6`);
+      const res = await call(`/api/transactions?client_id=${customer.id}&limit=6`);
       if (!res.ok) throw new Error();
       const payload: { data?: Movement[]; has_more?: boolean } = await res.json();
       if (selected?.id !== customer.id) return;
@@ -343,14 +399,21 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     $('sheet-all').classList.add('hidden');
     $<HTMLDetailsElement>('sheet-correct').open = false;
     $<HTMLInputElement>('correct-value').value = '1';
+    $<HTMLInputElement>('visit-value').value = '';
     $('sheet-history').innerHTML = '<p class="py-3 text-sm text-slate-600">Chargement...</p>';
     void refreshSheet(customer);
     sheet.showModal();
+    // Le bouton Retour du téléphone ferme la fiche, sans quitter la liste.
+    if (!window.history.state?.fiche) window.history.pushState({ fiche: true }, '');
     sheet.scrollTop = 0;
     $('sheet-name').focus();
   }
 
+  window.addEventListener('popstate', () => {
+    if (sheet.open && !window.history.state?.fiche) sheet.close();
+  });
   sheet.addEventListener('close', () => {
+    if (window.history.state?.fiche) window.history.back();
     selected = null;
     if (changed) void loadCustomers();
   });
@@ -367,7 +430,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     busy = true;
     let answered = false;
     try {
-      const res = await authFetch(path, { method, body: JSON.stringify(body) });
+      const res = await call(path, { method, body: JSON.stringify(body) });
       const payload = await res.json().catch(() => null);
       answered = Boolean(payload);
       if (payload?.code === 'REWARD_TAKEN_BACK') {
@@ -402,6 +465,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       void refreshSheet(customer);
     } finally {
       busy = false;
+      lastSavedAt = Date.now();
     }
   }
 
@@ -412,6 +476,59 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     button.disabled = true;
     await action();
     button.disabled = false;
+  });
+
+  /** Le client est venu sans sa carte : son passage compte comme s'il avait été scanné. */
+  async function addVisit(value: number) {
+    const customer = selected;
+    // Un double appui ne doit jamais compter deux passages.
+    if (!customer || busy || !fresh || Date.now() - lastSavedAt < 1200) return;
+    closeConfirm();
+    hideUndo();
+    // Copie : la fiche ouverte est mise à jour dès la réponse du serveur.
+    const before = customerCard({ ...customer });
+    const { type } = before.carte;
+    const id = customer.id;
+    const buttons = Array.from($('sheet-visit').querySelectorAll<HTMLButtonElement>('button'));
+    buttons.forEach((button) => { button.disabled = true; });
+    await send('/api/transactions', 'POST', {
+      client_id: id, type: type === 'points' ? 'ajout_points' : 'ajout_tampon', valeur: value, note: 'Passage ajouté depuis l’onglet Clients',
+    }, (updated) => {
+      const after = customerCard(updated);
+      const earned = newlyEarnedRewards(before, after);
+      // Le serveur ne sait reprendre qu'une récompense à la fois.
+      if (after.client.recompenses_obtenues - before.client.recompenses_obtenues <= 1) {
+        undoAction = () => send(`/api/clients/${id}/adjust`, 'PATCH', {
+          delta: -value, ...(earned.length ? { reprendre_recompense: true } : {}),
+        }, (corrected) => `Passage annulé. Solde : ${progressText(customerCard(corrected))}.`);
+        $('sheet-undo').textContent = earned.length ? 'Erreur ? Annuler ce passage et la récompense gagnée' : 'Erreur ? Annuler ce passage';
+        $('sheet-undo').classList.remove('hidden');
+      }
+      $<HTMLInputElement>('visit-value').value = '';
+      const won = earned.length ? ` 🎉 Gagné : ${earned.map((reward) => reward.label).join(', ')}.` : '';
+      return `✓ ${countUnit(value, type)} ajouté${value > 1 ? 's' : ''}.${won}`;
+    });
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+
+  $('visit-stamp').addEventListener('click', () => void addVisit(1));
+  document.querySelectorAll<HTMLButtonElement>('#visit-points [data-points]').forEach((button) => {
+    button.addEventListener('click', () => void addVisit(Number(button.dataset.points)));
+  });
+  $('visit-points').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = $<HTMLInputElement>('visit-value');
+    const value = Number(input.value.trim());
+    if (Number.isInteger(value) && value >= 1 && value <= 1000) return void addVisit(value);
+    hideUndo();
+    showStatus($('sheet-status'), 'Indiquez un nombre de points entre 1 et 1000.', false);
+    input.focus();
+  });
+  $('sheet-undo').addEventListener('click', async () => {
+    const action = undoAction;
+    if (!action || busy || Date.now() - lastSavedAt < 600) return;
+    hideUndo();
+    await action();
   });
 
   function giveReward(reward: AvailableReward) {
@@ -495,6 +612,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   });
 
+  // Page rechargée pendant qu'une fiche était ouverte.
+  if (window.history.state?.fiche) window.history.replaceState(null, '');
   selectGroup(new URLSearchParams(window.location.search).get('groupe') ?? '');
   void loadCustomers(0);
 </script>

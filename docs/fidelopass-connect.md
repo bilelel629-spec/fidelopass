@@ -59,7 +59,9 @@ apps/connect/Mac/build.sh /chemin/de/sortie
 
 Le résultat est `Fidelopass-Connect-Mac.dmg`. Le copier dans `public/telechargements/` : c'est le fichier proposé dans l'espace commerçant.
 
-Mac : Xcode Command Line Tools, SDK .NET 10 et `npm ci`. Le paquet fonctionne à partir de macOS 14, sur Apple Silicon et Intel. Il porte une signature locale : macOS avertit à la première ouverture et l'association est à refaire après chaque nouvelle version. Une signature Apple Developer ID règle les deux points.
+Mac : Xcode Command Line Tools, SDK .NET 10 et `npm ci`. Le paquet fonctionne à partir de macOS 14, sur Apple Silicon et Intel. Sans réglage, il porte une signature locale, pour les essais seulement : macOS bloque sa première ouverture.
+
+Pour le paquet public, `FIDELOPASS_SIGN_ID` donne le nom du certificat « Developer ID Application » du trousseau et `FIDELOPASS_NOTARY_PROFILE` le profil `notarytool` : le script signe, envoie à Apple et attache la validation.
 
 ```bash
 dotnet publish apps/connect/Windows/Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
@@ -80,7 +82,7 @@ npm run test:connect:db
 - La L8BL Pro par câble et en Bluetooth, d'autres modèles, et tout lecteur sur Windows.
 - L'application Windows sur un poste Windows : elle est seulement compilée. Fenêtre, message, son, démarrage automatique, veille.
 - Un logiciel de caisse réel au premier plan.
-- La signature des deux applications.
+- La signature de l'application Windows.
 
 ## Formats vérifiés dans le code source
 

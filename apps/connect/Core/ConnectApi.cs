@@ -16,7 +16,7 @@ public record LinkResult(ConnectAccount? Account, string? Token, string Message,
 public sealed class ConnectApi : IDisposable
 {
     public const string ProductionServer = "https://api.fidelopass.com";
-    public const string Version = "0.3.2";
+    public const string Version = "0.3.3";
 
     private readonly HttpClient http;
     private readonly TimeSpan retryDelay;

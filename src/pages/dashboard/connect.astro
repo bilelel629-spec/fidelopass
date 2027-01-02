@@ -4,9 +4,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
 <DashboardLayout title="Fidelopass Connect — Fidelopass" activeNav="connect">
   <div class="mb-6">
-    <p class="dashboard-kicker">Mode caisse</p>
     <h1 class="dashboard-title">Fidelopass Connect</h1>
-    <p class="dashboard-subtitle">Gardez votre logiciel de caisse à l’écran : Connect lit la scannette et ajoute le passage en arrière-plan.</p>
+    <p class="dashboard-subtitle">Ajoutez des tampons avec la scannette, sans quitter votre logiciel de caisse.</p>
   </div>
 
   <p id="connect-error" role="alert" class="mb-6 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"></p>
@@ -15,7 +14,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   <section id="connect-request" class="card dashboard-panel mb-6 hidden p-6">
     <h2 class="font-display text-xl font-bold text-slate-900">Autoriser cet ordinateur ?</h2>
-    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Fidelopass Connect pourra ajouter des passages depuis cet ordinateur. L’application n’a pas accès à votre compte, et vous pourrez la retirer à tout moment.</p>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Il pourra ajouter des passages, sans accéder à votre compte. Vous pourrez le retirer à tout moment.</p>
     <p id="connect-request-staff" class="mt-4 hidden text-sm font-semibold leading-6 text-slate-900">Demandez au propriétaire ou à un administrateur de se connecter pour autoriser cet ordinateur.</p>
     <form id="connect-request-form" class="mt-5 hidden max-w-md">
       <label for="connect-point" class="text-sm font-semibold text-slate-900">Point de vente de cette caisse</label>
@@ -24,44 +23,57 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     </form>
   </section>
 
-  <section id="connect-install" class="card dashboard-panel mb-6 p-6">
-    <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-      <div>
-        <h2 class="font-display text-xl font-bold text-slate-900">Installer l’application</h2>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">À faire sur le Mac de votre caisse, avec macOS 14 ou plus récent. Connect fonctionne avec les cartes à tampons et une scannette réglée en mode «&nbsp;port série&nbsp;».</p>
-      </div>
-      <a href="/telechargements/Fidelopass-Connect-Mac.dmg" download class="btn-primary shrink-0 px-6 py-3">Télécharger pour Mac (47 Mo)</a>
-    </div>
-    <ol class="mt-5 max-w-3xl list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
-      <li>Ouvrez le fichier téléchargé, puis glissez Fidelopass Connect dans le dossier Applications.</li>
-      <li>Ouvrez Fidelopass Connect depuis Applications. Si le Mac demande une confirmation, cliquez sur «&nbsp;Ouvrir&nbsp;».</li>
-    </ol>
-    <p class="mt-5 text-sm leading-6 text-slate-600">Votre caisse est sous Windows ? L’application n’est pas encore disponible : utilisez la page <a href="/dashboard/scan" class="font-semibold text-sky-800 underline underline-offset-4">Scan caisse</a> dans votre navigateur.</p>
+  <p id="connect-loading" class="text-sm text-slate-600">Chargement…</p>
+
+  <section id="connect-terminals" aria-labelledby="connect-terminals-title" class="card dashboard-panel mb-6 hidden p-6">
+    <h2 id="connect-terminals-title" class="font-display text-xl font-bold text-slate-900">Vos caisses</h2>
+    <div id="connect-list" class="mt-4 space-y-3 text-sm text-slate-600" aria-live="polite"></div>
   </section>
 
-  <div class="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-    <section id="connect-manual" class="card dashboard-panel p-6">
-      <h2 class="font-display text-xl font-bold text-slate-900">Associer un ordinateur</h2>
-      <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
-        <li>Ouvrez Fidelopass Connect sur l’ordinateur de caisse.</li>
-        <li>Cliquez sur « Se connecter », puis autorisez l’ordinateur.</li>
-        <li>Branchez la scannette réservée à Fidelopass.</li>
-      </ol>
-      <p class="mt-5 text-sm leading-6 text-slate-600">Vous préférez ne pas vous connecter sur l’ordinateur de caisse ? Créez un code ici et recopiez-le dans l’application.</p>
-      <button id="connect-create" type="button" class="btn-secondary mt-3 hidden w-full py-3">Créer un code</button>
-      <p id="connect-staff" class="mt-5 hidden text-sm leading-6 text-slate-600">Demandez au propriétaire ou à un administrateur de créer le code.</p>
-      <div id="connect-code-panel" class="mt-5 hidden rounded-2xl border border-sky-200 bg-sky-50 p-5 text-center" aria-live="polite">
-        <p id="connect-code" class="font-mono text-4xl font-bold tracking-[0.12em] text-slate-950"></p>
-        <p id="connect-code-help" class="mt-2 text-sm text-slate-600"></p>
-      </div>
-      <a href="/code/connect-commands.pdf" class="mt-4 inline-flex text-sm font-semibold text-sky-800 underline underline-offset-4">Télécharger les commandes à imprimer (PDF)</a>
-    </section>
+  {/* Ouvert pour une première installation, replié dès qu'une caisse est associée. */}
+  <details id="connect-install" open class="card dashboard-panel mb-6 hidden p-6">
+    <summary id="connect-install-title" class="cursor-pointer font-display text-xl font-bold text-slate-900">Installer Connect</summary>
+    <ol class="mt-5 grid gap-6 lg:grid-cols-3">
+      <li>
+        <h3 class="font-bold text-slate-900">1. Téléchargez</h3>
+        <p class="mt-1 text-sm leading-6 text-slate-600">Sur le Mac de votre caisse, puis glissez Connect dans Applications.</p>
+        <a href="/telechargements/Fidelopass-Connect-Mac.dmg" download class="btn-primary mt-4 w-full px-5 py-3 sm:w-auto">Télécharger pour Mac</a>
+      </li>
+      <li>
+        <h3 class="font-bold text-slate-900">2. Connectez-vous</h3>
+        <p class="mt-1 text-sm leading-6 text-slate-600">Ouvrez Connect, cliquez sur «&nbsp;Se connecter&nbsp;», puis autorisez l’ordinateur.</p>
+      </li>
+      <li>
+        <h3 class="font-bold text-slate-900">3. Branchez la scannette</h3>
+        <p class="mt-1 text-sm leading-6 text-slate-600">Scannez une carte : le tampon s’ajoute tout seul.</p>
+      </li>
+    </ol>
+    <p class="mt-6 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-600">Il vous faut : macOS 14 ou plus récent, une carte à tampons et une scannette en mode «&nbsp;port série&nbsp;».</p>
+  </details>
 
-    <section class="card dashboard-panel p-6">
-      <h2 class="font-display text-xl font-bold text-slate-900">Vos caisses</h2>
-      <div id="connect-list" class="mt-4 space-y-3 text-sm text-slate-600" aria-live="polite">Chargement…</div>
-    </section>
-  </div>
+  <details id="connect-help" class="card dashboard-panel hidden p-6">
+    <summary class="cursor-pointer font-bold text-slate-900">Besoin d’aide ?</summary>
+    <div class="mt-4 divide-y divide-slate-200 text-sm leading-6 text-slate-600">
+      <div class="pb-4">
+        <h3 class="font-bold text-slate-900">Votre caisse est sous Windows</h3>
+        <p>Connect n’est pas encore disponible. Utilisez <a href="/dashboard/scan" class="font-semibold text-sky-800 underline underline-offset-4">Scan caisse</a> dans votre navigateur.</p>
+      </div>
+      <div class="py-4">
+        <h3 class="font-bold text-slate-900">Vous ne voulez pas vous connecter sur la caisse</h3>
+        <p>Créez un code ici, puis recopiez-le dans Connect.</p>
+        <button id="connect-create" type="button" class="btn-secondary mt-3 hidden px-5 py-3">Créer un code</button>
+        <p id="connect-staff" class="mt-2 hidden font-semibold">Seul le propriétaire ou un administrateur peut créer ce code.</p>
+        <div id="connect-code-panel" class="mt-4 hidden max-w-md rounded-2xl border border-sky-200 bg-sky-50 p-5 text-center" aria-live="polite">
+          <p id="connect-code" class="font-mono text-4xl font-bold tracking-[0.12em] text-slate-950"></p>
+          <p id="connect-code-help" class="mt-2 text-sm text-slate-600"></p>
+        </div>
+      </div>
+      <div class="pt-4">
+        <h3 class="font-bold text-slate-900">Donner une récompense avec la scannette</h3>
+        <p>Imprimez les <a href="/code/connect-commands.pdf" class="font-semibold text-sky-800 underline underline-offset-4">codes à scanner (PDF)</a>.</p>
+      </div>
+    </div>
+  </details>
 </DashboardLayout>
 
 <script>
@@ -145,9 +157,20 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     if (requested && byId('connect-request').classList.contains('hidden')) showRequest(data.can_manage, data.points_vente);
     if (waiting && data.terminals.some((terminal) => !known.has(terminal.id))) stopWaiting('Ordinateur associé.');
     known = new Set(data.terminals.map((terminal) => terminal.id));
-    byId('connect-list').replaceChildren(...(data.terminals.length
-      ? data.terminals.map((terminal) => row(terminal, data.can_manage))
-      : ['Aucun ordinateur associé pour le moment.']));
+    byId('connect-list').replaceChildren(...data.terminals.map((terminal) => row(terminal, data.can_manage)));
+    byId('connect-terminals').classList.toggle('hidden', !data.terminals.length);
+    showGuide(data.terminals.length > 0);
+  }
+
+  /** Au premier chargement seulement : la liste est relue ensuite, sans refermer ce que le commerçant a ouvert. */
+  function showGuide(installed: boolean) {
+    if (byId('connect-loading').classList.contains('hidden')) return;
+    byId('connect-loading').classList.add('hidden');
+    if (!byId('connect-request').classList.contains('hidden')) return;
+    byId<HTMLDetailsElement>('connect-install').open = !installed;
+    if (installed) byId('connect-install-title').textContent = 'Ajouter un autre ordinateur';
+    byId('connect-install').classList.remove('hidden');
+    byId('connect-help').classList.remove('hidden');
   }
 
   function showRequest(canManage: boolean, points: Array<{ id: string; nom: string }>) {
@@ -158,8 +181,6 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     select.replaceChildren(...choices);
     byId('connect-request-form').classList.toggle('hidden', !canManage);
     byId('connect-request-staff').classList.toggle('hidden', canManage);
-    byId('connect-manual').classList.add('hidden');
-    byId('connect-install').classList.add('hidden');
     byId('connect-request').classList.remove('hidden');
   }
 
@@ -207,7 +228,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   });
 
   load().catch((error) => {
-    byId('connect-list').textContent = '';
+    showGuide(false);
     showError(error instanceof Error ? error.message : 'Impossible de charger vos caisses.');
   });
 </script>

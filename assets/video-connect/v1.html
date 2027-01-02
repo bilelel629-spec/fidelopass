@@ -1,0 +1,130 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Fidelopass Connect, v1</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=block">
+<style>html,body{margin:0;background:#17153b;height:100%}canvas{display:block;width:100vw;max-height:100vh;object-fit:contain;margin:auto}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Ouvrir avec #t=12 pour figer l'image à 12 secondes. renderAt(t) dessine n'importe quel instant.
+const P={mur:'#f3e4c6',sable:'#e2cca2',bois:'#b9814f',papier:'#fffaf0',indigo:'#26245e',encre:'#17153b',bleu:'#4145d6',vert:'#1f9d61',rouge:'#a61b1b',peau:'#e0a67c',gris:'#8a84a0',pale:'#ece7f3'};
+const FPS=12, DUREE=46, c=document.getElementById('c'), W=1920, H=1080; let g=c.getContext('2d');
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), out=x=>1-Math.pow(1-clamp(x),3), inout=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const move=(t,t0,d,a,b)=>a+(b-a)*inout((t-t0)/d);
+function text(s,x,y,size,color=P.encre,weight=700,align='left'){g.font=`${weight} ${size}px "Plus Jakarta Sans",system-ui,sans-serif`;g.fillStyle=color;g.textAlign=align;g.textBaseline='alphabetic';g.fillText(s,x,y);return g.measureText(s).width}
+function box(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+// Papier découpé : bords légèrement irréguliers.
+function cut(pts,fill,seed=1,amp=2.2){const r=rng(seed*97);g.beginPath();pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/38));for(let k=0;k<n;k++){const x=p[0]+(q[0]-p[0])*k/n+(r()-.5)*amp*2,y=p[1]+(q[1]-p[1])*k/n+(r()-.5)*amp*2;i||k?g.lineTo(x,y):g.moveTo(x,y)}});g.closePath();g.fillStyle=fill;g.fill()}
+function rr(x,y,w,h,r){const p=[];[[x+w-r,y+r,-90],[x+w-r,y+h-r,0],[x+r,y+h-r,90],[x+r,y+r,180]].forEach(([a,b,d])=>{for(let k=0;k<=5;k++){const t=(d+k*18)*Math.PI/180;p.push([a+Math.cos(t)*r,b+Math.sin(t)*r])}});return p}
+function grain(n,color,alpha,seed,fx,size=[2,5]){const r=rng(seed);g.save();g.globalAlpha=alpha;g.fillStyle=color;for(let i=0;i<n;i++){const p=fx(r);if(p){const s=size[0]+r()*(size[1]-size[0]);g.fillRect(p[0],p[1],s,s)}}g.restore()}
+function check(x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=P.vert;g.fill();g.beginPath();g.moveTo(x-r*.42,y+r*.03);g.lineTo(x-r*.1,y+r*.36);g.lineTo(x+r*.46,y-r*.32);g.strokeStyle=P.papier;g.lineWidth=r*.22;g.lineCap='round';g.lineJoin='round';g.stroke()}
+function scanIcon(x,y,s,col){g.strokeStyle=col;g.lineWidth=s*.08;g.lineCap='round';for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){g.beginPath();g.moveTo(x+a*s*.5,y+b*s*.22);g.lineTo(x+a*s*.5,y+b*s*.5);g.lineTo(x+a*s*.22,y+b*s*.5);g.stroke()}g.fillStyle=col;[0,.14,.24,.4,.5,.62].forEach((k,i)=>g.fillRect(x-s*.32+k*s,y-s*.25,s*(i%2?.05:.08),s*.5))}
+function button(x,y,w,h,s,{down=false,second=false,size=24}={}){const d=down?3:0;if(!down)box(x,y+5,w,h,h*.3,second?'#cfc8dd':P.indigo);box(x,y+d,w,h,h*.3,second?P.papier:P.bleu,second?'#cfc8dd':null);text(s,x+w/2,y+d+h/2+size*.35,size,second?P.encre:P.papier,700,'center')}
+function qr(x,y,s){const n=17,r=rng(41),k=s/n;g.fillStyle=P.encre;const eye=(a,b)=>{g.fillRect(x+a*k,y+b*k,5*k,5*k);g.fillStyle=P.papier;g.fillRect(x+(a+1)*k,y+(b+1)*k,3*k,3*k);g.fillStyle=P.encre;g.fillRect(x+(a+1.8)*k,y+(b+1.8)*k,1.4*k,1.4*k)};for(let i=0;i<n;i++)for(let j=0;j<n;j++){const e=(i<6&&j<6)||(i>10&&j<6)||(i<6&&j>10);if(!e&&r()>.5)g.fillRect(x+i*k,y+j*k,k+.5,k+.5)}eye(0,0);eye(12,0);eye(0,12)}
+
+// ---------- décor fixe ----------
+const S={x:214,y:232,w:1092,h:614}; // l'écran du Mac
+const decor=document.createElement('canvas');decor.width=W;decor.height=H;
+function paintDecor(){const old=g;g=decor.getContext('2d');
+ g.fillStyle=P.mur;g.fillRect(0,0,W,H);
+ cut([[-10,560],[W+10,552],[W+10,940],[-10,940]],P.sable,3,4);
+ // lumière de la boutique : grain plus serré derrière l'écran
+ grain(5200,P.papier,.5,7,r=>{const a=r()*6.283,d=Math.pow(r(),1.6)*980;return[760+Math.cos(a)*d,520+Math.sin(a)*d*.62]},[2,5]);
+ grain(1500,P.bois,.2,8,r=>{const x=r()*W;return[x,560+Math.pow(r(),.6)*370]},[2,4]);
+ cut([[-10,926],[W+10,920],[W+10,1090],[-10,1090]],P.bois,5,3);
+ cut([[-10,926],[W+10,920],[W+10,944],[-10,948]],'#d3a06c',6,2);
+ grain(2600,'#8f5d36',.45,9,r=>[r()*W,950+r()*130],[2,6]);
+ grain(700,'#e9bd8b',.5,10,r=>{const x=760+(r()-.5)*1300*r();return[x,950+Math.pow(r(),2)*120]},[2,6]);
+ // pied et écran
+ cut([[690,880],[830,880],[852,958],[668,958]],'#c9c2d6',11,1.5);cut(rr(590,944,340,26,12),'#aaa2bd',12,1.5);
+ cut(rr(190,208,1140,690,26),P.encre,13,1.6);
+ g=old}
+
+function plante(t){const sw=Math.sin(2*Math.PI*t/6)*7;g.lineCap='round';[[-58,-170,15],[-26,-235,18],[10,-262,18],[32,-205,17],[50,-140,14]].forEach(([x,y,w],i)=>{g.beginPath();g.moveTo(92,826);g.quadraticCurveTo(92+x*.2,826+y*.6,92+x+sw*(1+i*.15),826+y);g.strokeStyle=i%2?'#2f7d57':'#3c8f66';g.lineWidth=w*1.9;g.stroke()});cut([[38,812],[146,812],[132,940],[52,940]],'#c4693f',21,2);cut([[32,800],[152,800],[150,828],[34,828]],'#d67d50',22,2)}
+
+// ---------- écrans ----------
+const clip=f=>{g.save();g.beginPath();g.rect(S.x,S.y,S.w,S.h);g.clip();f();g.restore()};
+function barre(x,y,w,title){box(x,y,w,46,[14,14,0,0],P.pale);['#d9654f','#e2ad45','#5aa873'].forEach((k,i)=>{g.beginPath();g.arc(x+26+i*24,y+23,7.5,0,7);g.fillStyle=k;g.fill()});text(title,x+w/2,y+31,20,'#5d567a',700,'center')}
+const ARTICLES=[['Café','2,20 €','#8a5a3a'],['Croissant','1,40 €','#dfa14b'],['Jus d’orange','3,90 €','#ea8a35'],['Baguette','1,20 €','#cf9a57'],['Thé','2,80 €','#6d9a6a'],['Cookie','2,00 €','#a06a42']];
+function produit(i,x,y){g.lineCap='round';g.lineJoin='round';const tasse=(col,k)=>{g.beginPath();g.arc(x+46,y+6,17,-1.5,1.6);g.strokeStyle=k;g.lineWidth=9;g.stroke();cut([[x-48,y-26],[x+46,y-26],[x+34,y+44],[x-36,y+44]],k,70+i,1);g.beginPath();g.ellipse(x-1,y-26,47,12,0,0,7);g.fillStyle=col;g.fill();cut(rr(x-58,y+46,116,11,5),'#cfc6de',72,.5)};
+ if(i===0)tasse('#6b4128',P.bleu);if(i===4)tasse('#c98a3a','#3c8f66');
+ if(i===1){const n=5;for(let k=0;k<n;k++){const a=Math.PI*(1.12+k*.19),q=[34,45,52,45,34][k];g.save();g.translate(x+Math.cos(a)*50,y+34+Math.sin(a)*44);g.rotate(a+Math.PI/2);g.beginPath();g.ellipse(0,0,21,q*.72,0,0,7);g.fillStyle=k%2?'#cf8c3c':'#e2a552';g.fill();g.restore()}}
+ if(i===2){cut([[x-32,y-22],[x+32,y-22],[x+25,y+54],[x-25,y+54]],'#ea8a35',74,1);cut([[x-36,y-46],[x+36,y-46],[x+32,y-22],[x-32,y-22]],'#dcd5ea',75,1);g.beginPath();g.moveTo(x+6,y+30);g.lineTo(x+24,y-66);g.strokeStyle=P.rouge;g.lineWidth=7;g.stroke()}
+ if(i===3){g.save();g.translate(x,y+4);g.rotate(-.5);cut(rr(-66,-17,132,34,17),'#cf9050',76,1);g.strokeStyle='#f0cd96';g.lineWidth=6;[-40,-14,12,38].forEach(k=>{g.beginPath();g.moveTo(k-7,9);g.lineTo(k+7,-9);g.stroke()});g.restore()}
+ if(i===5){cut(Array.from({length:22},(_,k)=>[x+Math.cos(k*.2856)*47,y+4+Math.sin(k*.2856)*47]),'#c98f55',77,1.5);g.fillStyle='#5b3522';[[-20,-14],[10,-24],[24,4],[-4,8],[-26,20],[12,28]].forEach(([a,b])=>{g.beginPath();g.arc(x+a,y+4+b,7,0,7);g.fill()})}}
+function caisse(lignes,total,tap=-1){const {x,y,w,h}=S;g.fillStyle=P.papier;g.fillRect(x,y,w,h);g.fillStyle=P.pale;g.fillRect(x,y,w,52);text('Votre logiciel de caisse',x+24,y+35,23,'#5d567a',700);
+ ARTICLES.forEach(([n,p,k],i)=>{const a=x+24+(i%3)*204,b=y+76+Math.floor(i/3)*256,d=i===tap?4:0;box(a,b+6,188,236,18,'#d8d0e4');box(a,b+d,188,236,18,'#f4effa');produit(i,a+94,b+d+88);text(n,a+94,b+d+184,24,P.encre,700,'center');text(p,a+94,b+d+214,20,'#6b6487',700,'center')});
+ const tx=x+654;box(tx,y+76,414,514,18,'#f4effa');text('Ticket',tx+26,y+120,26,P.encre,800);lignes.forEach(([a,b],i)=>{text(a,tx+26,y+174+i*46,25,P.encre,500);text(b,tx+388,y+174+i*46,25,P.encre,700,'right')});
+ g.fillStyle='#d8d0e4';g.fillRect(tx+26,y+440,362,3);text('Total',tx+26,y+484,31,P.encre,800);text(total,tx+388,y+484,31,P.encre,800,'right');box(tx+26,y+510,362,58,16,P.encre);text('Encaisser',tx+207,y+548,25,P.papier,700,'center')}
+function navigateur(){const {x,y,w,h}=S;g.fillStyle='#f4f1fa';g.fillRect(x,y,w,h);g.fillStyle=P.pale;g.fillRect(x,y,w,60);['#d9654f','#e2ad45','#5aa873'].forEach((k,i)=>{g.beginPath();g.arc(x+28+i*25,y+30,8,0,7);g.fillStyle=k;g.fill()});box(x+250,y+11,592,38,19,P.papier);text('fidelopass.com',x+546,y+38,21,'#5d567a',700,'center')}
+function pageConnect(down){navigateur();const {x,y}=S;text('Fidelopass Connect',x+60,y+136,44,P.encre,800);text('Ajoutez des tampons avec la scannette, sans quitter votre logiciel de caisse.',x+60,y+178,23,'#5d567a',500);
+ box(x+60,y+214,972,330,24,P.papier,'#d8d0e4');text('Installer Connect',x+96,y+270,31,P.encre,800);
+ [['1. Téléchargez','Sur le Mac de','votre caisse.'],['2. Connectez-vous','Puis autorisez','l’ordinateur.'],['3. Branchez','Connectez la','scannette.']].forEach(([a,b,d],i)=>{const k=x+96+i*322;text(a,k,y+328,26,P.encre,800);text(b,k,y+364,23,'#5d567a',500);text(d,k,y+394,23,'#5d567a',500)});
+ button(x+96,y+430,300,72,'Télécharger pour Mac',{down})}
+function appIcon(x,y,s){box(x-s/2,y-s/2,s,s,s*.24,P.indigo);scanIcon(x,y,s*.6,P.papier)}
+function installation(k){const {x,y,w,h}=S;g.fillStyle='#8f93e6';g.fillRect(x,y,w,h);grain(900,P.papier,.18,31,r=>[x+r()*w,y+r()*h],[2,5]);const a=x+176,b=y+92,ww=740;box(a,b+8,ww,430,16,'#6a6ecb');box(a,b,ww,430,16,P.papier);barre(a,b,ww,'Fidelopass Connect');
+ const fx=a+545,fy=b+220;cut([[fx-88,fy-62],[fx-30,fy-62],[fx-14,fy-42],[fx+88,fy-42],[fx+88,fy+70],[fx-88,fy+70]],'#5b8fe0',33,1);cut([[fx-88,fy-24],[fx+88,fy-24],[fx+88,fy+70],[fx-88,fy+70]],'#76a6ee',34,1);text('A',fx,fy+44,56,P.papier,800,'center');text('Applications',fx,fy+128,24,P.encre,700,'center');
+ if(k<1){g.strokeStyle='#b9b0cc';g.lineWidth=10;g.lineCap='round';g.beginPath();g.moveTo(a+315,fy);g.lineTo(a+395,fy);g.moveTo(a+370,fy-25);g.lineTo(a+397,fy);g.lineTo(a+370,fy+25);g.stroke();const ix=a+190+(fx-a-190)*k;appIcon(ix,fy,140*(1-.35*k));if(k===0)text('Connect',a+190,fy+128,24,P.encre,700,'center')}else check(fx+78,fy-52,30)}
+function carte(x,y,w,h,ok,titre,l1){box(x,y,w,h,18,'#f4effa');if(ok)check(x+50,y+52,24);else if(titre.startsWith('Associer')){g.strokeStyle=P.bleu;g.lineWidth=6;g.lineCap='round';box(x+28,y+42,28,20,10,null,P.bleu,6);box(x+46,y+42,28,20,10,null,P.bleu,6)}else scanIcon(x+50,y+52,44,P.bleu);text(titre,x+98,y+48,28,P.encre,800);text(l1,x+98,y+80,21,'#5d567a',500)}
+function connect({relie=false,scan=false,down='',etape=false}={}){const {x,y,w,h}=S;g.fillStyle='#8f93e6';g.fillRect(x,y,w,h);grain(900,P.papier,.18,31,r=>[x+r()*w,y+r()*h],[2,5]);const a=x+126,b=y+28,ww=840;box(a,b+8,ww,552,16,'#6a6ecb');box(a,b,ww,552,16,P.papier);barre(a,b,ww,'Fidelopass Connect');
+ g.fillStyle=P.indigo;g.fillRect(a,b+46,ww,122);scanIcon(a+72,b+107,56,P.papier);text('FIDELOPASS CONNECT',a+128,b+92,17,'#cfcbe8',700);text('Votre fidélité en caisse',a+128,b+134,37,P.papier,800);
+ if(etape){text('Étape 1 sur 2',a+36,b+216,20,P.bleu,800);text('Connectez votre scannette',a+36,b+258,35,P.encre,800);text('Branchez votre scannette USB ou jumellez-la en Bluetooth.',a+36,b+298,22,'#5d567a',500);box(a+36,b+330,460,60,14,P.papier,'#bdb3d1',3);text('Scannette USB',a+60,b+369,25,P.encre,700);button(a+36,b+430,220,66,'Connecter',{down:down==='connecter',size:25});return}
+ relie?carte(a+28,b+192,ww-56,108,true,'Boulangerie Léo','Cet ordinateur ajoute les passages dans ce commerce.'):(carte(a+28,b+192,ww-56,182,false,'Associer cet ordinateur','Connectez-vous à Fidelopass, puis autorisez cet ordinateur.'),button(a+126,b+292,220,62,'Se connecter',{down:down==='login'}),button(a+364,b+292,220,62,'Utiliser un code',{second:true,size:22}));
+ const q=b+(relie?322:396);if(scan)carte(a+28,q,ww-56,108,true,'Scannette connectée','Vous pouvez masquer cette fenêtre et utiliser votre caisse.');else{carte(a+28,q,ww-56,relie?192:132,false,'Connecter une scannette','Vérifiez qu’elle lit les cartes de vos clients.');if(relie)button(a+126,q+104,220,62,'Commencer',{down:down==='start'})}}
+function autoriser(down){navigateur();const {x,y}=S;box(x+186,y+112,720,420,24,P.papier,'#d8d0e4');text('Autoriser cet ordinateur ?',x+232,y+182,38,P.encre,800);text('Il pourra ajouter des passages,',x+232,y+228,24,'#5d567a',500);text('sans accéder à votre compte.',x+232,y+260,24,'#5d567a',500);text('Point de vente de cette caisse',x+232,y+312,22,P.encre,700);box(x+232,y+328,628,62,14,P.papier,'#bdb3d1',3);text('Boulangerie Léo',x+256,y+368,26,P.encre,500);button(x+232,y+424,628,72,'Autoriser cet ordinateur',{down,size:27})}
+function message(t,t0){if(t<t0||t>t0+5)return;const k=out((t-t0)/.35),w=500,h=124,x=S.x+S.w-w-20,y=S.y-h+(h+20)*k;box(x,y+7,w,h,24,'#17153b');box(x,y,w,h,24,P.indigo);check(x+66,y+62,36);text('Tampon ajouté',x+124,y+56,33,P.papier,800);text('Marie · 5/10 tampons',x+124,y+92,24,'#d6d2ec',700)}
+
+// ---------- objets ----------
+function curseur(x,y){g.save();g.translate(x,y);g.scale(1.55,1.55);g.beginPath();[[0,0],[0,27],[6.5,21],[11,31],[16,29],[11.5,19.5],[20,19]].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=P.papier;g.strokeStyle=P.encre;g.lineWidth=3;g.lineJoin='round';g.stroke();g.fill();g.restore()}
+function scannette(x,y,lum){cut([[x-44,y+20],[x+18,y+14],[x+2,y+150],[x-62,y+150]],'#33306f',41,1.5);cut([[x-86,y-58],[x+44,y-70],[x+74,y-34],[x+68,y+16],[x+30,y+36],[x-78,y+28]],P.indigo,42,1.6);cut([[x+44,y-70],[x+74,y-34],[x+68,y+16],[x+52,y+22],[x+52,y-52]],P.encre,43,1);cut([[x-4,y+34],[x+20,y+32],[x+12,y+66],[x-8,y+66]],'#5a57b5',44,1);g.beginPath();g.arc(x-44,y-30,9,0,7);g.fillStyle=lum?'#57d694':'#6a668f';g.fill();grain(90,'#6a67c9',.6,45,r=>[x-78+r()*110,y-52+Math.pow(r(),2)*60],[2,4])}
+function socle(x,y){cut([[x-112,y+148],[x+52,y+148],[x+74,y+176],[x-134,y+176]],'#17153b',46,1.5)}
+function telephone(x,y,tampons,pop){const w=262,h=500;
+ cut([[x+120,y+330],[x+w+36,y+250],[x+w+400,y+h+260],[x+150,y+h+300]],P.peau,51,3);cut([[x+150,y+h+40],[x+w+190,y+h-100],[x+w+460,y+h+300],[x+170,y+h+330]],P.bleu,52,3);
+ cut(rr(x,y,w,h,34),P.encre,53,1);box(x+12,y+12,w-24,h-24,24,P.rouge);g.beginPath();g.roundRect(x+w/2-34,y+22,68,16,8);g.fillStyle=P.encre;g.fill();
+ text('Boulangerie',x+28,y+80,21,P.papier,800);text('Léo',x+28,y+105,21,P.papier,800);text('TAMPONS',x+w-28,y+72,12,'#fde047',800,'right');text(tampons+'/10',x+w-30,y+102,27,P.papier,800,'right');
+ for(let i=0;i<10;i++){const a=x+47+(i%5)*42,b=y+154+Math.floor(i/5)*46,ok=i<tampons,last=pop&&i===tampons-1;g.beginPath();g.arc(a,b,last?21:16,0,7);if(ok){g.fillStyle='#fde047';g.fill();g.beginPath();g.moveTo(a-7,b);g.lineTo(a-2,b+6);g.lineTo(a+8,b-6);g.strokeStyle=P.rouge;g.lineWidth=4;g.lineCap='round';g.stroke()}else{g.strokeStyle='#e2a86a';g.lineWidth=3;g.stroke()}}
+ box(x+48,y+248,166,166,14,P.papier);qr(x+62,y+262,138);text('Marie',x+w/2,y+452,23,P.papier,700,'center');
+ g.lineCap='round';g.strokeStyle='#d2946a';g.lineWidth=36;[[300,0],[346,1],[392,2]].forEach(([d])=>{g.beginPath();g.moveTo(x+w+12,y+d+8);g.lineTo(x+w-8,y+d);g.stroke()})}
+function rayon(x,y,px,py,t){const j=Math.floor(t*FPS)%2?3:-3;g.beginPath();g.moveTo(x+72,y-12);g.lineTo(px,py-52+j);g.lineTo(px,py+52+j);g.closePath();g.fillStyle='rgba(226,60,48,.34)';g.fill();g.fillStyle='#e23c30';g.fillRect(px,py-3+j*6,166,6)}
+function cle(x,y,vide){cut([[x+150,y-46],[x+330,y-62],[1990,y+120],[1990,y+360],[x+230,y+96]],P.peau,61,3);cut([[x+360,y-10],[x+440,y-70],[2010,y+70],[2010,y+560],[x+300,y+150]],P.bleu,62,3);if(!vide){cut(rr(x+34,y-22,120,46,10),P.indigo,63,1);cut([[x,y-13],[x+36,y-13],[x+36,y+15],[x,y+15]],'#b9b0cc',64,.6);}cut(rr(x+104,y-44,110,44,22),'#d2946a',65,1);cut(rr(x+98,y+10,120,42,21),P.peau,66,1);if(!vide){g.beginPath();g.arc(x+62,y+1,7,0,7);g.fillStyle='#57d694';g.fill()}}
+function cleBranchee(){cut([[1326,489],[1344,489],[1344,511],[1326,511]],'#b9b0cc',67,.6);cut(rr(1342,478,70,44,9),P.indigo,68,1);g.beginPath();g.arc(1366,500,6,0,7);g.fillStyle='#57d694';g.fill()}
+function titre(s,n){let x=194;if(n){g.beginPath();g.arc(x+38,122,38,0,7);g.fillStyle=P.bleu;g.fill();text(String(n),x+38,139,46,P.papier,800,'center');x+=100}text(s,x,141,54,P.indigo,800)}
+
+// ---------- montage ----------
+const T1=[['2 cafés','4,40 €'],['1 croissant','1,40 €'],['1 jus d’orange','3,90 €']],SUM=['0,00 €','4,40 €','5,80 €','9,70 €'];
+// clics : [instant, x, y] ; le curseur arrive un peu avant et attend.
+const X=S.x,Y=S.y;
+const CLICS=[[6,1120,700],[8.6,X+352,Y+484],[10.2,X+372,Y+318],[12.4,X+728,Y+318],[14,X+900,Y+520],[16.9,X+446,Y+362],[20.6,X+740,Y+476],[23.9,X+860,Y+560],[27.6,X+446,Y+492],[29.6,X+358,Y+502],[32,X+900,Y+570]];
+function souris(t){let i=CLICS.findIndex(k=>k[0]>t);if(i<0)i=CLICS.length-1;const a=CLICS[Math.max(0,i-1)],b=CLICS[i],d=Math.min(1.1,b[0]-a[0]),drag=a[0]===10.2;const t0=drag?a[0]+.3:b[0]-d-.15;return[move(t,t0,drag?1.7:d,a[1],b[1]),move(t,t0,drag?1.7:d,a[2],b[2])]}
+const bas=(t,k)=>t>=k&&t<k+.25;
+function renderAt(time){const t=Math.floor(clamp(time,0,DUREE-.001)*FPS+1e-6)/FPS;g.clearRect(0,0,W,H);
+ if(t>=41){fin(t)}else{g.drawImage(decor,0,0);plante(t);
+  const sx=1478,sy=776;
+  clip(()=>{
+   if(t<6){const n=t<1.2?0:t<2.2?1:t<3.2?2:3;caisse(T1.slice(0,n),SUM[n],bas(t,1)?0:bas(t,2)?1:bas(t,3)?2:-1)}
+   else if(t<9)pageConnect(bas(t,8.6));
+   else if(t<14)installation(t<10.5?0:t>=12.3?1:inout((t-10.5)/1.7));
+   else if(t<17.3)connect({down:bas(t,16.9)?'login':''});
+   else if(t<21)autoriser(bas(t,20.6));
+   else if(t<28)connect({relie:true,down:bas(t,27.6)?'start':''});
+   else if(t<30.1)connect({etape:true,down:bas(t,29.6)?'connecter':''});
+   else if(t<32)connect({relie:true,scan:true});
+   else{const n=t<37.6?2:3;caisse(T1.slice(0,n),SUM[n],bas(t,37.4)?2:-1);message(t,35.2)}
+   if(t>=6&&t<32)curseur(...souris(t));
+  });
+  titre(...(t<6?['Un tampon, sans quitter votre logiciel de caisse.']:t<14?['Téléchargez Connect sur le Mac de la caisse.',1]:t<24?['Connectez-vous et autorisez l’ordinateur.',2]:t<32?['Branchez la scannette, puis connectez-la.',3]:['Scannez la carte : le tampon s’ajoute tout seul.']));
+  const branche=t>=26.2;if(branche)cleBranchee();
+  socle(sx,sy);const leve=t>=33.4&&t<36.4?10*out((t-33.4)/.4):0;
+  if(t>=33&&t<40.9||t<6&&t>3.4){const e=t<6?move(t,3.4,1,620,0):t<39.6?move(t,33,1,620,0):move(t,39.6,1,0,620);const px=1606+e,ok=t>=35.3;
+   telephone(px,408,ok?5:4,t>=35.3&&t<35.6);if(t>=34.4&&t<35.2)rayon(sx,sy-leve,px+48,408+331,t)}
+  scannette(sx,sy-leve,t>=30.1);
+  if(t>=24.6&&t<27.3){const k=t<26.2?move(t,24.6,1.5,560,0):move(t,26.3,.9,0,620);cle(t<26.2?1330+k:1330+k,500,t>=26.2)}
+ }
+ const f=Math.round(t*FPS);grain(2600,'#ffffff',.06,1000+f,r=>[r()*W,r()*H],[3,3]);grain(2600,'#17153b',.07,5000+f,r=>[r()*W,r()*H],[3,3])}
+const logo=new Image();
+function fin(t){g.fillStyle=P.mur;g.fillRect(0,0,W,H);grain(5200,P.papier,.6,7,r=>{const a=r()*6.283,d=Math.pow(r(),1.6)*1000;return[960+Math.cos(a)*d,500+Math.sin(a)*d*.6]},[2,5]);cut([[-10,926],[W+10,920],[W+10,1090],[-10,1090]],P.bois,5,3);cut([[-10,926],[W+10,920],[W+10,944],[-10,948]],'#d3a06c',6,2);grain(2600,'#8f5d36',.45,9,r=>[r()*W,950+r()*130],[2,6]);
+ if(logo.width)g.drawImage(logo,960-250,120,500,500*logo.height/logo.width);
+ appIcon(520,540,190);text('Fidelopass Connect',660,530,92,P.indigo,800);text('Inclus dans tous les forfaits',664,604,50,P.bleu,800);text('Pour Mac · cartes à tampons · scannette en mode port série',960,742,38,'#5d567a',700,'center');text('fidelopass.com',960,848,48,P.indigo,800,'center')}
+
+const figer=()=>{const m=/t=([\d.]+)/.exec(location.hash);return m?Number(m[1]):null};
+window.ready=Promise.all([...[500,700,800].map(w=>document.fonts.load(`${w} 40px "Plus Jakarta Sans"`,'Aé')),new Promise(r=>{logo.onload=logo.onerror=r;logo.src=window.LOGO||'../../public/logo-premium-cropped.png'})]).then(()=>{paintDecor();const d=performance.now();(function boucle(){const f=figer();renderAt(f??((performance.now()-d)/1000)%DUREE);if(f===null&&!window.EXPORT)setTimeout(boucle,1000/FPS)})()});
+addEventListener('hashchange',()=>location.reload());
+</script></html>

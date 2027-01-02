@@ -5,6 +5,7 @@ import { createServiceClient } from '../../src/lib/supabase';
 import { generateApplePass } from '../services/apple-wallet';
 import { generateGooglePass } from '../services/google-wallet';
 import { latestMessageFor, sentToEveryoneOr } from '../services/wallet-message';
+import { rewardCountMoved } from '../services/wallet-change-message';
 import { withEffectiveCommerceLogo } from '../utils/commerce-logo';
 
 export const walletRoutes = new Hono<ApiEnv>();
@@ -249,7 +250,7 @@ walletRoutes.get('/apple/v1/passes/:passTypeIdentifier/:serialNumber', async (c)
   // L'iPhone compare l'ancienne et la nouvelle carte sans savoir pourquoi le solde a changé.
   const { data: lastMovement } = await createServiceClient()
     .from('transactions')
-    .select('type')
+    .select('type, valeur, points_avant, points_apres, created_at')
     .eq('client_id', serialNumber)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -261,6 +262,8 @@ walletRoutes.get('/apple/v1/passes/:passTypeIdentifier/:serialNumber', async (c)
       client as Parameters<typeof generateApplePass>[1],
       latestNotification ?? null,
       /^(retrait_|reset$)/.test(lastMovement?.type ?? ''),
+      null,
+      rewardCountMoved(lastMovement, ifModifiedSince),
     );
 
     return new Response(new Uint8Array(passBuffer), {

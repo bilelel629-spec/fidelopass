@@ -50,3 +50,24 @@ export function getWalletChangeMessages(
       : 'Récompenses disponibles : %@.',
   };
 }
+
+type Movement = { type: string; valeur: number | null; points_avant: number | null; points_apres: number | null; created_at: string };
+
+/** La date de la carte et celle du mouvement sont écrites l'une après l'autre : elles diffèrent un peu. */
+const SAME_MOVEMENT_MS = 10_000;
+
+/**
+ * Le nombre de récompenses a-t-il bougé depuis la carte que l'iPhone possède déjà (`phoneVersion`) ?
+ * Sinon il ne faut rien annoncer : l'iPhone préviendrait le client pour un simple changement d'écriture (« 1 » devenu « 🎁 »).
+ */
+export function rewardCountMoved(movement: Movement | null | undefined, phoneVersion?: string | null): boolean {
+  if (!movement) return false;
+  const phoneDate = Date.parse(phoneVersion ?? '');
+  if (Date.parse(movement.created_at) <= phoneDate + SAME_MOVEMENT_MS) return false;
+  if (movement.type === 'recompense') return true;
+  const before = movement.points_avant ?? 0;
+  const after = movement.points_apres ?? 0;
+  // Carte complétée : le solde est reparti de zéro. Récompense reprise à la main : le solde remonte.
+  if (movement.type.startsWith('ajout_')) return after < before + (movement.valeur ?? 0);
+  return movement.type.startsWith('retrait_') && after > before;
+}

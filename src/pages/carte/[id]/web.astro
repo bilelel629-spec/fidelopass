@@ -405,6 +405,13 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         }
       }
 
+      // Même affichage que src/lib/reward-count.ts, que ce script intégré à la page ne peut pas importer.
+      function rewardCountText(count) {
+        const rewards = Math.max(0, Math.trunc(Number(count) || 0));
+        if (rewards === 0) return '0';
+        return rewards === 1 ? '🎁' : `🎁 × ${rewards}`;
+      }
+
       function setText(id, value) {
         const el = $(id);
         if (el) el.textContent = String(value ?? '');
@@ -897,7 +904,7 @@ const pushVapidKey = import.meta.env.PUBLIC_WEB_PUSH_VAPID_KEY ?? '';
         const rewardState = isMultiplePoints ? client.reward_state : null;
         setText(
           'reward-count',
-          rewardState?.available_rewards?.length ?? client.recompenses_obtenues ?? 0,
+          rewardCountText(rewardState?.available_rewards?.length ?? client.recompenses_obtenues),
         );
 
         if (type === 'points') {

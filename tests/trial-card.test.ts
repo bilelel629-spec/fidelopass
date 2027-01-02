@@ -82,9 +82,16 @@ test('les tampons s’ajoutent jusqu’au cadeau, puis l’essai s’arrête', a
   assert.equal(results[4].message.titre, '🎁 Récompense gagnée !');
   assert.equal(results[4].recompenses, 1);
   assert.equal(results[4].prevenu, false);
+  // Le cadeau remplace le chiffre « 1 » sur l’iPhone comme sur Android.
+  const { json } = await readPass(await app.request(`/${id}/apple`));
+  const shown = json.storeCard.auxiliaryFields.find((field: { key: string }) => field.key === 'recompenses_disponibles');
+  assert.deepEqual([shown.value, shown.changeMessage], ['🎁', 'Récompenses disponibles : %@.']);
   const { stampTrial, getTrial, MAX_TRIAL_STAMPS } = await import('../api/services/trial-card');
   for (let i = 5; i < MAX_TRIAL_STAMPS; i += 1) await stampTrial(getTrial(id)!);
   assert.equal((await post(`/${id}/tampon`)).status, 409);
+  const { url } = await (await post(`/${id}/google`)).json();
+  const { payload } = JSON.parse(Buffer.from(url.split('/').pop().split('.')[1], 'base64url').toString());
+  assert.equal(payload.genericObjects[0].textModulesData.find((text: { id: string }) => text.id === 'dispo').body, '🎁 × 6');
 });
 
 test('l’iPhone qui a la carte reçoit ses mises à jour, et lui seul', async () => {

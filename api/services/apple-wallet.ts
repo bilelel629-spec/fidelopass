@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { generatePassBackgroundImage, generateStripImage } from './strip-generator';
 import { getPointRewardState, getPointRewardWalletSummary } from './point-rewards';
 import { getWalletChangeMessages } from './wallet-change-message';
+import { rewardCountText } from '../../src/lib/reward-count';
 import { getWidgetPortalUrl } from './widget-portal';
 
 interface CarteData {
@@ -253,6 +254,8 @@ export async function generateApplePass(
   /** Le dernier mouvement est un retrait fait par le commerçant. */
   corrected = false,
   trial: ApplePassTrial | null = null,
+  /** Faux : le nombre de récompenses n'a pas bougé, l'iPhone ne doit pas l'annoncer. */
+  announceRewards = true,
 ): Promise<Buffer> {
   const barcodeType = carte.barcode_type ?? 'CODE128';
   const barcodeValue = getWalletScanCode(client);
@@ -346,8 +349,8 @@ export async function generateApplePass(
         ...(!pointRewardState ? [{
           key: 'recompenses_disponibles',
           label: 'Récompenses dispo',
-          value: String(availableRewardCount),
-          changeMessage: changeMessages.recompensesDisponibles,
+          value: rewardCountText(availableRewardCount),
+          ...(announceRewards || availableRewardCount === 0 ? { changeMessage: changeMessages.recompensesDisponibles } : {}),
         }] : []),
       ],
       backFields: [

@@ -3,6 +3,7 @@ import { resolve } from 'path';
 import { createSign } from 'crypto';
 import { getPointRewardState, getPointRewardWalletSummary } from './point-rewards';
 import { getWidgetPortalUrl } from './widget-portal';
+import { rewardCountText } from '../../src/lib/reward-count';
 
 interface CarteData {
   id: string;
@@ -327,7 +328,7 @@ export async function generateGooglePass(
       }] : []),
       ...(!usesMultiplePointRewards ? [{
         header: 'Récompenses dispo',
-        body: String(getAvailableRewardCount(carte, client)),
+        body: rewardCountText(getAvailableRewardCount(carte, client)),
         id: 'recompenses_disponibles',
       }] : []),
       ...((isProPlan(carte.commerces.plan) && carte.branding_powered_by_enabled === false)
@@ -427,7 +428,7 @@ export async function updateGooglePassObject(
         }] : []),
         ...(!usesMultiplePointRewards ? [{
           header: 'Récompenses obtenues',
-          body: String(getAvailableRewardCount(carte, client)),
+          body: rewardCountText(getAvailableRewardCount(carte, client)),
           id: 'recompenses_disponibles',
         }] : []),
         ...((isProPlan(carte.commerces.plan) && carte.branding_powered_by_enabled === false)
@@ -518,7 +519,7 @@ function trialObject(carte: GoogleTrialCard): Record<string, unknown> {
     ...(carte.banniereUrl ? { heroImage: image(carte.banniereUrl) } : {}),
     textModulesData: [
       { id: 'recompense', header: 'Récompense', body: carte.recompense },
-      ...(carte.recompenses ? [{ id: 'dispo', header: 'Récompenses dispo', body: String(carte.recompenses) }] : []),
+      ...(carte.recompenses ? [{ id: 'dispo', header: 'Récompenses dispo', body: rewardCountText(carte.recompenses) }] : []),
       { id: 'essai', header: 'Carte d’essai', body: 'Sans valeur' },
     ],
     barcode: { type: 'QR_CODE', value: carte.code },

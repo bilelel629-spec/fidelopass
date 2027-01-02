@@ -33,21 +33,27 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   {/* Ouvert pour une première installation, replié dès qu'une caisse est associée. */}
   <details id="connect-install" open class="card dashboard-panel mb-6 hidden p-6">
     <summary id="connect-install-title" class="cursor-pointer font-display text-xl font-bold text-slate-900">Installer Connect</summary>
-    <ol class="mt-5 grid gap-6 lg:grid-cols-3">
-      <li>
-        <h3 class="font-bold text-slate-900">1. Téléchargez</h3>
-        <p class="mt-1 text-sm leading-6 text-slate-600">Sur le Mac de votre caisse, puis glissez Connect dans Applications.</p>
-        <a href="/telechargements/Fidelopass-Connect-Mac.dmg" download class="btn-primary mt-4 w-full px-5 py-3 sm:w-auto">Télécharger pour Mac</a>
-      </li>
-      <li>
-        <h3 class="font-bold text-slate-900">2. Connectez-vous</h3>
-        <p class="mt-1 text-sm leading-6 text-slate-600">Ouvrez Connect, cliquez sur «&nbsp;Se connecter&nbsp;», puis autorisez l’ordinateur.</p>
-      </li>
-      <li>
-        <h3 class="font-bold text-slate-900">3. Branchez la scannette</h3>
-        <p class="mt-1 text-sm leading-6 text-slate-600">Dans Connect, cliquez sur «&nbsp;Commencer&nbsp;» et suivez les deux étapes. Ensuite, chaque scan ajoute un tampon.</p>
-      </li>
-    </ol>
+    <div class="mt-5 grid gap-6 lg:grid-cols-[3fr_2fr] lg:gap-8">
+      <video aria-label="Fidelopass Connect en 45 secondes" class="block h-auto w-full self-start rounded-2xl bg-slate-950" controls playsinline preload="none" width="1280" height="720" poster="/videos/fidelopass-connect.webp">
+        <source src="/videos/fidelopass-connect.mp4" type="video/mp4" />
+        <a href="/videos/fidelopass-connect.mp4">Ouvrir la vidéo</a>
+      </video>
+      <ol class="grid content-start gap-5">
+        <li>
+          <h3 class="font-bold text-slate-900">1. Téléchargez</h3>
+          <p class="mt-1 text-sm leading-6 text-slate-600">Sur le Mac de votre caisse, puis glissez Connect dans Applications.</p>
+          <a href="/telechargements/Fidelopass-Connect-Mac.dmg" download class="btn-primary mt-4 w-full px-5 py-3 sm:w-auto">Télécharger pour Mac</a>
+        </li>
+        <li>
+          <h3 class="font-bold text-slate-900">2. Connectez-vous</h3>
+          <p class="mt-1 text-sm leading-6 text-slate-600">Ouvrez Connect, cliquez sur «&nbsp;Se connecter&nbsp;», puis autorisez l’ordinateur.</p>
+        </li>
+        <li>
+          <h3 class="font-bold text-slate-900">3. Branchez la scannette</h3>
+          <p class="mt-1 text-sm leading-6 text-slate-600">Dans Connect, cliquez sur «&nbsp;Commencer&nbsp;» et suivez les deux étapes. Ensuite, chaque scan ajoute un tampon.</p>
+        </li>
+      </ol>
+    </div>
     <p class="mt-6 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-600">Il vous faut : macOS 14 ou plus récent, une carte à tampons et une scannette en mode «&nbsp;port série&nbsp;».</p>
   </details>
 

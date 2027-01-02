@@ -84,11 +84,11 @@ const navToneClasses = {
   </div>
 
   <nav class="flex-1 min-h-0 overflow-y-auto px-4 py-5 flex flex-col gap-1.5">
-    {navItems.map(({ href, id, label, paths, tone }) => (
+    {navItems.map(({ href, id, label, paths, tone, webOnly }) => (
       <a
         href={href}
         data-tour-nav={id}
-        class={`group flex items-center gap-3 rounded-2xl px-4 py-3 text-sm transition-all duration-300 hover:-translate-y-0.5
+        class={`${webOnly ? 'app-web-only ' : ''}group flex items-center gap-3 rounded-2xl px-4 py-3 text-sm transition-all duration-300 hover:-translate-y-0.5
           ${activeNav === id
             ? navToneClasses[tone].active
             : navToneClasses[tone].inactive
@@ -238,11 +238,11 @@ const navToneClasses = {
     </div>
 
     <div class="mt-4 grid gap-2">
-      {mobileMoreItems.map(({ href, id, label, paths, tone }) => (
+      {mobileMoreItems.map(({ href, id, label, paths, tone, webOnly }) => (
         <a
           href={href}
           data-tour-nav={id}
-          class={`flex items-center gap-3 rounded-2xl border px-3 py-3 text-sm transition
+          class={`${webOnly ? 'app-web-only ' : ''}flex items-center gap-3 rounded-2xl border px-3 py-3 text-sm transition
             ${activeNav === id
               ? 'border-sky-200 bg-sky-50 text-sky-900 font-semibold'
               : 'border-slate-100 bg-white text-slate-600 hover:border-sky-100 hover:bg-sky-50/70 hover:text-sky-900'

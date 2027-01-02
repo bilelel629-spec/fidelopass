@@ -94,6 +94,16 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       </div>
     </div>
 
+    {/* Sous le champ de scan, et seulement sur un Mac sans caisse associée : voir showConnectPromo. */}
+    <aside id="connect-promo" aria-labelledby="connect-promo-title" class="app-web-only hidden rounded-[1.75rem] border border-indigo-200 bg-indigo-50 p-5 sm:p-6">
+      <h2 id="connect-promo-title" class="font-display text-lg font-bold text-slate-950">Scannez sans quitter votre logiciel de caisse</h2>
+      <p class="mt-1 text-sm leading-6 text-slate-700">L’application Fidelopass Connect pour Mac lit la scannette et ajoute le tampon en arrière-plan.</p>
+      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <a href="/dashboard/connect" class="btn-primary px-5 py-3">Découvrir Connect</a>
+        <button id="connect-promo-close" type="button" class="min-h-11 text-sm font-semibold text-slate-600 underline underline-offset-4">Ne plus afficher</button>
+      </div>
+    </aside>
+
     <details class="app-web-only rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
       <summary class="cursor-pointer text-sm font-bold text-slate-800">Une question sur la scannette ?</summary>
       <div class="mt-3 space-y-3 text-sm leading-6 text-slate-600">
@@ -652,6 +662,20 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     if (!busy && !(event.target instanceof Element && event.target.closest('input, select, textarea, label'))) focusInput();
   });
   // Jamais pendant que le commerçant écrit déjà ailleurs, par exemple pendant le chargement.
+  /** Une caisse déjà associée, un employé ou un autre ordinateur qu'un Mac n'ont pas besoin de cet encart. */
+  async function showConnectPromo() {
+    const closedKey = 'fidelopass_connect_promo_closed';
+    if (isNativeApp() || touchScreen || !/Mac/.test(navigator.userAgent) || localStorage.getItem(closedKey)) return;
+    const promo = document.getElementById('connect-promo')!;
+    document.getElementById('connect-promo-close')!.addEventListener('click', () => {
+      localStorage.setItem(closedKey, '1');
+      promo.classList.add('hidden');
+    });
+    const { res, payload } = await call('/api/connect/terminals');
+    if (res.ok && payload?.data?.can_manage && !payload.data.terminals.length) promo.classList.remove('hidden');
+  }
+  void showConnectPromo().catch(() => {});
+
   const focusIfFree = () => { if (!document.activeElement || document.activeElement === document.body) focusInput(); };
   window.addEventListener('focus', focusIfFree);
   // Lien « Il n'a pas sa carte ? » du scanner de téléphone.

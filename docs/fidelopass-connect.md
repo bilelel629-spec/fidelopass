@@ -13,7 +13,7 @@ Connect tourne à côté du logiciel de caisse. Il lit une scannette réservée 
 
 ## Association
 
-1. Dans Connect, **Se connecter**. Le navigateur s'ouvre sur `/dashboard/connect` : se connecter à Fidelopass, choisir le point de vente, puis **Autoriser cet ordinateur** (propriétaire ou administrateur). Sans navigateur sur la caisse, **Utiliser un code** et le créer sur cette page depuis un autre appareil. Pendant le pilote, aucun menu ne mène à cette page : l'application n'est pas encore distribuée aux autres commerçants.
+1. Dans Connect, **Se connecter**. Le navigateur s'ouvre sur `/dashboard/connect` : se connecter à Fidelopass, choisir le point de vente, puis **Autoriser cet ordinateur** (propriétaire ou administrateur). Sans navigateur sur la caisse, **Utiliser un code** et le créer sur cette page depuis un autre appareil. Cette page est dans le menu de l'espace commerçant, sauf dans l'application mobile.
 2. Le code, transmis par le navigateur ou recopié, sert une fois et expire après 10 minutes.
 3. L'ordinateur reçoit son propre jeton, gardé dans le trousseau du Mac ou chiffré par Windows. La base ne garde que son empreinte.
 4. **Retirer** dans le tableau de bord coupe l'accès au scan suivant.

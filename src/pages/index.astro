@@ -59,6 +59,12 @@ const etapes = [
   { title: 'Vos clients la prennent au comptoir', desc: 'Ils scannent votre affiche, et la carte s’ajoute à leur téléphone. Aucune application.', image: 'etape-affiche.webp', width: 900, height: 600, alt: 'Affiche avec QR code posée sur un comptoir' },
   { title: 'Vous scannez à chaque passage', desc: 'Avec votre téléphone ou une scannette en caisse. Le tampon s’ajoute et votre client reçoit une notification.', image: 'etape-passage.webp', width: 900, height: 675, alt: 'Commerçant qui scanne la carte de fidélité d’un client' },
 ];
+const connect = [
+  'Inclus dans tous les forfaits',
+  'Sur Mac, avec macOS 14 ou plus récent',
+  'Pour les cartes à tampons',
+  'Avec une scannette réglée en mode « port série »',
+];
 const notifications = [
   { quand: 'À chaque passage, automatiquement', titre: '🎉 Nouveau tampon !', texte: 'Merci Marie ! Vous en êtes à 4/10. Encore 6 tampons avant : 1 café offert.' },
   { quand: 'Quand elle gagne son cadeau', titre: '🎁 Récompense gagnée !', texte: 'Bravo Marie ! À vous : 1 café offert. Montrez votre carte au commerce pour en profiter.' },
@@ -90,7 +96,7 @@ const forfaits = [
 const questions = [
   ['Mes clients doivent-ils télécharger une application ?', 'Non, jamais. Sur iPhone la carte s’ajoute à Apple Wallet, sur Android à Google Wallet. Sur tout autre téléphone, elle s’ouvre dans une page web.'],
   ['Comment mes clients reçoivent-ils les notifications ?', 'Dès que la carte est dans leur téléphone, vos messages s’affichent comme ceux de leurs autres applications. Ils n’ont rien à installer, et vous ne payez rien à l’envoi. Google affiche au maximum 3 notifications par carte et par jour. Si la carte s’ouvre dans une page web, le client doit d’abord accepter les notifications.'],
-  ['Faut-il du matériel pour scanner ?', 'Non, votre téléphone suffit. Si vous avez déjà une scannette USB ou Bluetooth, vous pouvez aussi l’utiliser avec l’ordinateur de la caisse.'],
+  ['Faut-il du matériel pour scanner ?', 'Non, votre téléphone suffit. Si vous avez déjà une scannette USB ou Bluetooth, vous pouvez aussi l’utiliser avec l’ordinateur de la caisse. Sur Mac, l’application Fidelopass Connect ajoute les tampons sans quitter votre logiciel de caisse.'],
   ['Comment fonctionne l’essai gratuit de 14 jours ?', 'Vous préparez votre carte et vous l’essayez sur votre téléphone, sans compte. Pour la mettre en service, vous choisissez un forfait et ajoutez votre carte bancaire. Vous pouvez résilier à tout moment pendant les 14 jours. Sans résiliation, l’abonnement démarre automatiquement sur le forfait choisi.'],
   ['Je ne suis pas à l’aise avec l’informatique. Pouvez-vous m’aider ?', 'Oui. L’accompagnement est offert : vous pouvez confier la création de votre carte à un designer et ne vous occuper de rien.'],
   ['Puis-je changer de forfait ou arrêter ?', 'Oui, à tout moment. Il n’y a pas d’engagement minimum sur les forfaits mensuels.'],
@@ -215,6 +221,35 @@ const bouton = 'inline-flex items-center justify-center rounded-2xl bg-blue-600 
             <source src="/videos/fidelopass-de-a-a-z.mp4" type="video/mp4" />
             <a href="/videos/fidelopass-de-a-a-z.mp4">Ouvrir le tutoriel vidéo</a>
           </video>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fidelopass Connect -->
+    <section id="connect" aria-labelledby="connect-titre" class="scroll-mt-12 bg-white sm:scroll-mt-20 pt-12 sm:pt-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="grid gap-8 rounded-3xl bg-blue-50 p-6 sm:p-10 lg:grid-cols-2 lg:items-center lg:gap-14 lg:p-14">
+          <div>
+            <h2 id="connect-titre" class={titre}>Scannez sans quitter votre logiciel de caisse</h2>
+            <p class="mt-3 text-base leading-relaxed text-slate-700 sm:text-lg">L’application Fidelopass Connect lit la carte de votre client avec la scannette. Le tampon s’ajoute, un court message le confirme, et votre caisse reste à l’écran.</p>
+            <ul class="mt-5 space-y-2.5">
+              {connect.map((point) => <li class="flex gap-2.5 text-[0.95rem] leading-relaxed text-slate-700"><span class="font-bold text-emerald-700" aria-hidden="true">✓</span>{point}</li>)}
+            </ul>
+            <p class="mt-5 text-[0.95rem] leading-relaxed text-slate-600">Votre caisse est sous Windows ? L’application n’est pas encore disponible : vous scannez depuis votre espace Fidelopass, dans le navigateur.</p>
+          </div>
+          <div role="img" aria-label="Exemple : un logiciel de caisse à l’écran, avec le message « Tampon ajouté » de Fidelopass Connect" class="relative mx-auto w-full max-w-md pb-9">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_60px_-34px_rgba(15,23,42,0.5)]">
+              <div class="flex items-center gap-1.5 border-b border-slate-200 bg-slate-100 px-4 py-3"><span class="h-2.5 w-2.5 rounded-full bg-slate-300"></span><span class="h-2.5 w-2.5 rounded-full bg-slate-300"></span><span class="h-2.5 w-2.5 rounded-full bg-slate-300"></span><span class="ml-3 text-xs font-semibold text-slate-600">Votre logiciel de caisse</span></div>
+              <div class="space-y-3 px-5 pb-14 pt-5 text-[0.95rem] text-slate-700">
+                {[['2 cafés', '4,40 €'], ['1 croissant', '1,40 €'], ['1 jus d’orange', '3,90 €']].map(([article, prix]) => <p class="flex justify-between"><span>{article}</span><span>{prix}</span></p>)}
+                <p class="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold text-slate-900"><span>Total</span><span>9,70 €</span></p>
+              </div>
+            </div>
+            <div class="absolute bottom-0 right-0 flex w-[88%] items-center gap-3 rounded-2xl bg-[#26245e] p-4 shadow-[0_22px_50px_-22px_rgba(15,23,42,0.7)] sm:-right-5 sm:w-80">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-lg font-bold text-white">✓</span>
+              <span><span class="block font-bold text-white">Tampon ajouté</span><span class="block text-sm text-indigo-100">Marie · 5/10 tampons</span></span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
